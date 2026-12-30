@@ -7,7 +7,7 @@ from typing import Literal, NotRequired, TypedDict
 from quart import Blueprint, jsonify
 
 from admin.backend.api.requests import ApiRequest
-from admin.backend.api.responses import error_response
+from admin.backend.api.responses import localized_error_response
 from admin.backend.api.v1.setup import wizard_marker_path
 from admin.backend.middleware import allow_unauthenticated, is_request_authenticated
 from pilot.config import BenchConfig
@@ -67,7 +67,7 @@ def bootstrap():
     except Exception:
         if not BenchConfig.exists(bench_root):
             return jsonify(_setup_bootstrap(bench_root))
-        return error_response(
+        return localized_error_response(
             "configuration_unavailable",
             "Bench configuration is unavailable.",
             503,

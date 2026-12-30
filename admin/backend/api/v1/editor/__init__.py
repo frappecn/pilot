@@ -6,7 +6,7 @@ from pathlib import Path
 from quart import Blueprint, request
 
 from admin.backend.api.requests import ApiRequest
-from admin.backend.api.responses import error_response
+from admin.backend.api.responses import localized_error_response
 from admin.backend.core.editor.scope import EditorScope
 from admin.backend.core.editor.workspace import (
     BinaryFileError,
@@ -33,13 +33,13 @@ def with_workspace(view):
         bench_root = ApiRequest.get_bench_root()
         config = _read_config(bench_root)
         if config is None or not config.enable_code_editor:
-            return error_response(
+            return localized_error_response(
                 "editor_disabled", "Code editor is turned off. Turn it on in Settings.", 403
             )
         bench = Bench(config, bench_root)
         scope = get_site_scope(bench, name) if name else get_app_scope(bench)
         if scope is None:
-            return error_response("editor_scope_not_found", "Unknown or missing app or site.", 404)
+            return localized_error_response("editor_scope_not_found", "Unknown or missing app or site.", 404)
         return view(scope.get_workspace(), *args, **kwargs)
 
     return require_scope(lambda view_args: view_args.get("name"), scopes=("site_editor",))(wrapper)
@@ -92,13 +92,13 @@ def json_body() -> dict:
 @editor_bp.errorhandler(EditorPathError)
 def _path_error(_):
     """Answer 400 for a path outside the app."""
-    return error_response("invalid_path", "Path escapes the app directory.", 400)
+    return localized_error_response("invalid_path", "Path escapes the app directory.", 400)
 
 
 @editor_bp.errorhandler(HiddenPathError)
 def _hidden_error(_):
     """Answer 403 for a hidden path."""
-    return error_response(
+    return localized_error_response(
         "hidden_path", "Dot files and folders cannot be opened or changed in the editor.", 403
     )
 
@@ -106,26 +106,26 @@ def _hidden_error(_):
 @editor_bp.errorhandler(ExcludedPathError)
 def _excluded_error(_):
     """Answer 403 for a path the scope keeps out of the editor."""
-    return error_response("excluded_path", "This path cannot be opened or changed in the editor.", 403)
+    return localized_error_response("excluded_path", "This path cannot be opened or changed in the editor.", 403)
 
 
 @editor_bp.errorhandler(BinaryFileError)
 def _binary_error(_):
     """Answer 415 for a binary file."""
-    return error_response("binary_file", "File is not text.", 415)
+    return localized_error_response("binary_file", "File is not text.", 415)
 
 
 @editor_bp.errorhandler(FileNotFoundError)
 def _missing_error(_):
     """Answer 404 for a missing file."""
-    return error_response("not_found", "File not found.", 404)
+    return localized_error_response("not_found", "File not found.", 404)
 
 
 @editor_bp.errorhandler(IsADirectoryError)
 @editor_bp.errorhandler(NotADirectoryError)
 def _kind_error(_):
     """Answer 400 for a file where a folder is needed, or the other way round."""
-    return error_response(
+    return localized_error_response(
         "wrong_kind", "Path is a folder where a file is needed, or the other way round.", 400
     )
 
@@ -133,7 +133,7 @@ def _kind_error(_):
 @editor_bp.errorhandler(FileExistsError)
 def _exists_error(_):
     """Answer 409 for a path that exists."""
-    return error_response("already_exists", "Path already exists.", 409)
+    return localized_error_response("already_exists", "Path already exists.", 409)
 
 
 # Route modules attach their handlers to editor_bp; import last to avoid a cycle.

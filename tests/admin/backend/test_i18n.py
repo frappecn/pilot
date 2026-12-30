@@ -70,6 +70,14 @@ class TranslationTests(unittest.TestCase):
         self.assertEqual(translate("Could not reach the mail server: raw traceback", "zh-CN"), "Could not reach the mail server: raw traceback")
 
 
+    def test_git_editor_errors_preserve_scope_path_and_tokens(self):
+        self.assertIn("权限范围", translate("That token was rejected. Check its scopes and expiration.", "zh-CN"))
+        self.assertIn("应用目录范围", translate("Path escapes the app directory.", "zh-CN"))
+        self.assertIn("无法打开或修改", translate("Dot files and folders cannot be opened or changed in the editor.", "zh-CN"))
+        self.assertIn("SHA", translate("Invalid commit sha.", "zh-CN"))
+        self.assertEqual(translate("non-fast-forward: origin/main", "zh-CN"), "non-fast-forward: origin/main")
+
+
     def test_explicit_static_api_messages_have_catalog_entries(self):
         backend = Path(__file__).resolve().parents[3] / "admin" / "backend"
         for path in backend.rglob("*.py"):

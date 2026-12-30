@@ -5,7 +5,7 @@ from dataclasses import asdict
 from quart import Blueprint, jsonify
 
 from admin.backend.api.requests import ApiRequest
-from admin.backend.api.responses import error_response, no_content_response
+from admin.backend.api.responses import error_response, localized_error_response, no_content_response
 from pilot.core.bench.site_templates import InvalidSiteTemplateError, SiteTemplateNotFoundError
 
 site_templates_bp = Blueprint("site_templates", __name__)
@@ -23,7 +23,7 @@ def save_template(name: str):
     """Save an app selection under the name, replacing a template that already has it."""
     apps = ApiRequest.get_json_body().get("apps")
     if not isinstance(apps, list) or not all(isinstance(app, str) for app in apps):
-        return error_response("invalid_site_template", "apps must be a list of app names.", 422)
+        return localized_error_response("invalid_site_template", "apps must be a list of app names.", 422)
     try:
         template = ApiRequest.get_bench().site_templates.save(name.strip(), [app.strip() for app in apps])
     except InvalidSiteTemplateError as error:
@@ -37,5 +37,5 @@ def remove_template(name: str):
     try:
         ApiRequest.get_bench().site_templates.remove(name)
     except SiteTemplateNotFoundError:
-        return error_response("site_template_not_found", "Site template was not found.", 404)
+        return localized_error_response("site_template_not_found", "Site template was not found.", 404)
     return no_content_response()

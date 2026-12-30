@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from quart import jsonify, request
 
-from admin.backend.api.responses import error_response
+from admin.backend.api.responses import error_response, localized_error_response
 from admin.backend.api.v1.editor import editor_bp, json_body, query_flag, with_workspace
 from admin.backend.core.editor import search as search_service
 
@@ -31,9 +31,9 @@ def replace_files(ws):
     """Replace matches in the files."""
     body = json_body()
     if not body.get("query"):
-        return error_response("bad_request", "Query is required.", 400)
+        return localized_error_response("bad_request", "Query is required.", 400)
     if not all(isinstance(body.get(key, ""), str) for key in ("query", "replace")):
-        return error_response("bad_request", "Query and replacement must be text.", 400)
+        return localized_error_response("bad_request", "Query and replacement must be text.", 400)
     try:
         changed = search_service.replace(
             ws,

@@ -6,7 +6,7 @@ from pathlib import Path
 from quart import Blueprint, jsonify, request
 
 from admin.backend.api.requests import ApiRequest
-from admin.backend.api.responses import error_response, no_content_response
+from admin.backend.api.responses import error_response, localized_error_response, no_content_response
 from pilot.integrations.central.client import CentralClient, CentralClientError
 from pilot.integrations.git import (
     TOKEN_HELP_URLS,
@@ -80,9 +80,9 @@ def start_central_connection():
     data = ApiRequest.read_json()
     return_url = data.get("return_url") if isinstance(data, dict) else None
     if not isinstance(return_url, str) or not return_url.startswith(("http://", "https://")):
-        return error_response("invalid_return_url", "return_url must be an http or https URL.", 422)
+        return localized_error_response("invalid_return_url", "return_url must be an http or https URL.", 422)
     if not ApiRequest.get_bench().config.central.enabled:
-        return error_response("central_unavailable", "This server is not managed by Frappe Cloud.", 422)
+        return localized_error_response("central_unavailable", "This server is not managed by Frappe Cloud.", 422)
     try:
         url = CentralClient().start_github_connection(return_url)
     except CentralClientError as exc:
@@ -103,10 +103,10 @@ def save_integration():
             data.get("expires_at"),
         )
     ):
-        return error_response("invalid_git_integration", "Git integration fields must be strings.", 422)
+        return localized_error_response("invalid_git_integration", "Git integration fields must be strings.", 422)
 
     if GitHubAppGrant(_store()).is_active:
-        return error_response(
+        return localized_error_response(
             "github_app_connected",
             "Disconnect the Frappe Cloud GitHub connection before adding a token.",
             409,
@@ -117,21 +117,21 @@ def save_integration():
     username = (data.get("username") or "").strip()
     expires_at = (data.get("expires_at") or "").strip() or None
     if provider_name not in TOKEN_HELP_URLS:
-        return error_response("invalid_git_provider", "Choose a supported git provider.", 422)
+        return localized_error_response("invalid_git_provider", "Choose a supported git provider.", 422)
     if not token:
-        return error_response("token_required", "A personal access token is required.", 422)
+        return localized_error_response("token_required", "A personal access token is required.", 422)
     try:
         provider = provider_for_name(provider_name, token)
         account = provider.validate()
     except GitAuthError:
-        return error_response(
+        return localized_error_response(
             "invalid_git_token",
             "That token was rejected. Check its scopes and expiration.",
             401,
             {"token_invalid": True},
         )
     except GitProviderError:
-        return error_response("git_provider_unavailable", "Could not connect to the git provider.", 500)
+        return localized_error_response("git_provider_unavailable", "Could not connect to the git provider.", 500)
     record = _store().save(
         provider_name, token, username=username or account.get("login", ""), expires_at=expires_at
     )
@@ -168,20 +168,20 @@ def list_repos():
 
     record = store.load()
     if not record or not record.get("token"):
-        return error_response("git_auth_required", "No git provider is connected.", 401)
+        return localized_error_response("git_auth_required", "No git provider is connected.", 401)
     try:
         provider = provider_for_name(record["provider"], record["token"])
         repos = provider.list_repos()
     except GitAuthError:
         store.mark_invalid()
-        return error_response(
+        return localized_error_response(
             "invalid_git_token",
             "Your access token has expired or been revoked.",
             401,
             {"token_invalid": True},
         )
     except GitProviderError:
-        return error_response("git_provider_unavailable", "Could not list repositories.", 500)
+        return localized_error_response("git_provider_unavailable", "Could not list repositories.", 500)
     store.mark_valid()
     return jsonify(repos)
 
@@ -191,7 +191,7 @@ def list_branches():
     """List the branches of a repository."""
     repo_url = request.args.get("repo", "").strip()
     if not repo_url:
-        return error_response("repository_required", "repo parameter is required.", 422)
+        return localized_error_response("repository_required", "repo parameter is required.", 422)
 
     store = _store()
     record = store.load()
@@ -200,7 +200,7 @@ def list_branches():
     try:
         owner, name = parse_github_owner_repo(repo_url)
     except GitProviderError:
-        return error_response("invalid_repository", "Enter a valid repository URL.", 422)
+        return localized_error_response("invalid_repository", "Enter a valid repository URL.", 422)
 
     full_name = f"{owner}/{name}"
     provider = provider_for_repo(repo_url, token) or provider_for_name("github", token)
@@ -210,14 +210,14 @@ def list_branches():
         # A rejected repository token says nothing about the GitHub App grant itself.
         if not GitHubAppGrant(store).is_active:
             store.mark_invalid()
-        return error_response(
+        return localized_error_response(
             "invalid_git_token",
             "Your access token has expired or been revoked.",
             401,
             {"token_invalid": True},
         )
     except GitProviderError:
-        return error_response("git_provider_unavailable", "Could not list repository branches.", 500)
+        return localized_error_response("git_provider_unavailable", "Could not list repository branches.", 500)
 
     try:
         default_branch = provider.get_default_branch(full_name)
@@ -247,11 +247,11 @@ def resolve_app():
     data = ApiRequest.get_json_body()
     repo_url, branch = _resolution_request(data)
     if repo_url is None:
-        return error_response("invalid_repository", "Repository fields must be strings.", 422)
+        return localized_error_response("invalid_repository", "Repository fields must be strings.", 422)
     if not repo_url:
-        return error_response("repository_required", "repo is required.", 422)
+        return localized_error_response("repository_required", "repo is required.", 422)
     if provider_for_repo(repo_url) is None:
-        return error_response("invalid_repository", "Enter a supported repository URL.", 422)
+        return localized_error_response("invalid_repository", "Enter a supported repository URL.", 422)
     return _resolved_app_response(bench_root, repo_url, branch)
 
 
@@ -262,7 +262,7 @@ def _resolved_app_response(bench_root: Path, repo_url: str, branch: str):
     except BranchNotFoundError as exc:
         return error_response("branch_not_found", str(exc), 422)
     except GitAuthError:
-        return error_response(
+        return localized_error_response(
             "invalid_git_token",
             "Your access token has expired or been revoked.",
             401,
@@ -270,11 +270,11 @@ def _resolved_app_response(bench_root: Path, repo_url: str, branch: str):
         )
     except GitProviderError as exc:
         logging.warning("Could not resolve an app from %s: %s", repo_url, exc)
-        return error_response(
+        return localized_error_response(
             "invalid_app_repository",
             "Could not resolve a Frappe app from this repository.",
             422,
         )
     except Exception:
-        return error_response("repository_unavailable", "Could not resolve the app repository.", 500)
+        return localized_error_response("repository_unavailable", "Could not resolve the app repository.", 500)
     return jsonify(resolved)

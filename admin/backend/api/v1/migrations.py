@@ -8,6 +8,7 @@ from admin.backend.api.requests import ApiRequest
 from admin.backend.api.responses import (
     accepted_response,
     error_response,
+    localized_error_response,
     paginated_response,
     parse_pagination,
 )
@@ -235,7 +236,7 @@ def restore_action(operation_id: str):
     if operation.state not in ("needs_attention", "revert_failed"):
         return _invalid_state(operation)
     if not operation.can_revert:
-        return error_response(
+        return localized_error_response(
             "restore_unavailable",
             "Restore is unavailable: nothing changed, or a migrated site has no backup.",
             409,
@@ -277,10 +278,10 @@ def bypass_patch_action(operation_id: str):
         return _invalid_state(operation)
     patch = (ApiRequest.read_json() or {}).get("patch")
     if not isinstance(patch, str) or not patch.strip():
-        return error_response("invalid_fields", "A patch identifier is required.", 422)
+        return localized_error_response("invalid_fields", "A patch identifier is required.", 422)
     patch = patch.strip()
     if patch != (operation.diagnosis or {}).get("patch"):
-        return error_response(
+        return localized_error_response(
             "patch_mismatch",
             "The patch no longer matches the diagnosed migration failure.",
             409,
@@ -313,7 +314,7 @@ def _load(operation_id: str) -> MigrationOperation | None:
 
 def _not_found():
     """A 404 response for a missing migration."""
-    return error_response("migration_not_found", "Migration operation not found.", 404)
+    return localized_error_response("migration_not_found", "Migration operation not found.", 404)
 
 
 def _invalid_state(operation: MigrationOperation):

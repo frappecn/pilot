@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from quart import jsonify, request
 
-from admin.backend.api.responses import error_response
+from admin.backend.api.responses import localized_error_response
 from admin.backend.api.v1.editor import editor_bp, json_body, with_workspace
 
 
@@ -47,7 +47,7 @@ def git_checkout(ws):
     """Check out a branch."""
     body = json_body()
     if not ws.git.is_branch_name(body.get("branch")):
-        return error_response("bad_request", "Branch name is invalid.", 400)
+        return localized_error_response("bad_request", "Branch name is invalid.", 400)
     return _git_result(*ws.git.checkout(body["branch"], bool(body.get("create"))))
 
 
@@ -57,7 +57,7 @@ def git_commit(ws):
     """Commit the staged changes."""
     body = json_body()
     if not (body.get("message") or "").strip():
-        return error_response("bad_request", "Commit message is required.", 400)
+        return localized_error_response("bad_request", "Commit message is required.", 400)
     stage_all = bool(body.get("all"))
     if blockers := ws.get_commit_blockers(stage_all):
         return _git_result(
@@ -85,10 +85,10 @@ def git_commit_info(ws):
     """Show one commit."""
     sha = request.args.get("sha", "")
     if not ws.git.is_sha(sha):
-        return error_response("bad_request", "Invalid commit sha.", 400)
+        return localized_error_response("bad_request", "Invalid commit sha.", 400)
     info = ws.git.commit_info(sha)
     if info is None:
-        return error_response("not_found", "Commit not found.", 404)
+        return localized_error_response("not_found", "Commit not found.", 404)
     return jsonify(info)
 
 
@@ -98,7 +98,7 @@ def git_commit_diff(ws):
     """Show the diff of one commit."""
     sha = request.args.get("sha", "")
     if not ws.git.is_sha(sha):
-        return error_response("bad_request", "Invalid commit sha.", 400)
+        return localized_error_response("bad_request", "Invalid commit sha.", 400)
     rel = ws.relative(request.args.get("path", ""))
     return jsonify(ws.git.commit_file(sha, rel))
 
@@ -142,7 +142,7 @@ def _git_path_op(ws, op):
     """Run a git operation on the body's path."""
     path = json_body().get("path") or ""
     if isinstance(path, str) and not path.strip():
-        return error_response("bad_request", "Path is required.", 400)
+        return localized_error_response("bad_request", "Path is required.", 400)
     return _git_result(*op(ws.changeable(path)))
 
 

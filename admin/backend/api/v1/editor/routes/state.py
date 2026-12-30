@@ -6,7 +6,7 @@ from pathlib import Path
 from quart import jsonify
 
 from admin.backend.api.requests import ApiRequest
-from admin.backend.api.responses import error_response
+from admin.backend.api.responses import localized_error_response
 from admin.backend.api.v1.editor import editor_bp, json_body, with_workspace
 
 
@@ -26,7 +26,7 @@ def put_state(ws):
     """Save the editor state; refuse more than 1 MB."""
     state = json_body()
     if len(json.dumps(state)) > 1_000_000:
-        return error_response("too_large", "State exceeds 1MB.", 413)
+        return localized_error_response("too_large", "State exceeds 1MB.", 413)
     path = _state_path(ws.state_key)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(state))

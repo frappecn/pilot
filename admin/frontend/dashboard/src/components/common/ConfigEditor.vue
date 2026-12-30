@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Button, Dialog, Dropdown, type DropdownItem, ErrorMessage } from 'frappe-ui'
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import ConfigEntryDialog from '@/components/common/ConfigEntryDialog.vue'
 import Table from '@/components/common/Table.vue'
@@ -9,6 +10,7 @@ import { errorMessage } from '@/utils/error'
 import siteConfigKeys from '@/utils/siteConfigKeys.json'
 
 type Config = Record<string, unknown>
+const { t } = useI18n()
 
 const props = defineProps<{
   config: Config
@@ -19,11 +21,11 @@ const props = defineProps<{
   reload: () => Promise<unknown>
 }>()
 
-const columns = [
-  { label: 'Config name', key: 'label', class: 'w-3/5', cellClass: 'max-w-0 truncate' },
-  { label: 'Value', key: 'value', class: 'w-2/5', cellClass: 'max-w-0 truncate' },
+const columns = computed(() => [
+  { label: t('config.name'), key: 'label', class: 'w-3/5', cellClass: 'max-w-0 truncate' },
+  { label: t('config.value'), key: 'value', class: 'w-2/5', cellClass: 'max-w-0 truncate' },
   { label: '', key: 'actions', class: 'w-12' },
-]
+])
 
 const TITLES = new Map(siteConfigKeys.map((item) => [item.key, item.title]))
 const display = (value: unknown) => (typeof value === 'string' ? value : JSON.stringify(value))
@@ -32,15 +34,15 @@ const rows = computed(() =>
   Object.entries(props.config).map(([key, value]) => ({
     name: key,
     key,
-    label: TITLES.has(key) ? `${TITLES.get(key)} (${key})` : key,
+    label: TITLES.has(key) ? `${t(`configTitles.${key}`, TITLES.get(key) ?? key)} (${key})` : key,
     value: display(value),
   })),
 )
 
 const menuOptions = (row: { key: string }): DropdownItem[] => [
-  { label: 'Edit', icon: 'lucide-pencil', onClick: () => openDialog(row.key) },
+  { label: t('config.edit'), icon: 'lucide-pencil', onClick: () => openDialog(row.key) },
   {
-    label: 'Remove',
+    label: t('app.remove'),
     icon: 'lucide-trash-2',
     theme: 'red',
     onClick: () => {
@@ -73,7 +75,7 @@ const confirmDelete = async () => {
     await props.reload()
     showDelete.value = false
   } catch (e) {
-    deleteError.value = errorMessage(e, 'Failed to remove.')
+    deleteError.value = errorMessage(e, t('config.removeFailed'))
   } finally {
     deleting.value = false
   }
@@ -99,14 +101,14 @@ const refresh = async () => {
           variant="ghost"
           :loading="refreshing"
           icon="lucide-refresh-cw"
-          label="Refresh"
-          tooltip="Refresh"
+          :label="t('benches.refresh')"
+          :tooltip="t('benches.refresh')"
           @click="refresh"
         />
 
         <Button @click="openDialog()">
           <template #prefix><span class="size-4 lucide-plus" /></template>
-          Add config
+          {{ t('config.add') }}
         </Button>
       </div>
     </div>
@@ -115,7 +117,7 @@ const refresh = async () => {
       v-if="!rows.length"
       class="py-12 border border-dashed rounded-7 border-outline-gray-2 text-ink-gray-5 text-sm text-center"
     >
-      No config keys.
+      {{ t('config.none') }}
     </div>
 
     <Table v-else :columns="columns" :rows="rows" height="h-auto">
@@ -134,8 +136,8 @@ const refresh = async () => {
               variant="ghost"
               :active="open"
               icon="lucide-ellipsis"
-              label="Config actions"
-              tooltip="Actions"
+              :label="t('config.actions')"
+              :tooltip="t('nav.actions')"
             />
           </template>
         </Dropdown>
@@ -152,20 +154,20 @@ const refresh = async () => {
     :reload="reload"
   />
 
-  <Dialog v-model="showDelete" title="Remove config" size="sm">
-    <p class="text-ink-gray-7 text-p-base">
-      Remove <code class="text-ink-gray-9">{{ deleteKey }}</code> from
-      <code class="text-ink-gray-9">{{ fileName }}</code>?
-    </p>
+  <Dialog v-model="showDelete" :title="t('config.remove')" size="sm">
+    <i18n-t keypath="config.removeQuestion" tag="p" class="text-ink-gray-7 text-p-base">
+      <template #key><code class="text-ink-gray-9">{{ deleteKey }}</code></template>
+      <template #file><code class="text-ink-gray-9">{{ fileName }}</code></template>
+    </i18n-t>
 
     <ErrorMessage v-if="deleteError" :message="deleteError" class="mt-3" />
 
     <template #actions>
       <div class="flex justify-end gap-2">
-        <Button variant="ghost" @click="showDelete = false">Cancel</Button>
+        <Button variant="ghost" @click="showDelete = false">{{ t('sites.cancel') }}</Button>
 
         <Button variant="solid" theme="red" :loading="deleting" @click="confirmDelete">
-          Remove
+          {{ t('app.remove') }}
         </Button>
       </div>
     </template>

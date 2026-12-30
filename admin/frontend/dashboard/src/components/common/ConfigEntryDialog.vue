@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Combobox, Select, Textarea, TextInput } from 'frappe-ui'
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import ActionDialog from '@/components/common/ActionDialog.vue'
 import { errorMessage } from '@/utils/error'
@@ -19,13 +20,15 @@ type Config = Record<string, unknown>
 
 const CUSTOM_KEY = '__custom__'
 const KNOWN_KEYS = siteConfigKeys as ConfigKey[]
-const TYPE_OPTIONS = CONFIG_TYPES.map((type) => ({ label: type, value: type }))
+const { t, te } = useI18n()
+const title = (item: ConfigKey) => t(`configTitles.${item.key}`, item.title)
+const TYPE_OPTIONS = computed(() => CONFIG_TYPES.map((type) => ({ label: t(`config.${type}`), value: type })))
 // Whether a value is write-only follows from its key name, so a custom key cannot pick it.
-const CUSTOM_TYPE_OPTIONS = TYPE_OPTIONS.filter((option) => option.value !== 'Password')
-const BOOLEAN_OPTIONS = [
-  { label: 'True', value: 'true' },
-  { label: 'False', value: 'false' },
-]
+const CUSTOM_TYPE_OPTIONS = computed(() => TYPE_OPTIONS.value.filter((option) => option.value !== 'Password'))
+const BOOLEAN_OPTIONS = computed(() => [
+  { label: t('config.true'), value: 'true' },
+  { label: t('config.false'), value: 'false' },
+])
 
 const props = defineProps<{
   config: Config
@@ -56,8 +59,8 @@ const inputType = computed(() => {
 
 const valueHint = computed(() =>
   [
-    known.value?.description,
-    type.value === 'Password' && 'Write-only. The saved value is never shown.',
+    known.value?.description && (te(`configDescriptions.${known.value.key}`, 'en') ? t(`configDescriptions.${known.value.key}`, { site: '{site}' }) : known.value.description),
+    type.value === 'Password' && t('config.writeOnly'),
   ]
     .filter(Boolean)
     .join(' '),
@@ -67,11 +70,11 @@ const keyOptions = computed(() => [
   ...KNOWN_KEYS.filter(
     (item) => !(item.key in props.config) && !props.hiddenKeys.includes(item.key),
   ).map((item) => ({
-    label: item.title,
+    label: title(item),
     value: item.key,
     description: item.key,
   })),
-  { label: 'Custom key', value: CUSTOM_KEY, icon: 'lucide-plus' },
+  { label: t('config.custom'), value: CUSTOM_KEY, icon: 'lucide-plus' },
 ])
 
 const reset = () => {
@@ -102,21 +105,21 @@ const choose = (selected: unknown) => {
 const submit = async () => {
   const name = key.value.trim()
   if (!name) {
-    error.value = 'Key is required.'
+    error.value = t('config.keyRequired')
     return
   }
   if (isNew.value && name in props.config) {
-    error.value = 'Key already exists.'
+    error.value = t('config.keyExists')
     return
   }
   saving.value = true
   error.value = ''
   try {
-    await props.save({ [name]: castConfigValue(String(value.value), type.value) })
+    await props.save({ [name]: castConfigValue(String(value.value), type.value, t) })
     await props.reload()
     open.value = false
   } catch (e) {
-    error.value = errorMessage(e, 'Failed to save.')
+    error.value = errorMessage(e, t('config.saveFailed'))
   } finally {
     saving.value = false
   }
@@ -126,26 +129,26 @@ const submit = async () => {
 <template>
   <ActionDialog
     v-model:open="open"
-    :title="isNew ? 'Add config' : `Edit ${known?.title ?? editKey}`"
+    :title="isNew ? t('config.add') : t('config.editTitle', { name: known ? title(known) : editKey })"
     size="xl"
     :error="error"
-    confirm-label="Save"
+    :confirm-label="t('sites.save')"
     :loading="saving"
     :disabled="!choice"
     @confirm="submit"
   >
     <Combobox
       v-if="isNew"
-      label="Config name"
+      :label="t('config.name')"
       :options="keyOptions"
       :model-value="choice"
-      placeholder="Search config keys…"
+      :placeholder="t('config.search')"
       @update:model-value="choose"
     />
 
     <template v-if="choice">
       <TextInput
-        label="Key"
+        :label="t('config.key')"
         v-model="key"
         placeholder="config_key"
         :disabled="choice !== CUSTOM_KEY || !isNew"
@@ -153,7 +156,7 @@ const submit = async () => {
 
       <Select
         side="bottom"
-        label="Type"
+        :label="t('config.type')"
         :model-value="type"
         :options="isTypeFixed ? TYPE_OPTIONS : CUSTOM_TYPE_OPTIONS"
         :disabled="isTypeFixed"
@@ -163,16 +166,16 @@ const submit = async () => {
       <Select
         v-if="type === 'Boolean'"
         side="bottom"
-        label="Value"
+        :label="t('config.value')"
         :description="valueHint"
         v-model="value"
         :options="BOOLEAN_OPTIONS"
-        placeholder="Choose a value"
+        :placeholder="t('config.chooseValue')"
       />
 
       <Textarea
         v-else-if="type === 'JSON'"
-        label="Value"
+        :label="t('config.value')"
         :description="valueHint"
         v-model="value"
         :rows="4"
@@ -181,11 +184,11 @@ const submit = async () => {
 
       <TextInput
         v-else
-        label="Value"
+        :label="t('config.value')"
         :description="valueHint"
         v-model="value"
         :type="inputType"
-        :placeholder="type === 'Password' ? 'Enter a new value' : ''"
+        :placeholder="type === 'Password' ? t('config.newSecret') : ''"
       />
     </template>
   </ActionDialog>

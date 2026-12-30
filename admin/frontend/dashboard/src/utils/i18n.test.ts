@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { readFileSync } from 'node:fs'
 import { i18n, resolveLocale } from '../i18n/index.ts'
 import { messages } from '../i18n/messages.ts'
 import { navigationLabel } from '../i18n/navigation.ts'
 import { relativeTime } from './time.ts'
 import { cronToLabel, formatTime, weekdayLabel } from './backup.ts'
 import { picksToCron } from './cron.ts'
+import { castConfigValue, type ConfigKey } from './siteConfig.ts'
 import { filterIndex } from '../components/search/utils.ts'
 
 test('honors explicit language and defaults to browser preference or English', () => {
@@ -129,5 +131,23 @@ test('app removal and branch switch preserve identifiers and data-loss scope', (
   assert.match(warning, /ERPNext.*demo\.example\.com.*删除.*先备份/)
   assert.match(i18n.global.t('app.listingWarning', { app: 'ERPNext', site: 'demo' }), /保留在数据库/)
   assert.match(i18n.global.t('app.branchWarning', { app: 'ERPNext', branch: 'version-16' }), /version-16.*所有站点/)
+  i18n.global.locale.value = 'en'
+})
+
+test('config metadata translates every known key while retaining raw values and secret validation', () => {
+  const keys: ConfigKey[] = JSON.parse(readFileSync(new URL('./siteConfigKeys.json', import.meta.url), 'utf8'))
+  assert.deepEqual(Object.keys(messages.en.configTitles), keys.map(({ key }) => key))
+  assert.deepEqual(Object.keys(messages['zh-CN'].configTitles), keys.map(({ key }) => key))
+  for (const { key, title, description } of keys) {
+    i18n.global.locale.value = 'en'
+    assert.equal(i18n.global.t(`configTitles.${key}`), title)
+    if (description) assert.equal(i18n.global.t(`configDescriptions.${key}`, { site: '{site}' }), description)
+  }
+  i18n.global.locale.value = 'zh-CN'
+  assert.equal(castConfigValue('true', 'Boolean', i18n.global.t), true)
+  assert.deepEqual(castConfigValue('{"ignore_csrf":false}', 'JSON', i18n.global.t), { ignore_csrf: false })
+  assert.throws(() => castConfigValue('', 'Password', i18n.global.t), /请输入值/)
+  assert.match(i18n.global.t('configDescriptions.enable_frappe_logger', { site: '{site}' }), /\.\/sites\/\{site\}\/logs\/frappe\.web\.log/)
+  assert.match(i18n.global.t('config.writeOnly'), /不会显示/)
   i18n.global.locale.value = 'en'
 })

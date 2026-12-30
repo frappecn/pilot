@@ -29,22 +29,22 @@ export const formatConfigValue = (value: unknown, type: ConfigType): string => {
 }
 
 /** Cast the input text to the value saved for this type. Throws a message for the user. */
-export const castConfigValue = (raw: string, type: ConfigType): unknown => {
+export const castConfigValue = (raw: string, type: ConfigType, translate?: (key: string) => string): unknown => {
   if (type === 'Number') {
     const number = Number(raw)
-    if (!raw.trim() || !Number.isFinite(number)) throw new Error('Value must be a number.')
+    if (!raw.trim() || !Number.isFinite(number)) throw new Error(translate?.('config.numberError') ?? 'Value must be a number.')
     return number
   }
   if (type === 'Boolean') {
-    if (raw !== 'true' && raw !== 'false') throw new Error('Value must be true or false.')
+    if (raw !== 'true' && raw !== 'false') throw new Error(translate?.('config.booleanError') ?? 'Value must be true or false.')
     return raw === 'true'
   }
-  if (type === 'Password' && !raw) throw new Error('Enter a value.')
+  if (type === 'Password' && !raw) throw new Error(translate?.('config.passwordError') ?? 'Enter a value.')
   if (type === 'JSON') {
     try {
       return JSON.parse(raw)
     } catch {
-      throw new Error('Value must be valid JSON.')
+      throw new Error(translate?.('config.jsonError') ?? 'Value must be valid JSON.')
     }
   }
   return raw

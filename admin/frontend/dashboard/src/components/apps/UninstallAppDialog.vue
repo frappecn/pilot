@@ -2,6 +2,7 @@
 import { Radio, RadioGroup } from 'frappe-ui'
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import { apiErrorMessage } from '@/api/client'
 import { sitesApi } from '@/api/sites'
 import ActionDialog from '@/components/common/ActionDialog.vue'
@@ -37,6 +38,7 @@ const props = withDefaults(defineProps<Props>(), {
 const open = defineModel<boolean>('open')
 const emit = defineEmits(['disabled'])
 const router = useRouter()
+const { t } = useI18n()
 
 const mode = ref('uninstall')
 const working = ref(false)
@@ -54,33 +56,33 @@ const targetSite = computed(() => props.siteName || selectedSite.value)
 const uninstallWarning = computed(() =>
   props.app?.missing
     ? {
-        title: 'Only the listing is removed.',
-        message: `${targetSite.value} stops listing ${appLabel.value}. Its doctypes and records, if any, stay in the database.`,
+        title: t('app.listingOnly'),
+        message: t('app.listingWarning', { site: targetSite.value, app: appLabel.value }),
       }
     : {
-        title: `This can't be undone.`,
-        message: `Every doctype ${appLabel.value} owns is dropped from ${targetSite.value || 'the site'}, along with the records in it. Back the site up first if you need the data.`,
+        title: t('app.irreversible'),
+        message: t('app.dropWarning', { app: appLabel.value, site: targetSite.value || t('app.theSite') }),
       },
 )
 
 const title = computed(() => {
-  if (!props.siteName) return `Uninstall ${appLabel.value}`
+  if (!props.siteName) return t('app.uninstallTitle', { app: appLabel.value })
 
-  return `${props.canDisable ? 'Remove' : 'Uninstall'} ${appLabel.value}`
+  return t(props.canDisable ? 'app.removeTitle' : 'app.uninstallTitle', { app: appLabel.value })
 })
 
 const options = computed(() => [
   {
     value: 'disable',
-    label: 'Disable',
+    label: t('app.disable'),
     icon: 'lucide-circle-slash',
-    description: 'Data stays. Installing again brings it back.',
+    description: t('app.disableDescription'),
   },
   {
     value: 'uninstall',
-    label: 'Uninstall',
+    label: t('app.uninstall'),
     icon: 'lucide-trash-2',
-    description: `Drops every doctype and its records. Can't be undone.`,
+    description: t('app.uninstallDescription'),
   },
 ])
 
@@ -99,7 +101,7 @@ const confirmRemoval = async () => {
     if (mode.value === 'disable') await disableApp()
     else await uninstallApp()
   } catch (caught) {
-    error.value = errorMessage(caught, 'Could not start removal.')
+    error.value = errorMessage(caught, t('app.removeFailed'))
   } finally {
     working.value = false
   }
@@ -107,7 +109,7 @@ const confirmRemoval = async () => {
 
 const disableApp = async () => {
   const result = await sitesApi.apps.remove(targetSite.value, appName.value, { mode: 'disable' })
-  if (!('disabled' in result)) throw new Error(apiErrorMessage(result, 'Could not disable app.'))
+  if (!('disabled' in result)) throw new Error(apiErrorMessage(result, t('app.disableFailed')))
   open.value = false
   emit('disabled', appName.value)
 }
@@ -115,7 +117,7 @@ const disableApp = async () => {
 const uninstallApp = async () => {
   const result = await sitesApi.apps.remove(targetSite.value, appName.value)
   if ('disabled' in result || !result.task_id)
-    throw new Error(apiErrorMessage(result, 'Uninstall failed.'))
+    throw new Error(apiErrorMessage(result, t('app.uninstallFailed')))
   open.value = false
   openTaskDetailPage(router, result.task_id)
 }
@@ -127,13 +129,13 @@ const uninstallApp = async () => {
     :title="title"
     :warning="canDisable ? null : uninstallWarning"
     :error="error"
-    :confirm-label="mode === 'disable' ? 'Disable' : 'Uninstall'"
+    :confirm-label="t(mode === 'disable' ? 'app.disable' : 'app.uninstall')"
     :confirm-theme="mode === 'disable' ? 'gray' : 'red'"
     :loading="working"
     :disabled="!targetSite"
     @confirm="confirmRemoval"
   >
-    <RadioGroup v-if="!siteName" v-model="selectedSite" label="From site" padded size="md">
+    <RadioGroup v-if="!siteName" v-model="selectedSite" :label="t('app.fromSite')" padded size="md">
       <Radio v-for="site in sitesWithApp" :key="site.name" :value="site.name" :label="site.name" />
     </RadioGroup>
 

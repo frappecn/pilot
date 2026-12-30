@@ -2,6 +2,7 @@
 import { Button, Dropdown, type DropdownItem, Skeleton, toast } from 'frappe-ui'
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 
 import AppIcon from '@/components/apps/AppIcon.vue'
 import SwitchBranchDialog from '@/components/apps/SwitchBranchDialog.vue'
@@ -40,6 +41,7 @@ interface AppCardEntry {
 const props = defineProps<Props>()
 const { session } = useSession()
 const router = useRouter()
+const { t, locale } = useI18n()
 
 const { apps, canDisableApps, installedApps, appsLoading, loadApps, reload } = useSite(
   props.siteName,
@@ -55,29 +57,29 @@ const refresh = async () => {
 const appDetailMap = computed(() => Object.fromEntries(apps.value.map((a) => [a.name, a])))
 
 const history = ref<SiteHistory | null>(null)
-const dateFormat = new Intl.DateTimeFormat(undefined, {
+const dateFormat = computed(() => new Intl.DateTimeFormat(locale.value, {
   month: 'short',
   day: 'numeric',
   year: 'numeric',
-})
+}))
 
 const installedOn = computed(() =>
   Object.fromEntries(
     (history.value?.apps ?? []).map((app) => [
       app.app,
-      dateFormat.format(new Date(app.installed_at.replace(' ', 'T'))),
+      dateFormat.value.format(new Date(app.installed_at.replace(' ', 'T'))),
     ]),
   ),
 )
 
-const columns = [
-  { key: 'app', label: 'App', class: 'w-[36%]' },
-  { key: 'version', label: 'Version', class: 'w-[14%]' },
-  { key: 'branch', label: 'Branch', class: 'w-[20%]' },
-  { key: 'commit', label: 'Commit', class: 'w-[14%]' },
-  { key: 'installed', label: 'Installed', class: 'w-[14%]' },
+const columns = computed(() => [
+  { key: 'app', label: t('app.app'), class: 'w-[36%]' },
+  { key: 'version', label: t('app.version'), class: 'w-[14%]' },
+  { key: 'branch', label: t('app.branch'), class: 'w-[20%]' },
+  { key: 'commit', label: t('app.commit'), class: 'w-[14%]' },
+  { key: 'installed', label: t('app.installed'), class: 'w-[14%]' },
   { key: 'actions', label: '', class: 'text-right' },
-]
+])
 
 // Disabling needs a Frappe that supports it, and an app the catalog can reinstall.
 const canDisable = (app: AppCardEntry | null) => {
@@ -95,11 +97,11 @@ const appObjects = computed<AppCardEntry[]>(() =>
       name,
       title: registryValue(titleMap.value, name) || toSentenceCase(detail?.title) || name,
       label: detail?.missing
-        ? 'Not on bench'
+        ? t('app.notOnBench')
         : detail?.install_unfinished
-          ? 'Install incomplete'
+          ? t('app.incomplete')
           : (detail?.follow_branch && detail.branch) || detail?.version || '',
-      badge: detail?.follow_branch ? 'Latest commits' : '',
+      badge: detail?.follow_branch ? t('app.latestCommits') : '',
       commitUrl: getCommitUrl(detail?.repo, detail?.commit),
       logo_url: registryValue(logoMap.value, name) || null,
       documentation: registryValue(documentationMap.value, name),
@@ -129,21 +131,21 @@ const retryInstall = async (app: AppCardEntry) => {
   try {
     const result = await sitesApi.apps.install(props.siteName, { app: app.name })
     if ('task_id' in result && result.task_id) openTaskDetailPage(router, result.task_id)
-    else toast.error(apiErrorMessage(result, `Could not retry ${app.title}.`))
+    else toast.error(apiErrorMessage(result, t('app.retryFailed', { app: app.title })))
   } catch (caught) {
-    toast.error(errorMessage(caught, `Could not retry ${app.title}.`))
+    toast.error(errorMessage(caught, t('app.retryFailed', { app: app.title })))
   }
 }
 
 const setFollowBranch = async (app: AppCardEntry, followBranch: boolean) => {
-  const fallback = `Could not change where ${app.title} gets updates from.`
+  const fallback = t('app.changeSourceFailed', { app: app.title })
   try {
     const result = await appsApi.followBranch(app.name, followBranch)
     const source = followBranch
-      ? `the latest commits on ${appDetailMap.value[app.name]?.branch || 'its branch'}`
-      : 'marketplace releases'
+      ? t('app.latestOn', { branch: appDetailMap.value[app.name]?.branch || t('app.itsBranch') })
+      : t('app.marketplaceReleases')
     if (result.task_id)
-      toast.success(`${app.title} now updates to ${source}. Checking for updates…`)
+      toast.success(t('app.sourceChanged', { app: app.title, source }))
     else toast.error(apiErrorMessage(result, fallback))
   } catch (caught) {
     toast.error(errorMessage(caught, fallback))
@@ -155,25 +157,25 @@ const menuOptions = (app: AppCardEntry): DropdownItem[] => {
   const options: DropdownItem[] = []
 
   if (app.website)
-    options.push({ label: 'Website', icon: 'lucide-globe', onClick: () => openLink(app.website) })
+    options.push({ label: t('app.website'), icon: 'lucide-globe', onClick: () => openLink(app.website) })
 
   if (app.documentation)
     options.push({
-      label: 'Documentation',
+      label: t('app.documentation'),
       icon: 'lucide-book-open',
       onClick: () => openLink(app.documentation),
     })
 
   if (app.unfinished)
     options.push({
-      label: 'Retry install',
+      label: t('app.retryInstall'),
       icon: 'lucide-rotate-ccw',
       onClick: () => retryInstall(app),
     })
 
   if (session.codeEditor)
     options.push({
-      label: 'Open in editor',
+      label: t('app.openEditor'),
       icon: 'lucide-code',
       onClick: () => openLink(`/editor/${encodeURIComponent(app.name)}`),
     })
@@ -181,7 +183,7 @@ const menuOptions = (app: AppCardEntry): DropdownItem[] => {
   // Branches are listed through the GitHub provider.
   if (appDetailMap.value[app.name]?.repo?.includes('github.com'))
     options.push({
-      label: 'Switch branch',
+      label: t('app.switchBranch'),
       icon: 'lucide-git-branch',
       onClick: () => {
         switchBranchApp.value = app
@@ -194,12 +196,12 @@ const menuOptions = (app: AppCardEntry): DropdownItem[] => {
     options.push(
       detail.follow_branch
         ? {
-            label: 'Use marketplace releases',
+            label: t('app.useMarketplace'),
             icon: 'lucide-package',
             onClick: () => setFollowBranch(app, false),
           }
         : {
-            label: 'Use latest commits',
+            label: t('app.useLatest'),
             icon: 'lucide-git-commit-horizontal',
             onClick: () => setFollowBranch(app, true),
           },
@@ -207,7 +209,7 @@ const menuOptions = (app: AppCardEntry): DropdownItem[] => {
 
   if (app.name !== 'frappe')
     options.push({
-      label: canDisable(app) ? 'Remove' : 'Uninstall',
+      label: t(canDisable(app) ? 'app.remove' : 'app.uninstall'),
       icon: 'lucide-trash-2',
       theme: 'red',
       onClick: () => {
@@ -235,7 +237,7 @@ onMounted(() => {
   </div>
 
   <p v-else-if="!installedApps.length" class="py-12 text-ink-gray-5 text-sm text-center">
-    No apps installed on this site.
+    {{ t('app.none') }}
   </p>
 
   <Table v-else :columns="columns" :rows="appObjects" :row-height="36">
@@ -284,8 +286,8 @@ onMounted(() => {
             variant="ghost"
             :active="open"
             icon="lucide-ellipsis"
-            label="App actions"
-            tooltip="Actions"
+            :label="t('app.actions')"
+            :tooltip="t('nav.actions')"
           />
         </template>
       </Dropdown>

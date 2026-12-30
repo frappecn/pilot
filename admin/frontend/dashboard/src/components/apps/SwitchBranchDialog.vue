@@ -2,6 +2,7 @@
 import { Combobox } from 'frappe-ui'
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import { appsApi } from '@/api/apps'
 import { apiErrorMessage } from '@/api/client'
 import { gitApi } from '@/api/git'
@@ -16,6 +17,7 @@ interface Props {
 const props = defineProps<Props>()
 const open = defineModel<boolean>('open', { default: false })
 const router = useRouter()
+const { t } = useI18n()
 
 const branches = ref<string[]>([])
 const branch = ref('')
@@ -38,9 +40,9 @@ const loadBranches = async () => {
   try {
     const data = await gitApi.branches(props.app.repo)
     if ('branches' in data) branches.value = data.branches
-    else error.value = apiErrorMessage(data, 'Could not list the branches of this repository.')
+    else error.value = apiErrorMessage(data, t('app.listBranchesFailed'))
   } catch (e) {
-    error.value = errorMessage(e, 'Could not list the branches of this repository.')
+    error.value = errorMessage(e, t('app.listBranchesFailed'))
   } finally {
     loadingBranches.value = false
   }
@@ -57,9 +59,9 @@ const confirm = async () => {
     if (data.task_id) {
       open.value = false
       openTaskDetailPage(router, data.task_id)
-    } else error.value = apiErrorMessage(data, 'Could not start the branch switch.')
+    } else error.value = apiErrorMessage(data, t('app.switchFailed'))
   } catch (e) {
-    error.value = errorMessage(e, 'Could not start the branch switch.')
+    error.value = errorMessage(e, t('app.switchFailed'))
   } finally {
     switching.value = false
   }
@@ -69,19 +71,19 @@ const confirm = async () => {
 <template>
   <ActionDialog
     v-model:open="open"
-    title="Switch branch"
+    :title="t('app.switchBranch')"
     :error="error"
-    confirm-label="Switch branch"
+    :confirm-label="t('app.switchBranch')"
     :loading="switching"
     :disabled="!branch"
     @confirm="confirm"
   >
     <Combobox
       v-model="branch"
-      label="New branch"
-      :description="`${app?.title} is on ${app?.branch || 'a detached commit'}. Applies to every site.`"
+      :label="t('app.newBranch')"
+      :description="t('app.branchWarning', { app: app?.title || '', branch: app?.branch || t('app.detached') })"
       :options="options"
-      :placeholder="loadingBranches ? 'Loading branches…' : 'Choose a branch'"
+      :placeholder="t(loadingBranches ? 'app.loadingBranches' : 'app.chooseBranch')"
       :disabled="loadingBranches"
     />
   </ActionDialog>

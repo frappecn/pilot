@@ -121,3 +121,13 @@ test('backup schedule uses localized display without changing UTC cron and reten
   assert.match(i18n.global.t('backup.fifoHint'), /清理更早/)
   i18n.global.locale.value = 'en'
 })
+
+test('app removal and branch switch preserve identifiers and data-loss scope', () => {
+  assert.deepEqual(Object.keys(messages.en.app), Object.keys(messages['zh-CN'].app))
+  i18n.global.locale.value = 'zh-CN'
+  const warning = i18n.global.t('app.dropWarning', { app: 'ERPNext', site: 'demo.example.com' })
+  assert.match(warning, /ERPNext.*demo\.example\.com.*删除.*先备份/)
+  assert.match(i18n.global.t('app.listingWarning', { app: 'ERPNext', site: 'demo' }), /保留在数据库/)
+  assert.match(i18n.global.t('app.branchWarning', { app: 'ERPNext', branch: 'version-16' }), /version-16.*所有站点/)
+  i18n.global.locale.value = 'en'
+})

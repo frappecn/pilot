@@ -355,3 +355,16 @@ test('firewall translation preserves lockout and Cloudflare certificate renewal 
   assert.match(t('firewall.tlsWarning', { strict: 'Full (strict)', https: 'Always Use HTTPS' }), /Full \(strict\).*Always Use HTTPS.*关闭.*HTTP/)
   i18n.global.locale.value = 'en'
 })
+
+test('database configuration translations preserve bounds, restart and binlog retention consequences', () => {
+  assert.deepEqual(Object.keys(messages.en.databaseConfig), Object.keys(messages['zh-CN'].databaseConfig))
+  i18n.global.locale.value = 'zh-CN'
+  const t = i18n.global.t
+  assert.match(t('databaseConfig.range', { min: 1, max: 100 }), /1.*100/)
+  assert.match(t('databaseConfig.rollbackWarning'), /并发.*失败.*仅适用.*新连接/)
+  assert.match(t('databaseConfig.restartTitle'), /重启 MariaDB/)
+  assert.match(t('databaseConfig.retentionOff'), /关闭.*保留/)
+  assert.match(t('databaseConfig.requiresVersion'), /MariaDB 11\.4/)
+  assert.equal(t('databaseConfig.edit', { name: 'innodb_snapshot_isolation' }), '编辑 innodb_snapshot_isolation')
+  i18n.global.locale.value = 'en'
+})

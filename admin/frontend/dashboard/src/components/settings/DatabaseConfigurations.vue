@@ -10,6 +10,7 @@ import {
   Tooltip,
 } from 'frappe-ui'
 import { computed, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 
 import { databaseApi } from '@/api/database'
@@ -20,6 +21,7 @@ import { errorMessage } from '@/utils/error'
 import { openTaskDetailPage } from '@/utils/taskRoute'
 
 const router = useRouter()
+const { t, locale } = useI18n()
 
 const loading = ref(false)
 const snapshot = ref<DatabaseConfigurationSnapshot | null>(null)
@@ -54,7 +56,10 @@ const sectionNames = computed(() =>
 )
 
 const sectionOptions = computed(() =>
-  sectionNames.value.map((name) => ({ label: name, value: name })),
+  sectionNames.value.map((name) => ({
+    label: name === 'Replication and Binlog' ? t('databaseConfig.replication') : name === 'Others' ? t('databaseConfig.others') : name,
+    value: name,
+  })),
 )
 
 const section = computed({
@@ -107,19 +112,19 @@ const rangeHint = computed(() => {
   const parts = []
 
   if (Number.isInteger(recommended))
-    parts.push(`Recommended ${formatConstraint(recommended, unit)}`)
+    parts.push(t('databaseConfig.recommended', { value: formatConstraint(recommended, unit) }))
   if (Number.isInteger(min) && Number.isInteger(max)) {
-    parts.push(`allowed ${formatConstraint(min, unit)} to ${formatConstraint(max, unit)}`)
+    parts.push(t('databaseConfig.allowed', { min: formatConstraint(min, unit), max: formatConstraint(max, unit) }))
   }
 
-  return parts.length ? `${parts.join(', ')}.` : ''
+  return parts.length ? t('databaseConfig.constraints', { parts: parts.join(locale.value === 'zh-CN' ? '，' : ', ') }) : ''
 })
 
 const subject = computed(() =>
   editing.value
     ? {
         label: editing.value.name,
-        description: `${formatValue(editing.value)} now`,
+        description: t('databaseConfig.now', { value: formatValue(editing.value) }),
         icon: 'lucide-database',
         mono: true,
       }
@@ -128,25 +133,25 @@ const subject = computed(() =>
 const validationError = computed(() => {
   if (!editor.value) return ''
   if (editor.value.value_type === 'boolean') {
-    return typeof draftValue.value === 'boolean' ? '' : 'Choose enabled or disabled.'
+    return typeof draftValue.value === 'boolean' ? '' : t('databaseConfig.chooseBoolean')
   }
 
   const draft = draftValue.value
   const { min, max } = editor.value
 
-  if (typeof draft !== 'number' || !Number.isInteger(draft)) return 'Enter a whole number.'
+  if (typeof draft !== 'number' || !Number.isInteger(draft)) return t('databaseConfig.wholeNumber')
   if (typeof min === 'number' && Number.isInteger(min) && draft < min) {
-    return `Enter a value between ${min} and ${max}.`
+    return t('databaseConfig.range', { min: String(min), max: String(max) })
   }
   if (typeof max === 'number' && Number.isInteger(max) && draft > max) {
-    return `Enter a value between ${min} and ${max}.`
+    return t('databaseConfig.range', { min: String(min), max: String(max) })
   }
   return ''
 })
 const unchanged = computed(() => editor.value !== null && draftValue.value === editor.value.value)
 const restartWarning = computed(() => {
   if (!editor.value) return ''
-  if (editor.value.action === 'performance_schema') return 'Needed to apply this change.'
+  if (editor.value.action === 'performance_schema') return t('databaseConfig.restartNeeded')
 
   const dynamicMax = editor.value.dynamic_max
 
@@ -157,35 +162,35 @@ const restartWarning = computed(() => {
     typeof draftValue.value === 'number' &&
     draftValue.value > dynamicMax
   ) {
-    return `This is above its ${formatConstraint(dynamicMax, editor.value.unit)} live ceiling.`
+    return t('databaseConfig.liveCeiling', { limit: formatConstraint(dynamicMax, editor.value.unit) })
   }
-  return editor.value.requires_restart ? 'Needed to apply this change.' : ''
+  return editor.value.requires_restart ? t('databaseConfig.restartNeeded') : ''
 })
 
 const warning = computed(() => {
   if (isSnapshotIsolation.value) {
     return {
-      title: 'Writes can roll back.',
-      message: 'Concurrent updates and deletes may fail. Applies to new connections only.',
+      title: t('databaseConfig.rollbackTitle'),
+      message: t('databaseConfig.rollbackWarning'),
     }
   }
 
-  return restartWarning.value ? { title: 'Restarts MariaDB.', message: restartWarning.value } : null
+  return restartWarning.value ? { title: t('databaseConfig.restartTitle'), message: restartWarning.value } : null
 })
 
 const formatValue = (variable: DatabaseVariable) => {
-  if (!variable.supported || variable.value === null) return 'Unavailable'
-  if (variable.value_type === 'boolean') return variable.value ? 'Enabled' : 'Disabled'
+  if (!variable.supported || variable.value === null) return t('databaseConfig.unavailable')
+  if (variable.value_type === 'boolean') return t(variable.value ? 'databaseConfig.enabled' : 'databaseConfig.disabled')
   if (variable.unit === 'bytes' && typeof variable.value === 'number') {
     // MariaDB stores "no limit" as the largest unsigned 64-bit number.
-    if (variable.value >= 2 ** 63) return 'No limit'
-    return Number.isFinite(variable.value) ? formatBytes(variable.value) : 'Unavailable'
+    if (variable.value >= 2 ** 63) return t('databaseConfig.noLimit')
+    return Number.isFinite(variable.value) ? formatBytes(variable.value) : t('databaseConfig.unavailable')
   }
   return formatConstraint(variable.value, variable.unit)
 }
 
 const formatBytes = (value: number) => {
-  const units = ['bytes', 'KB', 'MB', 'GB', 'TB']
+  const units = [t('databaseConfig.bytes'), 'KB', 'MB', 'GB', 'TB']
   let amount = value
   let index = 0
   while (Math.abs(amount) >= 1024 && index < units.length - 1) {
@@ -231,7 +236,7 @@ const save = async () => {
     editing.value = null
     openTaskDetailPage(router, task.task_id)
   } catch (e) {
-    saveError.value = errorMessage(e, 'Could not update the database configuration.')
+    saveError.value = errorMessage(e, t('databaseConfig.saveFailed'))
   } finally {
     saving.value = false
   }
@@ -245,7 +250,7 @@ const load = async () => {
     snapshot.value = await databaseApi.configurations.list()
   } catch (e) {
     snapshot.value = null
-    error.value = errorMessage(e, 'Could not load database configurations.')
+    error.value = errorMessage(e, t('databaseConfig.loadFailed'))
   } finally {
     loading.value = false
   }
@@ -256,12 +261,12 @@ onMounted(load)
 
 <template>
   <Teleport defer to="#settings-header-actions">
-    <Tooltip text="Refresh database configurations">
+    <Tooltip :text="t('databaseConfig.refresh')">
       <Button
         variant="ghost"
         icon="lucide-refresh-cw"
         :loading="loading"
-        aria-label="Refresh database configurations"
+        :aria-label="t('databaseConfig.refresh')"
         @click="load"
       />
     </Tooltip>
@@ -283,8 +288,8 @@ onMounted(load)
         <TextInput
           v-model="search"
           class="w-44 shrink-0"
-          placeholder="Search"
-          aria-label="Search variables"
+          :placeholder="t('databaseConfig.search')"
+          :aria-label="t('databaseConfig.searchVariables')"
           autocomplete="off"
         >
           <template #prefix>
@@ -301,8 +306,8 @@ onMounted(load)
         <div
           class="top-0 z-10 sticky flex items-center gap-3 bg-surface-elevation-1 mr-4 border-b border-outline-gray-2 h-8 text-ink-gray-5 text-sm"
         >
-          <span>Variable</span>
-          <span class="ml-auto w-28 text-right">Value</span>
+          <span>{{ t('databaseConfig.variable') }}</span>
+          <span class="ml-auto w-28 text-right">{{ t('databaseConfig.value') }}</span>
           <span v-if="snapshot.editable" class="w-7" />
         </div>
 
@@ -325,7 +330,7 @@ onMounted(load)
               variant="ghost"
               icon="lucide-pencil"
               :disabled="saving"
-              :aria-label="`Edit ${variable.name}`"
+              :aria-label="t('databaseConfig.edit', { name: variable.name })"
               @click="openEditor(variable)"
             />
 
@@ -334,7 +339,7 @@ onMounted(load)
         </div>
 
         <p v-if="!rows.length" class="mr-4 py-10 text-ink-gray-5 text-sm text-center">
-          No database variables match this search.
+          {{ t('databaseConfig.noMatch') }}
         </p>
       </Scrollbar>
     </template>
@@ -342,12 +347,12 @@ onMounted(load)
 
   <ActionDialog
     v-model:open="editorOpen"
-    title="Update variable"
+    :title="t('databaseConfig.updateVariable')"
     size="sm"
     :subject="subject"
     :warning="warning"
     :error="saveError"
-    :confirm-label="restartWarning ? 'Update and restart' : 'Update'"
+    :confirm-label="t(restartWarning ? 'databaseConfig.updateRestart' : 'databaseConfig.update')"
     :loading="saving"
     :disabled="Boolean(validationError) || unchanged"
     @confirm="save"
@@ -355,7 +360,7 @@ onMounted(load)
     <template v-if="editing && editor">
       <Switch
         v-if="editor.value_type === 'boolean'"
-        label="Enabled"
+        :label="t('databaseConfig.enabled')"
         :model-value="Boolean(draftValue)"
         @update:model-value="(value) => (draftValue = value)"
       />
@@ -364,7 +369,7 @@ onMounted(load)
         v-else
         v-model.number="draftNumber"
         type="number"
-        label="New value"
+        :label="t('databaseConfig.newValue')"
         required
         :description="rangeHint"
         :error="validationError"

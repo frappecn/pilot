@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Button, Dialog, ErrorMessage, Spinner, Switch, TextInput } from 'frappe-ui'
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 
 import { databaseApi } from '@/api/database'
@@ -24,6 +25,8 @@ interface BinlogField {
 const visible = defineModel<boolean>({ required: true })
 
 const router = useRouter()
+const { t } = useI18n()
+const unitLabel = (unit: string) => unit === 'days' ? t('databaseConfig.days') : unit
 
 const loading = ref(false)
 const saving = ref(false)
@@ -33,9 +36,9 @@ const fields = ref<BinlogField[]>([])
 const fieldSpecs = [
   {
     name: 'binlog_expire_logs_seconds',
-    label: 'Retention',
-    description: 'Purges older logs',
-    offNote: 'Off, logs are kept',
+    label: 'databaseConfig.retention',
+    description: 'databaseConfig.retentionDesc',
+    offNote: 'databaseConfig.retentionOff',
     icon: 'lucide-calendar-clock',
     unit: 'days',
     scale: 86400,
@@ -43,9 +46,9 @@ const fieldSpecs = [
   },
   {
     name: 'max_binlog_total_size',
-    label: 'Size limit',
-    description: 'Caps total log size',
-    offNote: 'Off, no size cap',
+    label: 'databaseConfig.sizeLimit',
+    description: 'databaseConfig.sizeDesc',
+    offNote: 'databaseConfig.sizeOff',
     icon: 'lucide-hard-drive',
     unit: 'GB',
     scale: 1024 ** 3,
@@ -67,7 +70,7 @@ const load = async () => {
       return { ...spec, variable, draft: Math.round(value / spec.scale) }
     })
   } catch (e) {
-    error.value = errorMessage(e, 'Could not load binary log settings.')
+    error.value = errorMessage(e, t('databaseConfig.binlogLoadFailed'))
   } finally {
     loading.value = false
   }
@@ -90,9 +93,9 @@ const fieldError = (field: BinlogField) => {
 
   if (field.draft !== '' && draft === 0) return ''
   if (field.draft === '' || !Number.isInteger(draft) || draft < 1)
-    return 'Enter a whole number above 0.'
+    return t('databaseConfig.positive')
   if (typeof max === 'number' && fieldValue(field) > max) {
-    return `Up to ${Math.floor(max / field.scale)} ${field.unit}.`
+    return t('databaseConfig.upTo', { max: Math.floor(max / field.scale), unit: unitLabel(field.unit) })
   }
 
   return ''
@@ -101,11 +104,11 @@ const fieldError = (field: BinlogField) => {
 const isUnchanged = (field: BinlogField) => fieldValue(field) === Number(field.variable?.value)
 
 const fieldNote = (field: BinlogField) => {
-  if (!field.variable?.supported) return 'Needs MariaDB 11.4 or later.'
-  if (!field.variable.editable) return field.variable.reason || 'Read-only in Pilot.'
-  if (!isOn(field)) return field.offNote
+  if (!field.variable?.supported) return t('databaseConfig.requiresVersion')
+  if (!field.variable.editable) return field.variable.reason || t('databaseConfig.readOnly')
+  if (!isOn(field)) return t(field.offNote)
 
-  return fieldError(field) || field.description
+  return fieldError(field) || t(field.description)
 }
 
 const isInvalid = (field: BinlogField) => isOn(field) && Boolean(fieldError(field))
@@ -143,7 +146,7 @@ const save = async () => {
     visible.value = false
     openTaskDetailPage(router, tasks[tasks.length - 1].task_id)
   } catch (e) {
-    error.value = errorMessage(e, 'Could not update the binary log setting.')
+    error.value = errorMessage(e, t('databaseConfig.binlogSaveFailed'))
   } finally {
     saving.value = false
   }
@@ -160,7 +163,7 @@ watch(visible, (value) => {
 </script>
 
 <template>
-  <Dialog v-model="visible" title="Binary logs" size="md">
+  <Dialog v-model="visible" :title="t('databaseConfig.binaryLogs')" size="md">
     <div v-if="loading" class="flex justify-center items-center h-28">
       <Spinner class="size-5 text-ink-gray-4" />
     </div>
@@ -180,7 +183,7 @@ watch(visible, (value) => {
             class="text-base-medium"
             :class="field.variable?.editable ? 'text-ink-gray-8' : 'text-ink-gray-5'"
           >
-            {{ field.label }}
+            {{ t(field.label) }}
           </span>
 
           <span class="text-xs" :class="isInvalid(field) ? 'text-ink-red-5' : 'text-ink-gray-5'">
@@ -194,18 +197,18 @@ watch(visible, (value) => {
           min="1"
           class="w-24 shrink-0"
           :disabled="!isOn(field) || saving"
-          :aria-label="`${field.label} in ${field.unit}`"
+          :aria-label="t('databaseConfig.unitLabel', { label: t(field.label), unit: unitLabel(field.unit) })"
           @keydown.enter="save"
         >
           <template #suffix>
-            <span class="text-ink-gray-5 text-xs">{{ field.unit }}</span>
+            <span class="text-ink-gray-5 text-xs">{{ unitLabel(field.unit) }}</span>
           </template>
         </TextInput>
 
         <Switch
           size="xs"
           :model-value="isOn(field)"
-          :aria-label="`${field.label} on`"
+          :aria-label="t('databaseConfig.toggleLabel', { label: t(field.label) })"
           :disabled="!field.variable?.editable || saving"
           @update:model-value="toggle(field, $event)"
         />
@@ -219,13 +222,13 @@ watch(visible, (value) => {
         <Button
           variant="ghost"
           icon-right="lucide-arrow-right"
-          label="View and purge logs"
+          :label="t('databaseConfig.viewPurge')"
           @click="viewLogs"
         />
 
         <Button
           variant="solid"
-          label="Save"
+          :label="t('databaseConfig.save')"
           :loading="saving"
           :disabled="!canSave && !saving"
           @click="save"

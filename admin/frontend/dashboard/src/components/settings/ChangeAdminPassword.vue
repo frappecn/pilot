@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Button, ErrorMessage, TextInput, toast } from 'frappe-ui'
 import { computed, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { settingsApi } from '@/api/settings'
 import { twoFactorApi } from '@/api/twoFactor'
 import PasswordInput from '@/components/common/PasswordInput.vue'
@@ -9,6 +10,7 @@ import { errorMessage } from '@/utils/error'
 import { meetsPasswordRequirements } from '@/utils/passwordStrength'
 
 const emit = defineEmits(['passwordChanged'])
+const { t } = useI18n()
 
 const newPassword = ref('')
 const confirmPassword = ref('')
@@ -25,12 +27,12 @@ const loadTwoFactor = async () => {
   try {
     needsCode.value = (await twoFactorApi.status()).enabled
   } catch (e) {
-    error.value = errorMessage(e, 'Could not load two-factor settings.')
+    error.value = errorMessage(e, t('accountSecurity.twoFactorFailed'))
   }
 }
 
 const validationError = () => {
-  if (newPassword.value !== confirmPassword.value) return 'New passwords do not match.'
+  if (newPassword.value !== confirmPassword.value) return t('accountSecurity.passwordMismatch')
   return ''
 }
 
@@ -48,10 +50,10 @@ const save = async () => {
   try {
     await settingsApi.changeAdminPassword({ new_password: newPassword.value, otp: otp.value })
     reset()
-    toast.success('Password changed')
+    toast.success(t('accountSecurity.passwordChanged'))
     emit('passwordChanged')
   } catch (e) {
-    error.value = errorMessage(e, 'Could not change the password.')
+    error.value = errorMessage(e, t('accountSecurity.passwordFailed'))
     // Two-factor may have been turned on since this opened.
     await loadTwoFactor()
   } finally {
@@ -66,13 +68,13 @@ onMounted(loadTwoFactor)
   <div class="space-y-6">
     <div class="flex justify-between items-center gap-3">
       <div class="flex flex-col gap-1">
-        <p class="text-base-medium text-ink-gray-8">Change password</p>
-        <p class="text-ink-gray-6 text-p-sm">Update the password that signs in to this bench.</p>
+        <p class="text-base-medium text-ink-gray-8">{{ t('accountSecurity.changePassword') }}</p>
+        <p class="text-ink-gray-6 text-p-sm">{{ t('accountSecurity.passwordDesc') }}</p>
       </div>
 
       <Button
         variant="solid"
-        label="Update"
+        :label="t('sites.update')"
         :loading="saving"
         :disabled="!canSubmit"
         @click="save"
@@ -83,9 +85,9 @@ onMounted(loadTwoFactor)
       <div class="space-y-2">
         <PasswordInput
           v-model="newPassword"
-          label="New password"
+          :label="t('accountSecurity.newPassword')"
           required
-          placeholder="New password"
+          :placeholder="t('accountSecurity.newPassword')"
           autocomplete="new-password"
         />
         <PasswordStrengthMeter :password="newPassword" />
@@ -93,17 +95,17 @@ onMounted(loadTwoFactor)
 
       <PasswordInput
         v-model="confirmPassword"
-        label="Confirm new password"
+        :label="t('accountSecurity.confirmPassword')"
         required
-        placeholder="Repeat new password"
+        :placeholder="t('accountSecurity.repeatPassword')"
         autocomplete="new-password"
       />
 
       <TextInput
         v-if="needsCode"
         v-model="otp"
-        label="Two-factor code"
-        description="From one of your devices, or a recovery code."
+        :label="t('accountSecurity.twoFactorCode')"
+        :description="t('accountSecurity.codeDesc')"
         required
         placeholder="123456"
         autocomplete="one-time-code"

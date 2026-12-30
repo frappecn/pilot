@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { TextInput } from 'frappe-ui'
+import { useI18n } from 'vue-i18n'
 
 interface Props {
   label?: string
@@ -14,6 +15,7 @@ withDefaults(defineProps<Props>(), {
   autocomplete: 'off',
 })
 
+const { t } = useI18n()
 const password = defineModel({ type: String, default: '' })
 const visible = ref(false)
 </script>
@@ -31,7 +33,7 @@ const visible = ref(false)
         type="button"
         tabindex="-1"
         class="text-ink-gray-5 hover:text-ink-gray-7"
-        :aria-label="visible ? 'Hide password' : 'Show password'"
+        :aria-label="t(visible ? 'accountSecurity.hidePassword' : 'accountSecurity.showPassword')"
         @click="visible = !visible"
       >
         <span v-if="visible" class="size-4 lucide-eye-off" />

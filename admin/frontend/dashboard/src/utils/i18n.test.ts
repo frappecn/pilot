@@ -11,6 +11,7 @@ import { castConfigValue, type ConfigKey } from './siteConfig.ts'
 import { filterIndex } from '../components/search/utils.ts'
 import { marketplaceCategoryLabel, matchesPill, PILLS } from './marketplaceCategories.ts'
 import { SETTINGS_GROUPS, SETTINGS_PAGES, GIT_SECTIONS, DATABASE_SECTIONS, SECURITY_SECTIONS } from '../components/settings/sections.ts'
+import { PASSWORD_REQUIREMENTS, meetsPasswordRequirements } from './passwordStrength.ts'
 
 test('honors explicit language and defaults to browser preference or English', () => {
   assert.equal(resolveLocale('en', 'zh-Hans'), 'en')
@@ -266,4 +267,19 @@ test('server settings translations retain route IDs, restart consequences and un
   assert.match(i18n.global.t('settingsNav.discardWarning'), /未保存.*丢失/)
   assert.equal(i18n.global.t('settingsNav.ssh-keys'), 'SSH 密钥')
   i18n.global.locale.value = 'en'
+})
+
+test('account security messages retain credential policy and irreversible consequences', () => {
+  assert.deepEqual(Object.keys(messages.en.accountSecurity), Object.keys(messages['zh-CN'].accountSecurity))
+  i18n.global.locale.value = 'zh-CN'
+  assert.match(i18n.global.t('accountSecurity.lastDeviceWarning'), /唯一.*关闭.*恢复码.*删除/)
+  assert.match(i18n.global.t('accountSecurity.regenerateWarning'), /当前恢复码.*失效/)
+  assert.match(i18n.global.t('accountSecurity.saveCodesWarning'), /只显示一次.*只能使用一次/)
+  assert.match(i18n.global.t('accountSecurity.lastKeyWarning'), /最后.*无法通过 SSH/)
+  assert.match(i18n.global.t('accountSecurity.revokeWarning'), /立即退出.*当前浏览器保持登录/)
+  assert.match(i18n.global.t('accountSecurity.minLength'), /8/)
+  assert.equal(meetsPasswordRequirements('Abcdef1!'), true)
+  assert.equal(meetsPasswordRequirements('abcdef1!'), false)
+  i18n.global.locale.value = 'en'
+  for (const req of PASSWORD_REQUIREMENTS) assert.equal(i18n.global.t(req.key), req.label)
 })

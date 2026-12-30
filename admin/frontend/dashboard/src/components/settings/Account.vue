@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { Button, Dialog, toast } from 'frappe-ui'
 import { ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { sessionApi } from '@/api/session'
 import ChangeAdminPassword from '@/components/settings/ChangeAdminPassword.vue'
 import TwoFactor from '@/components/settings/TwoFactor.vue'
 import { errorMessage } from '@/utils/error'
 
+const { t } = useI18n()
 const showRevokePrompt = ref(false)
 const revoking = ref(false)
 
@@ -16,12 +18,12 @@ const revokeOtherSessions = async () => {
     const others = Math.max((result.revoked_sessions || 0) - 1, 0)
     toast.success(
       others
-        ? `${others} other session${others === 1 ? '' : 's'} signed out`
-        : 'No other sessions to revoke',
+        ? t('accountSecurity.sessionsRevoked', { count: others })
+        : t('accountSecurity.noSessions'),
     )
     showRevokePrompt.value = false
   } catch (e) {
-    toast.error(errorMessage(e, 'Could not revoke other sessions.'))
+    toast.error(errorMessage(e, t('accountSecurity.revokeFailed')))
   } finally {
     revoking.value = false
   }
@@ -37,20 +39,19 @@ const revokeOtherSessions = async () => {
     </section>
   </div>
 
-  <Dialog v-model="showRevokePrompt" title="Password changed" size="md">
+  <Dialog v-model="showRevokePrompt" :title="t('accountSecurity.passwordChanged')" size="md">
     <p class="text-ink-gray-7 text-p-base">
-      Revoke every other active session? Anyone signed in elsewhere will be signed out immediately —
-      this browser stays signed in.
+      {{ t('accountSecurity.revokeWarning') }}
     </p>
 
     <template #actions>
       <div class="flex justify-end gap-2">
         <Button variant="ghost" :disabled="revoking" @click="showRevokePrompt = false">
-          Not now
+          {{ t('accountSecurity.notNow') }}
         </Button>
 
         <Button variant="solid" theme="red" :loading="revoking" @click="revokeOtherSessions">
-          Revoke other sessions
+          {{ t('accountSecurity.revokeSessions') }}
         </Button>
       </div>
     </template>

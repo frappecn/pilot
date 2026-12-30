@@ -2,6 +2,7 @@
 import { Button, Dialog, ErrorMessage, Spinner, TextInput, toast } from 'frappe-ui'
 import QrcodeVue from 'qrcode.vue'
 import { computed, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { twoFactorApi } from '@/api/twoFactor'
 import CodeBlock from '@/components/common/CodeBlock.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
@@ -12,12 +13,13 @@ import type { TwoFactorCredential, TwoFactorEnrollment, TwoFactorStatus } from '
 import { errorMessage } from '@/utils/error'
 import { fmtDateTime } from '@/utils/taskFormat'
 
-const columns = [
-  { label: 'Device', key: 'name', class: 'w-48' },
-  { label: 'Added', key: 'confirmed_at', class: 'w-36' },
-  { label: 'Last used', key: 'last_used_at', class: 'w-36' },
+const { t, locale } = useI18n()
+const columns = computed(() => [
+  { label: t('accountSecurity.device'), key: 'name', class: 'w-48' },
+  { label: t('accountSecurity.added'), key: 'confirmed_at', class: 'w-36' },
+  { label: t('accountSecurity.lastUsed'), key: 'last_used_at', class: 'w-36' },
   { label: '', key: 'actions', class: 'w-12' },
-]
+])
 
 const loading = ref(true)
 const busy = ref(false)
@@ -33,7 +35,7 @@ const atDeviceLimit = computed(
   () => status.value.max_devices > 0 && status.value.credentials.length >= status.value.max_devices,
 )
 
-const fmtTimestamp = (seconds: number | null) => (seconds ? fmtDateTime(seconds * 1000) : 'Never')
+const fmtTimestamp = (seconds: number | null) => (seconds ? fmtDateTime(seconds * 1000, locale.value) : t('accountSecurity.never'))
 
 // A device only counts once its code has been verified; half-finished ones are noise.
 const devices = computed(() => status.value.credentials.filter((row) => row.confirmed))
@@ -56,7 +58,7 @@ const isLastDevice = computed(() => devices.value.length === 1)
 const removingLastUsed = computed(() => {
   const lastUsed = removing.value?.last_used_at
 
-  return lastUsed ? `Last used ${fmtDateTime(lastUsed * 1000)}` : 'Never used'
+  return lastUsed ? t('accountSecurity.lastUsedDate', { date: fmtDateTime(lastUsed * 1000, locale.value) }) : t('accountSecurity.neverUsed')
 })
 
 // Dismissing the dialog abandons the pending credential, which would otherwise sit in
@@ -94,7 +96,7 @@ const startEnrollment = async () => {
   try {
     enrollment.value = await twoFactorApi.startEnrollment(deviceName.value, currentCode.value)
   } catch (e) {
-    error.value = errorMessage(e, 'Could not start enrollment.')
+    error.value = errorMessage(e, t('accountSecurity.enrollFailed'))
   } finally {
     busy.value = false
   }
@@ -117,9 +119,9 @@ const confirmEnrollment = async () => {
       codes.value = result.recovery_codes
       showCodes.value = true
     }
-    toast.success('Device added')
+    toast.success(t('accountSecurity.deviceAdded'))
   } catch (e) {
-    error.value = errorMessage(e, 'Could not verify that code.')
+    error.value = errorMessage(e, t('accountSecurity.verifyFailed'))
   } finally {
     busy.value = false
   }
@@ -141,9 +143,9 @@ const confirmRemove = async () => {
   try {
     status.value = await twoFactorApi.removeDevice(target.name, currentCode.value)
     showRemove.value = false
-    toast.success('Device removed')
+    toast.success(t('accountSecurity.deviceRemoved'))
   } catch (e) {
-    error.value = errorMessage(e, 'Could not remove that device.')
+    error.value = errorMessage(e, t('accountSecurity.removeDeviceFailed'))
   } finally {
     busy.value = false
   }
@@ -165,14 +167,14 @@ const regenerate = async () => {
     showCodes.value = true
     await load()
   } catch (e) {
-    error.value = errorMessage(e, 'Could not regenerate recovery codes.')
+    error.value = errorMessage(e, t('accountSecurity.regenerateFailed'))
   } finally {
     busy.value = false
   }
 }
 
 const downloadCodes = () => {
-  const body = `Pilot recovery codes\n\nEach code signs you in once when no device is available.\n\n${codes.value.join('\n')}\n`
+  const body = `${t('accountSecurity.recoveryFileTitle')}\n\n${t('accountSecurity.recoveryFileDesc')}\n\n${codes.value.join('\n')}\n`
   const url = URL.createObjectURL(new Blob([body], { type: 'text/plain' }))
   const link = Object.assign(document.createElement('a'), {
     href: url,
@@ -186,9 +188,9 @@ const downloadCodes = () => {
 const copy = async (text: string) => {
   try {
     await navigator.clipboard.writeText(text)
-    toast.success('Copied')
+    toast.success(t('console.copied'))
   } catch {
-    toast.error('Could not copy')
+    toast.error(t('accountSecurity.copyFailed'))
   }
 }
 
@@ -196,7 +198,7 @@ const load = async () => {
   try {
     status.value = await twoFactorApi.status()
   } catch (e) {
-    toast.error(errorMessage(e, 'Could not load two-factor settings.'))
+    toast.error(errorMessage(e, t('accountSecurity.twoFactorFailed')))
   } finally {
     loading.value = false
   }
@@ -213,29 +215,27 @@ onMounted(load)
   <div v-else class="space-y-6">
     <div class="flex justify-between items-center gap-3">
       <div class="flex flex-col gap-1">
-        <p class="text-base-medium text-ink-gray-8">Two-factor authentication</p>
+        <p class="text-base-medium text-ink-gray-8">{{ t('accountSecurity.twoFactor') }}</p>
         <p class="text-ink-gray-6 text-p-sm">
-          {{ devices.length }}
-          of {{ status.max_devices }} devices
+          {{ t('accountSecurity.deviceCount', { count: devices.length, max: status.max_devices }) }}
         </p>
       </div>
 
-      <Button v-if="!atDeviceLimit" icon-left="lucide-plus" @click="openAdd">Add device</Button>
+      <Button v-if="!atDeviceLimit" icon-left="lucide-plus" @click="openAdd">{{ t('accountSecurity.addDevice') }}</Button>
     </div>
 
     <div
       v-if="atDeviceLimit"
       class="bg-surface-amber-1 p-3 border border-outline-amber-2 rounded-6 text-ink-amber-7 text-p-sm"
     >
-      All {{ status.max_devices }} device slots are in use. Remove one to enrol another, or share an
-      existing device's setup key to add another authenticator app.
+      {{ t('accountSecurity.limitWarning', { max: status.max_devices }) }}
     </div>
 
     <EmptyState
       compact
       v-if="!devices.length"
-      title="No devices yet"
-      description="Add an authenticator app to ask for a code when you sign in."
+      :title="t('accountSecurity.noDevices')"
+      :description="t('accountSecurity.noDevicesDesc')"
     >
       <template #illustration>
         <SettingsIllustration kind="two-factor" />
@@ -262,8 +262,8 @@ onMounted(load)
           variant="ghost"
           theme="red"
           icon="lucide-trash-2"
-          label="Remove device"
-          tooltip="Remove device"
+          :label="t('accountSecurity.removeDevice')"
+          :tooltip="t('accountSecurity.removeDevice')"
           @click="promptRemove(row)"
         />
       </template>
@@ -272,22 +272,22 @@ onMounted(load)
     <div v-if="status.enabled" class="pt-2 border-t border-outline-gray-1">
       <SettingsRow
         class="-mx-3"
-        label="Recovery codes"
-        :description="`${status.recovery_codes_remaining} unused. Use one when no device is available.`"
+        :label="t('accountSecurity.recoveryCodes')"
+        :description="t('accountSecurity.remainingCodes', { count: status.recovery_codes_remaining })"
       >
-        <Button @click="promptRegenerate">Regenerate</Button>
+        <Button @click="promptRegenerate">{{ t('accountSecurity.regenerate') }}</Button>
       </SettingsRow>
     </div>
   </div>
 
-  <Dialog v-model="showAdd" title="Add device" size="md">
+  <Dialog v-model="showAdd" :title="t('accountSecurity.addDevice')" size="md">
     <div class="space-y-3">
       <TextInput
         v-if="!enrollment"
         v-model="deviceName"
-        label="Device name"
+        :label="t('accountSecurity.deviceName')"
         required
-        placeholder="My Phone"
+        :placeholder="t('accountSecurity.myPhone')"
         maxlength="40"
         @keydown.enter="startEnrollment"
       />
@@ -295,8 +295,8 @@ onMounted(load)
       <TextInput
         v-if="!enrollment && status.enabled"
         v-model="currentCode"
-        label="Current code"
-        description="From one of your devices, or a recovery code."
+        :label="t('accountSecurity.currentCode')"
+        :description="t('accountSecurity.codeDesc')"
         required
         placeholder="123456"
         autocomplete="one-time-code"
@@ -305,7 +305,7 @@ onMounted(load)
 
       <template v-if="enrollment">
         <p class="text-ink-gray-6 text-p-base">
-          Scan with Authy, Bitwarden, Microsoft Authenticator or any TOTP app.
+          {{ t('accountSecurity.scan') }}
         </p>
 
         <QrcodeVue
@@ -322,7 +322,7 @@ onMounted(load)
         <details class="group">
           <summary class="flex items-center gap-1.5 text-ink-gray-6 cursor-pointer select-none">
             <span class="size-4 transition-transform group-open:rotate-90 lucide-chevron-right" />
-            Can't scan? Enter the key by hand
+            {{ t('accountSecurity.manual') }}
           </summary>
 
           <CodeBlock :code="enrollment.secret" class="mt-2" />
@@ -330,7 +330,7 @@ onMounted(load)
 
         <TextInput
           v-model="otp"
-          label="Code from the app"
+          :label="t('accountSecurity.appCode')"
           required
           placeholder="123456"
           autofocus
@@ -341,26 +341,25 @@ onMounted(load)
     <ErrorMessage v-if="error" :message="error" class="mt-2" />
     <template #actions>
       <div class="flex justify-end gap-2">
-        <Button variant="ghost" @click="showAdd = false">Cancel</Button>
+        <Button variant="ghost" @click="showAdd = false">{{ t('sites.cancel') }}</Button>
         <Button
           v-if="!enrollment"
           variant="solid"
           :loading="busy"
           :disabled="!canEnroll"
           @click="startEnrollment"
-          >Get QR code</Button
+          >{{ t('accountSecurity.getQr') }}</Button
         >
         <Button v-else variant="solid" :loading="busy" :disabled="!otp" @click="confirmEnrollment"
-          >Verify</Button
+          >{{ t('accountSecurity.verify') }}</Button
         >
       </div>
     </template>
   </Dialog>
 
-  <Dialog v-model="showCodes" title="Save your recovery codes" size="md">
+  <Dialog v-model="showCodes" :title="t('accountSecurity.saveCodes')" size="md">
     <p class="text-ink-gray-7 text-p-base">
-      These are shown once. Store them somewhere safe — each one signs you in when no device is
-      available, and works only once.
+      {{ t('accountSecurity.saveCodesWarning') }}
     </p>
 
     <div class="gap-x-6 gap-y-2 grid grid-cols-2 bg-surface-gray-2 mt-3 px-4 py-3.5 rounded-6">
@@ -371,9 +370,9 @@ onMounted(load)
 
     <template #actions>
       <div class="flex justify-end gap-2">
-        <Button @click="copy(codes.join('\n'))">Copy all</Button>
+        <Button @click="copy(codes.join('\n'))">{{ t('accountSecurity.copyAll') }}</Button>
         <Button variant="solid" icon-left="lucide-download" @click="downloadCodes">
-          Download
+          {{ t('logs.download') }}
         </Button>
       </div>
     </template>
@@ -381,7 +380,7 @@ onMounted(load)
 
   <Dialog
     v-model="showRemove"
-    :title="isLastDevice ? 'Turn off two-factor' : 'Remove device'"
+    :title="t(isLastDevice ? 'accountSecurity.turnOff' : 'accountSecurity.removeDevice')"
     size="lg"
   >
     <div class="flex items-center gap-3 px-3 py-2.5 border border-outline-gray-1.5 rounded-5">
@@ -396,16 +395,14 @@ onMounted(load)
     </div>
 
     <p class="mt-4 text-ink-gray-6 text-p-base">
-      {{ isLastDevice
-          ? 'This is your only device. Two-factor turns off and the recovery codes are deleted.'
-          : 'Codes from this device stop working.' }}
+      {{ t(isLastDevice ? 'accountSecurity.lastDeviceWarning' : 'accountSecurity.deviceWarning') }}
     </p>
 
     <TextInput
       v-model="currentCode"
       class="mt-4"
-      label="Current code"
-      description="From one of your devices, or a recovery code."
+      :label="t('accountSecurity.currentCode')"
+      :description="t('accountSecurity.codeDesc')"
       required
       placeholder="123456"
       autocomplete="one-time-code"
@@ -415,7 +412,7 @@ onMounted(load)
 
     <template #actions>
       <div class="flex justify-end gap-2">
-        <Button variant="ghost" @click="showRemove = false">Cancel</Button>
+        <Button variant="ghost" @click="showRemove = false">{{ t('sites.cancel') }}</Button>
         <Button
           variant="solid"
           theme="red"
@@ -423,22 +420,22 @@ onMounted(load)
           :disabled="!currentCode"
           @click="confirmRemove"
         >
-          {{ isLastDevice ? 'Remove and turn off' : 'Remove device' }}
+          {{ t(isLastDevice ? 'accountSecurity.removeTurnOff' : 'accountSecurity.removeDevice') }}
         </Button>
       </div>
     </template>
   </Dialog>
 
-  <Dialog v-model="showRegenerate" title="Regenerate recovery codes" size="md">
+  <Dialog v-model="showRegenerate" :title="t('accountSecurity.regenerateCodes')" size="md">
     <p class="text-ink-gray-7 text-p-base">
-      Your current codes stop working and you get a new set to save.
+      {{ t('accountSecurity.regenerateWarning') }}
     </p>
 
     <TextInput
       v-model="currentCode"
       class="mt-4"
-      label="Current code"
-      description="From one of your devices, or a recovery code."
+      :label="t('accountSecurity.currentCode')"
+      :description="t('accountSecurity.codeDesc')"
       required
       placeholder="123456"
       autocomplete="one-time-code"
@@ -447,9 +444,9 @@ onMounted(load)
     <ErrorMessage v-if="error" :message="error" class="mt-2" />
     <template #actions>
       <div class="flex justify-end gap-2">
-        <Button variant="ghost" @click="showRegenerate = false">Cancel</Button>
+        <Button variant="ghost" @click="showRegenerate = false">{{ t('sites.cancel') }}</Button>
         <Button variant="solid" :loading="busy" :disabled="!currentCode" @click="regenerate"
-          >Regenerate</Button
+          >{{ t('accountSecurity.regenerate') }}</Button
         >
       </div>
     </template>

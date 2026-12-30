@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import { PASSWORD_REQUIREMENTS } from '@/utils/passwordStrength'
 
@@ -11,8 +12,9 @@ const props = withDefaults(defineProps<Props>(), {
   password: '',
 })
 
+const { t } = useI18n()
 const requirements = computed(() =>
-  PASSWORD_REQUIREMENTS.map((req) => ({ label: req.label, met: req.test(props.password) })),
+  PASSWORD_REQUIREMENTS.map((req) => ({ label: t(req.key), met: req.test(props.password) })),
 )
 </script>
 

@@ -22,6 +22,10 @@ admin/frontend/dashboard/src/
 
 Pages should stay thin. Put fetch/mutate state in composables, HTTP details in `api`, and repeated UI in components.
 
+## Localization
+
+The dashboard uses Vue I18n with English (`en`) and Simplified Chinese (`zh-CN`). The language selector saves the preference locally in the browser; on first visit it selects Chinese for a Chinese browser language, otherwise English. Missing translations fall back to English. Keep both catalogs in `admin/frontend/dashboard/src/i18n/messages.ts` in sync and use `useI18n()` to translate display text in components. Do not translate route names, API identifiers, commands, paths, or server logs. Login and its two-factor and password reset flows are localized; other screens still use their original text until migrated.
+
 ## Components
 
 Use Frappe UI by default. Think carefully before writing custom controls, overlays, menus, tables, inputs, dialogs, toasts, loading states, or empty states.

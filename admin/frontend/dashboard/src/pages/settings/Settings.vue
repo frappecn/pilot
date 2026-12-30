@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import { Button, TabButtons, useColorScheme } from 'frappe-ui'
 
 import { useAppMenu } from '@/components/navigation/useAppMenu'
+import LanguageSelector from '@/components/common/LanguageSelector.vue'
 import { useSession } from '@/composables/auth/useSession'
 
 const router = useRouter()
@@ -46,6 +47,7 @@ const themeOptions = [
     <div
       class="flex flex-col divide-y divide-outline-gray-1 rounded-6 border border-outline-gray-1"
     >
+      <LanguageSelector class="px-3 py-2.5" />
       <a
         v-if="session.centralUrl"
         :href="centralServerUrl()"

@@ -11,6 +11,7 @@ import { computed, reactive, ref } from 'vue'
 import { useRoute } from 'vue-router'
 
 import Collapsable from '@/components/common/Collapsable.vue'
+import LanguageSelector from '@/components/common/LanguageSelector.vue'
 import PilotLogo from '@/components/icons/Pilot.vue'
 import { sidebarSections } from '@/components/navigation/list'
 import SetupChecklist from '@/components/navigation/SetupChecklist.vue'
@@ -129,6 +130,8 @@ const isActive = (to: string) => route.path === to || route.path.startsWith(`${t
     </nav>
 
     <SetupChecklist />
+
+    <LanguageSelector v-if="!isSidebarCollapsed || isMobile" class="mx-2 my-2" />
 
     <SidebarCollapseToggle v-if="!isMobile" class="mt-auto mx-2 mb-2" />
   </Sidebar>

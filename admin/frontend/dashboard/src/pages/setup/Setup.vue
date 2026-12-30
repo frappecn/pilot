@@ -14,6 +14,7 @@ import {
 } from 'frappe-ui'
 
 import CodeBlock from '@/components/common/CodeBlock.vue'
+import LanguageSelector from '@/components/common/LanguageSelector.vue'
 import TaskStream from '@/components/tasks/TaskStream.vue'
 
 import { useSetup } from '@/composables/setup/useSetup'
@@ -78,6 +79,7 @@ const submit = () => (isLastConfigStep.value ? startSetup() : goToNextStep())
     :class="modalWidthClass"
     @submit.prevent="submit"
   >
+    <LanguageSelector class="self-end mb-4" />
     <div class="flex items-center gap-1.5">
       <span
         v-for="index in 4"

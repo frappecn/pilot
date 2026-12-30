@@ -2,8 +2,10 @@
 import { ref } from 'vue'
 import { type Router, useRoute, useRouter } from 'vue-router'
 import { Button, Dialog, ErrorMessage, TextInput } from 'frappe-ui'
+import { useI18n } from 'vue-i18n'
 
 import PilotLogo from '@/components/icons/Pilot.vue'
+import LanguageSelector from '@/components/common/LanguageSelector.vue'
 
 import { apiErrorMessage } from '@/api/client'
 import { authApi } from '@/api/auth'
@@ -23,6 +25,7 @@ const redirectAfterLogin = (router: Router, value: unknown) => {
 
 const route = useRoute()
 const router = useRouter()
+const { t } = useI18n()
 const { session, loadSession } = useSession()
 const password = ref('')
 const errorMessage = ref(typeof route.query.link_error === 'string' ? route.query.link_error : '')
@@ -51,14 +54,14 @@ const login = async () => {
       return
     }
     if (result.authenticated !== true) {
-      errorMessage.value = apiErrorMessage(result, 'Login failed')
+      errorMessage.value = apiErrorMessage(result, t('login.failed'))
       return
     }
     await loadSession()
     redirectAfterLogin(router, route.query.redirect)
   } catch (e) {
     console.error(e)
-    errorMessage.value = 'Could not reach the server'
+    errorMessage.value = t('login.unreachable')
   } finally {
     isSubmitting.value = false
   }
@@ -71,8 +74,8 @@ const login = async () => {
       <div class="flex flex-col gap-4">
         <PilotLogo class="size-8" />
         <div class="flex flex-col gap-1">
-          <h1 class="text-lg-semibold">Sign In</h1>
-          <p class="text-ink-gray-5 text-p-base">Welcome! Please sign in to continue.</p>
+          <h1 class="text-lg-semibold">{{ t('login.title') }}</h1>
+          <p class="text-ink-gray-5 text-p-base">{{ t('login.welcome') }}</p>
         </div>
       </div>
 
@@ -80,9 +83,9 @@ const login = async () => {
         <TextInput
           v-if="!twoFactorRequired"
           v-model="password"
-          label="Password"
+          :label="t('login.password')"
           :type="showPassword ? 'text' : 'password'"
-          placeholder="Enter password"
+          :placeholder="t('login.passwordPlaceholder')"
           autofocus
           @keydown.enter="login"
         >
@@ -106,7 +109,7 @@ const login = async () => {
         <TextInput
           v-else
           v-model="otp"
-          label="Authentication code"
+          :label="t('login.code')"
           placeholder="123456"
           autofocus
           @keydown.enter="login"
@@ -117,7 +120,7 @@ const login = async () => {
         </TextInput>
 
         <p v-if="twoFactorRequired" class="text-ink-gray-5 text-p-sm">
-          Enter the code from an enrolled device, or one of your recovery codes.
+          {{ t('login.recovery') }}
         </p>
 
         <button
@@ -126,12 +129,12 @@ const login = async () => {
           class="self-end text-ink-gray-6 text-p-sm hover:text-ink-gray-8 hover:underline"
           @click="showForgotPassword = true"
         >
-          Forgot password?
+          {{ t('login.forgot') }}
         </button>
 
         <ErrorMessage v-if="errorMessage" :message="errorMessage" />
         <Button variant="solid" :loading="isSubmitting" class="w-full" @click="login">
-          {{ twoFactorRequired ? 'Verify' : 'Continue' }}
+          {{ t(twoFactorRequired ? 'login.verify' : 'login.continue') }}
         </Button>
 
         <button
@@ -140,22 +143,23 @@ const login = async () => {
           class="text-ink-gray-6 text-p-sm hover:text-ink-gray-8 hover:underline"
           @click="cancelTwoFactor"
         >
-          Back
+          {{ t('login.back') }}
         </button>
       </div>
+      <LanguageSelector />
     </div>
 
-    <p class="bottom-6 absolute text-ink-gray-3 text-xs">Frappe Bench Administrator</p>
+    <p class="bottom-6 absolute text-ink-gray-3 text-xs">{{ t('login.administrator') }}</p>
 
     <Dialog
       v-model="showForgotPassword"
-      title="Reset password"
+      :title="t('login.reset')"
       :position="isMobile ? 'top' : 'center'"
     >
       <ol class="space-y-2 pl-4 text-ink-gray-7 text-p-base list-decimal">
-        <li>SSH into the server.</li>
+        <li>{{ t('login.ssh') }}</li>
         <li>
-          Run
+          {{ t('login.run') }}
           <code class="bg-surface-gray-2 px-1 py-0.5 rounded-4 font-mono text-ink-gray-8"
             >pilot -b {{ session.benchName }} set-admin-password</code
           >

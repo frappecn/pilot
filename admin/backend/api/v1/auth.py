@@ -6,7 +6,7 @@ import time
 from quart import Blueprint, current_app, g, jsonify, request, url_for
 
 from admin.backend.api.requests import ApiRequest
-from admin.backend.api.responses import created_response, error_response, no_content_response
+from admin.backend.api.responses import created_response, localized_error_response, no_content_response
 from admin.backend.internal.session import Session
 from admin.backend.internal.two_factor_authentication import (
     MAX_ENROLLED_DEVICES,
@@ -48,7 +48,7 @@ def _second_factor_error(bench: Bench, otp: str):
         # The password was right; the form now needs a code. Not an error the user can fix.
         return jsonify({"authenticated": False, "two_factor_required": True})
     if not two_factor.verify_second_factor(otp):
-        return error_response("invalid_otp", "That code is not valid.", 401)
+        return localized_error_response("invalid_otp", "That code is not valid.", 401)
     return None
 
 
@@ -58,7 +58,7 @@ def _step_up_error(bench: Bench, data: dict):
     two_factor = TwoFactorAuthentication(bench)
     if not two_factor.is_enabled or two_factor.verify_second_factor(str(data.get("otp", ""))):
         return None
-    return error_response("invalid_otp", "Enter a code from one of your devices, or a recovery code.", 422)
+    return localized_error_response("invalid_otp", "Enter a code from one of your devices, or a recovery code.", 422)
 
 
 @auth_bp.get("/session")
@@ -71,7 +71,7 @@ def get_session():
     except Exception:
         if not BenchConfig.exists(bench_root):
             return jsonify({"authenticated": False})
-        return error_response(
+        return localized_error_response(
             "configuration_unavailable",
             "Bench configuration is unavailable.",
             503,
@@ -92,7 +92,7 @@ def create_session():
     try:
         bench = Bench(bench_root)
     except Exception:
-        return error_response(
+        return localized_error_response(
             "configuration_unavailable",
             "Bench configuration is unavailable.",
             503,
@@ -118,7 +118,7 @@ def create_session():
     if is_site_mount():
         scope, site = "site_editor", bench.resolve_site_name(request.host.split(":")[0])
         if not site:
-            return error_response("site_not_found", "Site not found.", 404)
+            return localized_error_response("site_not_found", "Site not found.", 404)
         ttl = min(ttl, Session.SITE_EDITOR_TTL)
     user = redeemed.get("user") if redeemed else None
     token, jti = Session(bench).issue_session_token(
@@ -181,14 +181,14 @@ def _validate_login(data: dict, bench):
     if sid is not None:
         payload = decode_session_token(sid, bench, client_ip())
         if payload is None and _is_storage_full(bench):
-            return error_response(
+            return localized_error_response(
                 "storage_full",
                 "The server storage is full, so the sign-in link could not be checked. "
                 "Free up space or upgrade the storage.",
                 507,
             ), None
         if not Session(bench).redeem_login_token(payload):
-            return error_response(
+            return localized_error_response(
                 "invalid_login_token",
                 "Invalid or expired sign-in link.",
                 401,
@@ -196,17 +196,17 @@ def _validate_login(data: dict, bench):
         return None, payload
     if bench.config.central.is_awaiting_bootstrap:
         # Until then the password is the one every machine from the same image has.
-        return error_response(
+        return localized_error_response(
             "session_unavailable", "This server is still starting. Try again in a minute.", 503
         ), None
     if not bench.config.admin.password:
-        return error_response(
+        return localized_error_response(
             "session_unavailable",
             "No admin password configured in bench.toml",
             503,
         ), None
     if not bench.config.admin.verify_password(str(data.get("password", ""))):
-        return error_response("invalid_credentials", "Incorrect password.", 401), None
+        return localized_error_response("invalid_credentials", "Incorrect password.", 401), None
     return None, None
 
 
@@ -223,7 +223,7 @@ def change_admin_password():
 
     new_password = str(data.get("new_password", ""))
     if error := _validate_new_password(bench, new_password):
-        return error_response("invalid_password", error, 422)
+        return localized_error_response("invalid_password", error, 422)
 
     with BenchConfig.open(bench_root) as config:
         config.admin.set_password(new_password)
@@ -260,7 +260,7 @@ def start_two_factor_enrollment():
     try:
         enrollment = TwoFactorAuthentication(bench).start_enrollment(str(data.get("name", "")))
     except TwoFactorError as error:
-        return error_response("invalid_device_name", str(error), 422)
+        return localized_error_response("invalid_device_name", str(error), 422)
     return jsonify(enrollment)
 
 
@@ -273,7 +273,7 @@ def confirm_two_factor_credential(name: str):
     two_factor = TwoFactorAuthentication(bench)
     was_enabled = two_factor.is_enabled
     if not two_factor.confirm_enrollment(name, str(data.get("otp", ""))):
-        return error_response("invalid_otp", "That code is not valid.", 422)
+        return localized_error_response("invalid_otp", "That code is not valid.", 422)
     bench.audit_action("session", {"event": "two_factor_device_added", "device": name})
 
     codes = None
@@ -308,7 +308,7 @@ def remove_two_factor_credential(name: str):
     ):
         return blocked
     if not two_factor.remove_credential(name):
-        return error_response("unknown_credential", "No such device.", 404)
+        return localized_error_response("unknown_credential", "No such device.", 404)
     bench.audit_action(
         "session",
         {
@@ -327,7 +327,7 @@ def list_sessions():
     try:
         config = BenchConfig.read(bench_root)
     except Exception:
-        return error_response("settings_unavailable", "Could not read settings.", 500)
+        return localized_error_response("settings_unavailable", "Could not read settings.", 500)
     return jsonify(
         {
             "active_tokens": SettingsPayload(config).get_active_tokens(bench_root),
@@ -359,7 +359,7 @@ def revoke_session(jti: str):
     """Revoke an active session by its jti. Requires an authenticated bench session."""
     bench = ApiRequest.get_bench()
     if not Session(bench).revoke_jti(jti):
-        return error_response("unknown_session", "No such active session.", 404)
+        return localized_error_response("unknown_session", "No such active session.", 404)
     bench.audit_action("session", {"event": "revoked", "jti": jti})
     return no_content_response()
 

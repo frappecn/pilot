@@ -18,5 +18,14 @@ class TranslationTests(unittest.TestCase):
         self.assertEqual(translate("site.example raw log", "zh-CN"), "site.example raw log")
 
 
+    def test_sign_in_and_password_messages(self):
+        self.assertEqual(translate("Incorrect password.", "zh-CN"), "密码错误。")
+        self.assertEqual(translate("That code is not valid.", "zh-CN"), "该验证码无效。")
+        self.assertIn("bench.toml", translate("No admin password configured in bench.toml", "zh-CN"))
+        self.assertIn("8", translate("Password must be at least 8 characters.", "zh-CN"))
+        self.assertEqual(translate("A device named 'Admin' is already enrolled.", "zh-CN"),
+                         "A device named 'Admin' is already enrolled.")
+
+
 if __name__ == "__main__":
     unittest.main()

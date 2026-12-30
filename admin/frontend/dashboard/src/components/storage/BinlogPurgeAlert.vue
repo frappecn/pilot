@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Alert, Button, Dialog, ErrorMessage, toast } from 'frappe-ui'
 import { computed, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import { apiErrorMessage, hasApiError } from '@/api/client'
 import { databaseApi } from '@/api/database'
@@ -15,6 +16,7 @@ interface Props {
   bytes: number
 }
 
+const { t } = useI18n()
 const props = defineProps<Props>()
 const emit = defineEmits<{ purged: [] }>()
 
@@ -49,12 +51,12 @@ const loadBinlogs = async () => {
 
   try {
     const result = await databaseApi.binlogs.list()
-    if (hasApiError(result)) throw new Error(apiErrorMessage(result, 'Could not load binary logs.'))
+    if (hasApiError(result)) throw new Error(apiErrorMessage(result, t('storage.binlogLoadFailed')))
 
     binlogs.value = Array.isArray(result) ? result : []
     binlogsLoaded.value = true
   } catch (e) {
-    loadError.value = e instanceof Error ? e.message : 'Could not load binary logs.'
+    loadError.value = e instanceof Error ? e.message : t('storage.binlogLoadFailed')
   } finally {
     loading.value = false
   }
@@ -79,13 +81,13 @@ const purge = async () => {
   try {
     const result = await databaseApi.binlogs.purge(keepFile.value.name)
     if (hasApiError(result))
-      throw new Error(apiErrorMessage(result, 'Could not purge binary logs.'))
+      throw new Error(apiErrorMessage(result, t('storage.purgeFailed')))
 
     dialogOpen.value = false
-    toast.success('Binary logs purged')
+    toast.success(t('storage.purged'))
     emit('purged')
   } catch (e) {
-    purgeError.value = e instanceof Error ? e.message : 'Could not purge binary logs.'
+    purgeError.value = e instanceof Error ? e.message : t('storage.purgeFailed')
   } finally {
     purging.value = false
   }
@@ -95,33 +97,31 @@ const purge = async () => {
 <template>
   <Alert
     v-if="show"
-    title="Binary logs are taking up space"
+    :title="t('storage.spaceWarning')"
     :dismissible="false"
     class="mt-4 !bg-surface-blue-1 border border-outline-gray-2"
   >
     <template #description>
       <p class="text-ink-gray-6 prose-sm">
-        Binary logs are using {{ formatBytes(bytes) }}. Purge older logs to free up space.
+        {{ t('storage.spaceDesc', { size: formatBytes(bytes) }) }}
       </p>
     </template>
 
     <template #footer>
-      <Button theme="blue" class="col-span-2 ml-auto" @click="openDialog">Purge binary logs</Button>
+      <Button theme="blue" class="col-span-2 ml-auto" @click="openDialog">{{ t('storage.purgeBinlogs') }}</Button>
     </template>
   </Alert>
 
-  <Dialog v-model="dialogOpen" title="Purge binary logs?" size="sm">
-    <p v-if="loading" class="text-ink-gray-6 text-sm">Loading binary logs…</p>
+  <Dialog v-model="dialogOpen" :title="t('storage.purgeQuestion')" size="sm">
+    <p v-if="loading" class="text-ink-gray-6 text-sm">{{ t('storage.loadingBinlogs') }}</p>
 
     <template v-else-if="!loadError">
       <p v-if="!canPurge" class="text-ink-gray-7 text-p-base">
-        There's only one binary log file right now, so there's nothing to purge yet.
+        {{ t('storage.onlyOne') }}
       </p>
 
       <p v-else class="text-ink-gray-7 text-p-base">
-        All binary logs except the most recent are deleted, freeing about
-        {{ formatBytes(freedBytes) }}. The most recent log is kept so replication and point-in-time
-        recovery keep working.
+        {{ t('storage.purgeWarning', { size: formatBytes(freedBytes) }) }}
       </p>
     </template>
 
@@ -130,7 +130,7 @@ const purge = async () => {
 
     <template #actions>
       <div class="flex justify-end gap-2">
-        <Button variant="ghost" @click="dialogOpen = false">Cancel</Button>
+        <Button variant="ghost" @click="dialogOpen = false">{{ t('waf.cancel') }}</Button>
         <Button
           v-if="!loading && !loadError"
           variant="solid"
@@ -138,7 +138,7 @@ const purge = async () => {
           :disabled="!canPurge"
           @click="purge"
         >
-          Purge
+          {{ t('storage.purge') }}
         </Button>
       </div>
     </template>

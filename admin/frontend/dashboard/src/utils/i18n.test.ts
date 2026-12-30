@@ -381,3 +381,13 @@ test('database quick actions retain service disruption warning and memory limits
   assert.match(t('databaseQuick.memoryDesc', { total: '16 GB' }), /MariaDB.*应用.*16 GB/)
   i18n.global.locale.value = 'en'
 })
+
+test('storage translations preserve binlog purge consequences and sizes', () => {
+  assert.deepEqual(Object.keys(messages.en.storage), Object.keys(messages['zh-CN'].storage))
+  i18n.global.locale.value = 'zh-CN'
+  const t = i18n.global.t
+  assert.match(t('storage.purgeWarning', { size: '5 GB' }), /除最新.*所有.*删除.*5 GB.*复制.*时间点恢复/)
+  assert.match(t('storage.onlyOne'), /一个.*暂无可清理/)
+  assert.equal(t('storage.diskUsage', { used: '10 GB', total: '20 GB' }), '10 GB / 20 GB')
+  i18n.global.locale.value = 'en'
+})

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Badge, Button, ErrorMessage, Progress, Skeleton } from 'frappe-ui'
 import { computed, h, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import AppIcon from '@/components/apps/AppIcon.vue'
 import Collapsable from '@/components/common/Collapsable.vue'
@@ -16,6 +17,7 @@ import { useSession } from '@/composables/auth/useSession'
 import type { StorageBreakdown, StorageItem } from '@/types/storage'
 import { formatBytes } from '@/utils/format'
 
+const { t, te, locale } = useI18n()
 const { session, centralServerUrl } = useSession()
 const { titleMap, logoMap, load: loadRegistry } = useAppRegistry()
 
@@ -63,7 +65,7 @@ const load = async () => {
     storageData.value = await monitorApi.storage()
     if (storageData.value.bench_task) pollTimer = setTimeout(load, 2000)
   } catch (e) {
-    error.value = apiErrorMessage(e, 'Could not load storage breakdown.')
+    error.value = apiErrorMessage(e, t('storage.loadFailed'))
   } finally {
     loading.value = false
   }
@@ -87,29 +89,29 @@ const sites = computed(() => {
       parts: [
         {
           key: 'database',
-          label: 'Database',
+          label: t('storage.database'),
           icon: 'lucide-database',
           bytes: databaseOf[site.name] ?? 0,
         },
         {
           key: 'backups',
-          label: `Backups · ${site.backup_files.length}`,
+          label: t('storage.backups', { count: site.backup_files.length }),
           icon: 'lucide-archive',
           bytes: site.backups_bytes,
         },
         {
           key: 'private',
-          label: 'Private files',
+          label: t('storage.private'),
           icon: 'lucide-lock',
           bytes: site.private_files_bytes,
         },
         {
           key: 'public',
-          label: 'Public files',
+          label: t('storage.public'),
           icon: 'lucide-folder-open',
           bytes: site.public_files_bytes,
         },
-        { key: 'other', label: 'Other', icon: 'lucide-folder', bytes: site.other_bytes },
+        { key: 'other', label: t('storage.other'), icon: 'lucide-folder', bytes: site.other_bytes },
       ].filter((part) => part.bytes > 0),
     }))
     .sort((left, right) => right.bytes - left.bytes)
@@ -135,23 +137,23 @@ const databaseOther = computed(() => {
   return [
     {
       key: 'leftover',
-      label: 'Databases without a site',
+      label: t('storage.leftover'),
       detail: `${leftover.length}`,
       bytes: sum(leftover.map((row) => row.bytes)),
     },
     {
       key: 'system',
-      label: 'System schemas',
+      label: t('storage.systemSchemas'),
       detail: '',
       bytes: sum(system.map((row) => row.bytes)),
     },
     ...database.components.map((component) => ({
       key: component.key,
-      label: component.label.replace(/^\w/, (letter) => letter.toUpperCase()),
+      label: te(`storage.component_${component.key}`) ? t(`storage.component_${component.key}`) : component.label.replace(/^\w/, (letter) => letter.toUpperCase()),
       detail: '',
       bytes: component.bytes,
     })),
-    { key: 'core', label: 'Engine files', detail: '', bytes: database.core_bytes ?? 0 },
+    { key: 'core', label: t('storage.core'), detail: '', bytes: database.core_bytes ?? 0 },
   ]
     .filter((row) => row.bytes > 0)
     .sort((left, right) => right.bytes - left.bytes)
@@ -172,55 +174,55 @@ const segments = computed(() => {
       key: 'node_modules',
       icon: 'lucide-package-open',
       label: 'node_modules',
-      note: 'Build packages',
+      note: t('storage.buildPackages'),
       bytes: nodeModules,
     },
     {
       key: 'git',
       icon: 'lucide-git-branch',
-      label: 'Git history',
-      note: 'Past versions',
+      label: t('storage.git'),
+      note: t('storage.pastVersions'),
       bytes: git,
     },
     {
       key: 'env',
       icon: 'lucide-box',
-      label: 'Python env',
-      note: 'Python packages',
+      label: t('storage.pythonEnv'),
+      note: t('storage.pythonPackages'),
       bytes: data.bench.env_bytes,
     },
     {
       key: 'code',
       icon: 'lucide-code',
-      label: 'App code',
-      note: 'Source and assets',
+      label: t('storage.appCode'),
+      note: t('storage.sourceAssets'),
       bytes: data.bench.apps_bytes - git - nodeModules,
     },
     {
       key: 'logs',
       icon: 'lucide-scroll-text',
-      label: 'Logs',
-      note: 'Monitor and uptime',
+      label: t('storage.logs'),
+      note: t('storage.monitor'),
       bytes: data.bench.logs_bytes,
     },
     {
       key: 'sites',
       icon: 'lucide-globe',
-      label: 'Sites',
-      note: 'Databases and files',
+      label: t('storage.sites'),
+      note: t('storage.sitesDesc'),
       bytes: sitesBytes,
     },
     {
       key: 'database',
       icon: 'lucide-database',
-      label: 'Database other',
-      note: 'Not tied to a site',
+      label: t('storage.databaseOther'),
+      note: t('storage.databaseOtherDesc'),
       bytes: databaseBytes,
     },
     {
       key: 'others',
       icon: 'lucide-folder',
-      label: 'Others',
+      label: t('storage.others'),
       note: othersNote(data.bench.others),
       bytes: data.bench.others_bytes,
     },
@@ -234,7 +236,7 @@ const refresh = async () => {
   try {
     await monitorApi.refreshBench()
   } catch (e) {
-    error.value = apiErrorMessage(e, 'Could not start the storage measure.')
+    error.value = apiErrorMessage(e, t('storage.refreshFailed'))
 
     return
   }
@@ -245,7 +247,7 @@ const refresh = async () => {
 const refreshTooltip = computed(() => {
   const measuredAt = storageData.value?.bench?.measured_at
 
-  return measuredAt ? `Measure again (last measured ${new Date(measuredAt).toLocaleTimeString()})` : 'Measure again'
+  return measuredAt ? t('storage.refreshTime', { time: new Date(measuredAt).toLocaleTimeString(locale.value) }) : t('storage.refresh')
 })
 
 const usedPercent = computed(() => {
@@ -262,8 +264,8 @@ const appParts = (app: (typeof apps.value)[number]) =>
       icon: 'lucide-package-open',
       bytes: app.node_modules_bytes,
     },
-    { key: 'git', label: 'Git history', icon: 'lucide-git-branch', bytes: app.git_bytes },
-    { key: 'code', label: 'Code', icon: 'lucide-code', bytes: app.code },
+    { key: 'git', label: t('storage.git'), icon: 'lucide-git-branch', bytes: app.git_bytes },
+    { key: 'code', label: t('storage.code'), icon: 'lucide-code', bytes: app.code },
   ].filter((part) => part.bytes > 0)
 
 const ringSize = 216
@@ -480,7 +482,7 @@ const engineFiles = computed(() => {
   if (!database) return rows
 
   return [
-    { key: 'binlog', label: 'Binary logs', detail: '', bytes: database.binlog_bytes },
+    { key: 'binlog', label: t('databaseConfig.binaryLogs'), detail: '', bytes: database.binlog_bytes },
     ...rows,
   ]
 })
@@ -504,7 +506,7 @@ onMounted(() => {
     <Button
       v-if="session.centralUrl"
       :icon-left="h(FCLogo, { class: 'size-4' })"
-      label="Manage storage"
+      :label="t('storage.manage')"
       :link="centralServerUrl('resize')"
     />
   </Teleport>
@@ -552,10 +554,9 @@ onMounted(() => {
 
         <span class="flex flex-col flex-1 gap-2">
           <span class="flex items-baseline gap-6 whitespace-nowrap">
-            <span class="flex-1 text-ink-gray-8 text-base">Disk</span>
+            <span class="flex-1 text-ink-gray-8 text-base">{{ t('storage.disk') }}</span>
             <span class="tabular-nums text-ink-gray-7 text-sm">
-              {{ formatBytes(storageData.disk_used) }}
-              of {{ formatBytes(storageData.disk_total) }}
+              {{ t('storage.diskUsage', { used: formatBytes(storageData.disk_used), total: formatBytes(storageData.disk_total) }) }}
             </span>
           </span>
 
@@ -578,7 +579,7 @@ onMounted(() => {
         <span class="tabular-nums text-ink-gray-9 text-xl-semibold">
           {{ formatBytes(pilotBytes) }}
         </span>
-        <span class="mt-1 text-ink-gray-5 text-sm">used by Pilot</span>
+        <span class="mt-1 text-ink-gray-5 text-sm">{{ t('storage.usedByPilot') }}</span>
       </DiskRing>
 
       <ul :class="isOrbit ? 'contents' : 'grid sm:grid-cols-2 gap-3 w-full'">
@@ -621,7 +622,7 @@ onMounted(() => {
       <section class="flex flex-col gap-2 md:border-r border-outline-gray-1.5 p-5">
         <span class="flex items-center gap-2">
           <span class="size-4 text-ink-gray-5 lucide-globe" />
-          <span class="text-ink-gray-8 text-base-medium">Sites</span>
+          <span class="text-ink-gray-8 text-base-medium">{{ t('storage.sites') }}</span>
           <span class="text-ink-gray-5 text-sm">{{ sites.length }}</span>
           <Badge :label="formatBytes(sitesBytes)" class="-my-0.5 ml-auto tabular-nums" />
         </span>
@@ -677,7 +678,7 @@ onMounted(() => {
       >
         <span class="flex items-center gap-2">
           <span class="size-4 text-ink-gray-5 lucide-package" />
-          <span class="text-ink-gray-8 text-base-medium">Apps</span>
+          <span class="text-ink-gray-8 text-base-medium">{{ t('storage.apps') }}</span>
           <span class="text-ink-gray-5 text-sm">{{ apps.length }}</span>
           <Badge
             :label="formatBytes(storageData.bench.apps_bytes)"
@@ -743,7 +744,7 @@ onMounted(() => {
       >
         <span class="flex items-center gap-2">
           <span class="size-4 text-ink-gray-5 lucide-database" />
-          <span class="text-ink-gray-8 text-base-medium">Databases</span>
+          <span class="text-ink-gray-8 text-base-medium">{{ t('storage.databases') }}</span>
           <span class="text-ink-gray-5 text-sm">{{ databases.length }}</span>
           <Badge
             :label="formatBytes(storageData.database.used_bytes)"
@@ -770,7 +771,7 @@ onMounted(() => {
               >
                 {{ row.site || row.schema }}
               </span>
-              <Badge v-if="row.system" label="system" size="sm" />
+              <Badge v-if="row.system" :label="t('storage.system')" size="sm" />
               <span
                 v-if="row.site"
                 class="size-3.5 text-ink-gray-4 lucide-chevron-right shrink-0"
@@ -794,7 +795,7 @@ onMounted(() => {
                 >
                   <span class="size-4 text-ink-gray-4 lucide-folder shrink-0" />
                   <span class="text-ink-gray-7 group-hover:text-ink-gray-9 transition-colors duration-150">
-                    Others
+                    {{ t('storage.others') }}
                   </span>
                   <span class="text-ink-gray-5 text-sm">{{ otherDatabases.length }}</span>
                   <span
@@ -815,7 +816,7 @@ onMounted(() => {
                 >
                   <span class="size-3.5 text-ink-gray-4 lucide-database shrink-0" />
                   <span class="text-ink-gray-5 truncate">{{ row.schema }}</span>
-                  <Badge v-if="row.system" label="system" size="sm" />
+                  <Badge v-if="row.system" :label="t('storage.system')" size="sm" />
                   <span class="ml-auto tabular-nums text-ink-gray-6 whitespace-nowrap">
                     {{ formatBytes(row.bytes) }}
                   </span>
@@ -836,7 +837,7 @@ onMounted(() => {
               v-if="row.key === 'binlog' && storageData.database.engine === 'mariadb'"
               size="xs"
               class="-my-1"
-              label="Purge"
+              :label="t('storage.purge')"
               icon-left="lucide-brush-cleaning"
               :disabled="!row.bytes"
               @click="purger?.openDialog()"

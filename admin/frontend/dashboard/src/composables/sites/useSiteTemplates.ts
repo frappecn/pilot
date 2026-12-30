@@ -1,5 +1,6 @@
 import { toast } from 'frappe-ui'
 import { computed, type Ref, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import { apiErrorMessage } from '@/api/client'
 import { sitesApi } from '@/api/sites'
@@ -9,6 +10,7 @@ import { findMatchingTemplate, resolveTemplateApps, type SiteAppChoice } from '@
 
 /** Saved app selections for the new-site dialog, applied to its `selectedApps`. */
 export const useSiteTemplates = (choices: Ref<SiteAppChoice[]>, selectedApps: Ref<string[]>) => {
+  const { t } = useI18n()
   const templates = ref<SiteTemplate[]>([])
   const loaded = ref(false)
   const saving = ref(false)
@@ -60,10 +62,10 @@ export const useSiteTemplates = (choices: Ref<SiteAppChoice[]>, selectedApps: Re
     try {
       await sitesApi.templates.save(name.trim(), selectedApps.value)
       await load()
-      toast.success('Template saved')
+      toast.success(t('sites.templateSaved'))
       return true
     } catch (caught) {
-      toast.error(errorMessage(caught, 'Could not save the template.'))
+      toast.error(errorMessage(caught, t('sites.templateSaveFailed')))
       return false
     } finally {
       saving.value = false
@@ -74,13 +76,13 @@ export const useSiteTemplates = (choices: Ref<SiteAppChoice[]>, selectedApps: Re
     try {
       const response = await sitesApi.templates.remove(name)
       if (!response.ok) {
-        toast.error(apiErrorMessage(await response.json(), 'Could not delete the template.'))
+        toast.error(apiErrorMessage(await response.json(), t('sites.templateDeleteFailed')))
         return
       }
       await load()
-      toast.success('Template deleted')
+      toast.success(t('sites.templateDeleted'))
     } catch (caught) {
-      toast.error(errorMessage(caught, 'Could not delete the template.'))
+      toast.error(errorMessage(caught, t('sites.templateDeleteFailed')))
     }
   }
 

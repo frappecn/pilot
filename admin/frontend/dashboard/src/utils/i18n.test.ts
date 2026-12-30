@@ -47,3 +47,14 @@ test('setup messages have matching keys and retain technical parameters', () => 
   i18n.global.locale.value = 'en'
   assert.equal(i18n.global.t('setup.incorrectCredentials', { database: 'MariaDB' }), 'Incorrect MariaDB credentials.')
 })
+
+test('site labels pluralize app counts and retain search text', () => {
+  assert.deepEqual(Object.keys(messages.en.sites), Object.keys(messages['zh-CN'].sites))
+  i18n.global.locale.value = 'en'
+  assert.equal(i18n.global.t('sites.appCount', 1), '1 app')
+  assert.equal(i18n.global.t('sites.appCount', 0), '0 apps')
+  i18n.global.locale.value = 'zh-CN'
+  assert.equal(i18n.global.t('sites.appCount', 4), '4 个应用')
+  assert.equal(i18n.global.t('sites.noApps', { query: 'erpnext' }), '没有与“erpnext”匹配的应用')
+  i18n.global.locale.value = 'en'
+})

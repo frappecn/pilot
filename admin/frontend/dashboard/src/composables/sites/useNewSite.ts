@@ -1,4 +1,5 @@
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import { appsApi } from '@/api/apps'
 import { apiErrorMessage } from '@/api/client'
@@ -9,13 +10,14 @@ import { errorMessage } from '@/utils/error'
 import { buildSiteAppChoices } from '@/utils/siteApps'
 
 const validate = (name: string) => {
-  if (!name) return 'Site name is required.'
+  if (!name) return 'sites.nameRequired'
   if (!/^[a-zA-Z0-9][a-zA-Z0-9\-.]*[a-zA-Z0-9]$|^[a-zA-Z0-9]$/.test(name))
-    return 'Site name must be a valid hostname.'
+    return 'sites.invalidHostname'
   return null
 }
 
 export const useNewSite = () => {
+  const { t } = useI18n()
   const { registry, error: registryError, load: loadRegistry } = useAppRegistry()
   const benchApps = ref<AppInfo[]>([])
 
@@ -30,7 +32,10 @@ export const useNewSite = () => {
   const error = ref('')
 
   const hasSingleDomain = computed(() => wildcardDomains.value.length === 1)
-  const nameError = computed(() => validate(name.value.trim()))
+  const nameError = computed(() => {
+    const error = validate(name.value.trim())
+    return error ? t(error) : null
+  })
   const availableApps = computed(() => buildSiteAppChoices(registry.value, benchApps.value))
   const frappe = computed(() => benchApps.value.find((app) => app.name === 'frappe'))
   const filteredApps = computed(() => {
@@ -94,7 +99,7 @@ export const useNewSite = () => {
     const validationError = validate(siteName)
 
     if (validationError) {
-      error.value = validationError
+      error.value = t(validationError)
 
       return null
     }
@@ -107,9 +112,9 @@ export const useNewSite = () => {
 
       if (result.task_id) return result.task_id
 
-      error.value = apiErrorMessage(result, 'Could not create site.')
+      error.value = apiErrorMessage(result, t('sites.createFailed'))
     } catch (caught) {
-      error.value = errorMessage(caught, 'Could not create site.')
+      error.value = errorMessage(caught, t('sites.createFailed'))
     } finally {
       creating.value = false
     }

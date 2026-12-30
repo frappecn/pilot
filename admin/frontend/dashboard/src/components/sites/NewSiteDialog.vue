@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Button, Dialog, ErrorMessage, Select, Spinner, TextInput, toast } from 'frappe-ui'
 import { computed, nextTick, reactive, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import AppIcon from '@/components/apps/AppIcon.vue'
 
@@ -22,6 +23,7 @@ interface Emits {
 
 const emit = defineEmits<Emits>()
 const open = defineModel<boolean>()
+const { t } = useI18n()
 
 const {
   name: newSiteName,
@@ -71,7 +73,7 @@ const saveTemplate = async () => {
   const name = templateName.value.trim()
   if (!name) return
   if (name.includes('/')) {
-    toast.error("A template name can't contain '/'.")
+    toast.error(t('sites.invalidTemplate'))
     return
   }
   if (await siteTemplates.save(name)) namingTemplate.value = false
@@ -98,7 +100,7 @@ const submit = async () => {
 </script>
 
 <template>
-  <Dialog v-model="open" title="New site" size="2xl">
+  <Dialog v-model="open" :title="t('nav.newSite')" size="2xl">
     <div v-if="loading || !siteTemplates.loaded" class="flex justify-center items-center h-80">
       <Spinner size="lg" class="text-ink-gray-4" />
     </div>
@@ -107,7 +109,7 @@ const submit = async () => {
       <TextInput
         v-if="!wildcardDomains.length"
         v-model="newSiteName"
-        label="Site name"
+        :label="t('sites.siteName')"
         placeholder="mysite.localhost"
         @keyup.enter="submit"
       />
@@ -116,7 +118,7 @@ const submit = async () => {
         <TextInput
           v-model="sitePrefix"
           class="flex-1 min-w-0"
-          label="Site name"
+          :label="t('sites.siteName')"
           placeholder="mysite"
           @keyup.enter="submit"
         >
@@ -143,14 +145,14 @@ const submit = async () => {
               ref="templateNameInput"
               v-model="templateName"
               class="flex-1 min-w-0"
-              placeholder="Enter template name"
+              :placeholder="t('sites.templateName')"
               maxlength="50"
               @keyup.enter="saveTemplate"
             />
 
-            <Button variant="ghost" label="Cancel" @click="namingTemplate = false" />
+            <Button variant="ghost" :label="t('sites.cancel')" @click="namingTemplate = false" />
             <Button
-              :label="siteTemplates.find(templateName) ? 'Update' : 'Save'"
+              :label="t(siteTemplates.find(templateName) ? 'sites.update' : 'sites.save')"
               :loading="siteTemplates.saving"
               :disabled="!templateName.trim()"
               @click="saveTemplate"
@@ -158,14 +160,14 @@ const submit = async () => {
           </template>
 
           <template v-else>
-            <span class="text-ink-gray-8 text-base-medium">Apps</span>
+            <span class="text-ink-gray-8 text-base-medium">{{ t('sites.apps') }}</span>
             <span class="mr-auto text-ink-gray-5 text-sm">{{ selectedApps.length }}</span>
             <Select
               v-if="siteTemplates.templates.length"
               v-model="activeTemplate"
               side="bottom"
               class="w-44"
-              placeholder="From template"
+              :placeholder="t('sites.fromTemplate')"
               :options="siteTemplates.options"
             />
 
@@ -173,13 +175,13 @@ const submit = async () => {
               v-if="activeTemplate"
               variant="ghost"
               icon-left="lucide-trash-2"
-              label="Delete"
+              :label="t('sites.delete')"
               @click="siteTemplates.remove(activeTemplate)"
             />
             <Button
               v-else
               variant="ghost"
-              label="Save"
+              :label="t('sites.save')"
               :disabled="!selectedApps.length"
               @click="startNamingTemplate"
             />
@@ -196,7 +198,7 @@ const submit = async () => {
             class="fade-in"
             size="sm"
             :label="app.title || app.name"
-            :aria-label="`Remove ${app.title || app.name}`"
+            :aria-label="t('sites.remove', { app: app.title || app.name })"
             @click="toggleApp(app.name)"
           >
             <template #prefix>
@@ -210,11 +212,11 @@ const submit = async () => {
 
           <span v-if="siteTemplates.missingApps.length" class="px-1 text-ink-gray-5 text-sm">
             {{ siteTemplates.missingApps.join(', ') }}
-            not on this bench
+            {{ t('sites.missingApps') }}
           </span>
         </div>
 
-        <TextInput v-model="appSearch" placeholder="Search apps to add" autocomplete="off">
+        <TextInput v-model="appSearch" :placeholder="t('sites.searchApps')" autocomplete="off">
           <template #prefix>
             <span class="size-4 text-ink-gray-4 lucide-search" />
           </template>
@@ -222,13 +224,13 @@ const submit = async () => {
 
         <div v-if="!restApps.length" class="flex flex-col justify-center items-center gap-1 h-64">
           <span class="text-ink-gray-8 text-base-medium">
-            {{ appSearch ? `No apps match "${appSearch}"` : 'Every app is added' }}
+            {{ appSearch ? t('sites.noApps', { query: appSearch }) : t('sites.allApps') }}
           </span>
           <Button
             v-if="appSearch"
             variant="ghost"
             size="sm"
-            label="Clear search"
+            :label="t('sites.clearSearch')"
             @click="appSearch = ''"
           />
         </div>
@@ -259,12 +261,12 @@ const submit = async () => {
       <div class="flex justify-end items-center gap-2">
         <ErrorMessage v-if="error" class="mr-auto" :message="error" />
         <span v-else class="mr-auto text-ink-gray-5 text-sm"
-          >Runs on this server, no extra cost</span
+          >{{ t('sites.noCost') }}</span
         >
-        <Button label="Cancel" @click="close" />
+        <Button :label="t('sites.cancel')" @click="close" />
         <Button
           variant="solid"
-          label="Create"
+          :label="t('sites.create')"
           :loading="creating"
           :disabled="!newSiteName || loading"
           @click="submit"

@@ -10,6 +10,7 @@ import {
   toast,
 } from 'frappe-ui'
 import { computed, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 
 import EmptyState from '@/components/common/EmptyState.vue'
@@ -30,6 +31,7 @@ import { openSiteLink } from '@/utils/siteLogin'
 import { openTaskDetailPage } from '@/utils/taskRoute'
 
 const route = useRoute()
+const { t, locale } = useI18n()
 const router = useRouter()
 const isMobile = useIsMobile()
 const { sites, loading, error, load } = useSites()
@@ -40,31 +42,31 @@ const statusFilter = ref('all')
 const sortBy = ref('name')
 const view = ref('grid')
 
-const viewOptions = [
-  { value: 'grid', label: 'Grid view', icon: 'lucide-layout-grid' },
-  { value: 'list', label: 'List view', icon: 'lucide-list' },
-]
+const viewOptions = computed(() => [
+  { value: 'grid', label: t('sites.grid'), icon: 'lucide-layout-grid' },
+  { value: 'list', label: t('sites.list'), icon: 'lucide-list' },
+])
 
 const SITE_STATUS = {
-  online: { label: 'Active', dot: 'bg-surface-green-8' },
-  broken: { label: 'Broken', dot: 'bg-surface-red-8' },
-  offline: { label: 'Paused', dot: 'bg-surface-orange-8' },
-  provisioning: { label: 'Creating', dot: 'bg-surface-blue-8' },
+  online: { label: 'sites.active', dot: 'bg-surface-green-8' },
+  broken: { label: 'sites.broken', dot: 'bg-surface-red-8' },
+  offline: { label: 'sites.paused', dot: 'bg-surface-orange-8' },
+  provisioning: { label: 'sites.creating', dot: 'bg-surface-blue-8' },
 }
 
-const statusOptions = [
-  { label: 'Status', value: 'all' },
-  { label: 'Active', value: 'online' },
-  { label: 'Broken', value: 'broken' },
-  { label: 'Paused', value: 'offline' },
-  { label: 'Creating', value: 'provisioning' },
-]
+const statusOptions = computed(() => [
+  { label: t('sites.status'), value: 'all' },
+  { label: t('sites.active'), value: 'online' },
+  { label: t('sites.broken'), value: 'broken' },
+  { label: t('sites.paused'), value: 'offline' },
+  { label: t('sites.creating'), value: 'provisioning' },
+])
 
-const sortOptions = [
-  { label: 'Name', value: 'name', icon: 'lucide-arrow-down-a-z' },
-  { label: 'Largest', value: 'largest', icon: 'lucide-hard-drive' },
-  { label: 'Most requests', value: 'requests', icon: 'lucide-chart-line' },
-]
+const sortOptions = computed(() => [
+  { label: t('sites.name'), value: 'name', icon: 'lucide-arrow-down-a-z' },
+  { label: t('sites.largest'), value: 'largest', icon: 'lucide-hard-drive' },
+  { label: t('sites.mostRequests'), value: 'requests', icon: 'lucide-chart-line' },
+])
 
 const siteStatus = (site: SiteResource) => {
   // Provisioning wins over "offline": the site dir/site_config.json may not
@@ -75,11 +77,14 @@ const siteStatus = (site: SiteResource) => {
   return 'online'
 }
 
-const statusInfo = (site: SiteResource) => SITE_STATUS[siteStatus(site)]
+const statusInfo = (site: SiteResource) => {
+  const status = SITE_STATUS[siteStatus(site)]
+  return { ...status, label: t(status.label) }
+}
 
 const appsLabel = (site: SiteResource) => {
   const count = site.active_apps?.length || 0
-  return count === 1 ? '1 app' : `${count} apps`
+  return t('sites.appCount', count)
 }
 
 const requestTotal = (site: SiteResource) =>
@@ -88,7 +93,7 @@ const requestTotal = (site: SiteResource) =>
 const uptimeLabel = (site: SiteResource) =>
   typeof site.uptime_percent === 'number' ? `${Number(site.uptime_percent.toFixed(1))}%` : ''
 
-const compactNumber = new Intl.NumberFormat(undefined, { notation: 'compact' })
+const compactNumber = computed(() => new Intl.NumberFormat(locale.value, { notation: 'compact' }))
 
 const siteMetrics = (site: SiteResource) =>
   [
@@ -119,15 +124,15 @@ const filteredSites = computed(() => {
 const hasCount = computed(() => !loading.value || sites.value.length > 0)
 const showSkeleton = computed(() => loading.value && sites.value.length === 0)
 
-const listColumns = [
-  { label: 'Site', key: 'site', class: 'w-1/3' },
-  { label: 'Status', key: 'status' },
-  { label: 'Requests · 24h', key: 'requests', class: 'text-ink-gray-6 tabular-nums' },
-  { label: 'Uptime', key: 'uptime', class: 'text-ink-gray-6 tabular-nums' },
-  { label: 'Storage', key: 'storage', class: 'text-ink-gray-6 tabular-nums' },
-  { label: 'Apps', key: 'apps', class: 'text-ink-gray-6' },
+const listColumns = computed(() => [
+  { label: t('sites.site'), key: 'site', class: 'w-1/3' },
+  { label: t('sites.status'), key: 'status' },
+  { label: t('sites.requests'), key: 'requests', class: 'text-ink-gray-6 tabular-nums' },
+  { label: t('sites.uptime'), key: 'uptime', class: 'text-ink-gray-6 tabular-nums' },
+  { label: t('sites.storage'), key: 'storage', class: 'text-ink-gray-6 tabular-nums' },
+  { label: t('sites.apps'), key: 'apps', class: 'text-ink-gray-6' },
   { label: '', key: 'actions' },
-]
+])
 
 const listRows = computed(() =>
   filteredSites.value.map((site) => ({
@@ -135,7 +140,7 @@ const listRows = computed(() =>
     site,
     storage: storageLabel(site.name),
     apps: appsLabel(site),
-    requests: requestTotal(site) ? requestTotal(site).toLocaleString() : '',
+    requests: requestTotal(site) ? requestTotal(site).toLocaleString(locale.value) : '',
     uptime: uptimeLabel(site),
   })),
 )
@@ -153,40 +158,40 @@ const openSite = async (site: SiteResource) => {
       return { url: `${detail.url}/desk` }
     })
   } catch (caught) {
-    toast.error(errorMessage(caught, 'Could not open site'))
+    toast.error(errorMessage(caught, t('sites.openFailed')))
   }
 }
 
 const openAsAdmin = (site: SiteResource) => {
   toast.promise(loginAsAdmin(site), {
-    loading: 'Logging in as admin',
-    success: 'Logged in as admin',
-    error: (caught: unknown) => errorMessage(caught, 'Could not log in as admin'),
+    loading: t('sites.loggingIn'),
+    success: t('sites.loggedIn'),
+    error: (caught: unknown) => errorMessage(caught, t('sites.loginFailed')),
   })
 }
 
 const backupNow = async (site: SiteResource) => {
   try {
     const result = await sitesApi.backups.create(site.name)
-    if (hasApiError(result)) toast.error(apiErrorMessage(result, 'Could not start backup'))
+    if (hasApiError(result)) toast.error(apiErrorMessage(result, t('sites.backupFailed')))
     else openTaskDetailPage(router, result.task_id)
   } catch (caught) {
-    toast.error(errorMessage(caught, 'Could not start backup'))
+    toast.error(errorMessage(caught, t('sites.backupFailed')))
   }
 }
 
 const siteMenuOptions = (site: SiteResource) => {
   return [
-    { label: 'Visit site', icon: 'lucide-external-link', onClick: () => openSite(site) },
-    { label: 'Login as admin', icon: 'lucide-log-in', onClick: () => openAsAdmin(site) },
-    { label: 'Back up now', icon: 'lucide-archive', onClick: () => backupNow(site) },
+    { label: t('sites.visit'), icon: 'lucide-external-link', onClick: () => openSite(site) },
+    { label: t('sites.admin'), icon: 'lucide-log-in', onClick: () => openAsAdmin(site) },
+    { label: t('sites.backup'), icon: 'lucide-archive', onClick: () => backupNow(site) },
     {
-      label: 'View analytics',
+      label: t('sites.analytics'),
       icon: 'lucide-chart-line',
       onClick: () => router.push({ name: 'Analytics', query: { view: 'site', site: site.name } }),
     },
     {
-      label: 'View jobs',
+      label: t('sites.jobs'),
       icon: 'lucide-list-checks',
       onClick: () => router.push({ name: 'Tasks', query: { site: site.name } }),
     },
@@ -216,7 +221,7 @@ onMounted(() => {
     <StickyToolbar class="flex items-center gap-2">
       <TextInput
         v-model="search"
-        placeholder="Search"
+        :placeholder="t('nav.search')"
         :size="isMobile ? 'md' : 'sm'"
         class="flex-1"
       >
@@ -291,7 +296,7 @@ onMounted(() => {
                   variant="ghost"
                   :active="open"
                   icon="lucide-ellipsis"
-                  label="Site actions"
+                  :label="t('sites.actions')"
                   class="-mt-2 -mr-2"
                   :class="siteStatus(site) === 'online' && 'ml-auto'"
                   @click.prevent.stop
@@ -323,13 +328,13 @@ onMounted(() => {
             <div class="flex justify-between text-ink-gray-5 text-xs tabular-nums">
               <span>
                 <span class="text-ink-gray-8">{{ compactNumber.format(requestTotal(site)) }}</span>
-                requests · 24h
+                {{ t('sites.requestsLower') }}
               </span>
 
               <span v-if="uptimeLabel(site)" class="flex items-center gap-1">
                 <span class="size-3 text-ink-gray-4 lucide-activity" />
                 <span class="text-ink-gray-8">{{ uptimeLabel(site) }}</span>
-                uptime
+                {{ t('sites.uptimeLower') }}
               </span>
             </div>
           </div>
@@ -363,8 +368,8 @@ onMounted(() => {
                 variant="ghost"
                 :active="open"
                 icon="lucide-ellipsis"
-                label="Site actions"
-                tooltip="Actions"
+                :label="t('sites.actions')"
+                :tooltip="t('nav.actions')"
               />
             </template>
           </Dropdown>
@@ -376,11 +381,11 @@ onMounted(() => {
       v-else
       class="mt-4"
       icon="lucide-globe"
-      :title="isFiltered ? 'No matching sites' : 'No sites yet'"
+      :title="t(isFiltered ? 'sites.noMatching' : 'sites.noSites')"
       :description="
         isFiltered
-          ? 'No sites match your search or status filter.'
-          : 'Create a site to get started on this bench.'
+          ? t('sites.noneMatch')
+          : t('sites.getStarted')
       "
     />
   </div>
@@ -394,7 +399,7 @@ onMounted(() => {
       <template #prefix>
         <span class="size-4 lucide-plus" />
       </template>
-      New site
+      {{ t('nav.newSite') }}
     </Button>
   </Teleport>
 

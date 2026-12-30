@@ -1,4 +1,5 @@
 import { ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import { auditApi } from '@/api/audit'
 import type { AuditEntry } from '@/types/audit'
@@ -24,6 +25,7 @@ const auditParams = (filters: ActivityFilters, forCursor?: string | null) => ({
 })
 
 export const useActivities = () => {
+  const { t } = useI18n()
   const activities = ref<AuditEntry[]>([])
   const loading = ref(false)
   const loadingMore = ref(false)
@@ -39,7 +41,7 @@ export const useActivities = () => {
       activities.value = page.data
       cursor.value = page.meta.next_cursor
     } catch (caught) {
-      error.value = errorMessage(caught, 'Failed to load activity')
+      error.value = errorMessage(caught, t('activity.loadFailed'))
       activities.value = []
     } finally {
       loading.value = false
@@ -54,7 +56,7 @@ export const useActivities = () => {
       activities.value = [...activities.value, ...page.data]
       cursor.value = page.meta.next_cursor
     } catch (caught) {
-      error.value = errorMessage(caught, 'Failed to load more activity')
+      error.value = errorMessage(caught, t('activity.moreFailed'))
     } finally {
       loadingMore.value = false
     }

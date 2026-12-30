@@ -9,6 +9,7 @@ import {
   Tooltip,
 } from 'frappe-ui'
 import { computed, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { type RouteLocationRaw, useRoute, useRouter } from 'vue-router'
 
 import ListSkeleton from '@/components/common/ListSkeleton.vue'
@@ -27,6 +28,7 @@ interface Props {
 }
 
 const props = defineProps<Props>()
+const { t, locale } = useI18n()
 
 const typeLabels: Record<string, string> = {
   backup: 'Backup',
@@ -37,14 +39,14 @@ const typeLabels: Record<string, string> = {
   bypass_patch: 'Patch',
   console_script: 'Console',
 }
-const activityTypeOptions = [
-  { label: 'All types', value: '', icon: 'lucide-layout-grid' },
-  ...Object.entries(typeLabels).map(([value, label]) => ({
-    label,
+const activityTypeOptions = computed(() => [
+  { label: t('activity.allTypes'), value: '', icon: 'lucide-layout-grid' },
+  ...Object.keys(typeLabels).map((value) => ({
+    label: t(`activity.${value}`),
     value,
     icon: activityTypeIcon(value),
   })),
-]
+])
 
 const activityResourceLabel = (entry: AuditEntry) => {
   if (entry.site) return entry.site
@@ -61,10 +63,10 @@ const activityResourceRoute = (entry: AuditEntry): RouteLocationRaw | null => {
 
 const activityActions = (entry: AuditEntry) => {
   const target = activityResourceRoute(entry)
-  const options = [{ label: 'View details', icon: 'lucide-info', onClick: () => openDetail(entry) }]
+  const options = [{ label: t('activity.viewDetails'), icon: 'lucide-info', onClick: () => openDetail(entry) }]
   if (target && !(props.siteName && entry.site)) {
     options.push({
-      label: entry.site ? 'View site' : 'View task',
+      label: t(entry.site ? 'activity.viewSite' : 'activity.viewTask'),
       icon: 'lucide-arrow-up-right',
       onClick: () => router.push(target),
     })
@@ -74,10 +76,10 @@ const activityActions = (entry: AuditEntry) => {
 
 const activityActor = (entry: AuditEntry) => {
   if (entry.actor) return { primary: entry.actor, secondary: entry.ip || '' }
-  return { primary: entry.ip || 'System', secondary: '' }
+  return { primary: entry.ip || t('activity.system'), secondary: '' }
 }
 
-const activityTime = (entry: AuditEntry) => relativeTime(entry.logged_at)
+const activityTime = (entry: AuditEntry) => relativeTime(entry.logged_at, locale.value)
 
 const showDetail = ref(false)
 const viewingDetail = ref<AuditEntry | null>(null)
@@ -106,16 +108,16 @@ const { activities, loading, loadingMore, error, hasMore, load, loadMore } = use
 const { sites, load: loadSites } = useSites()
 
 const siteOptions = computed(() => [
-  { label: 'All sites', value: '' },
+  { label: t('activity.allSites'), value: '' },
   ...sites.value.map((site) => ({ label: site.name, value: site.name })),
 ])
 
 const activityTable = computed(() => ({
   columns: [
-    { key: 'activity', label: 'Activity', cellClass: 'flex items-center gap-3' },
-    ...(props.siteName ? [] : [{ key: 'resource', label: 'Resource' }]),
-    { key: 'actor', label: 'Triggered by' },
-    { key: 'time', label: 'Date/time', class: 'whitespace-nowrap' },
+    { key: 'activity', label: t('activity.activity'), cellClass: 'flex items-center gap-3' },
+    ...(props.siteName ? [] : [{ key: 'resource', label: t('activity.resource') }]),
+    { key: 'actor', label: t('activity.actor') },
+    { key: 'time', label: t('activity.dateTime'), class: 'whitespace-nowrap' },
     { key: 'actions', label: '' },
   ],
 
@@ -126,11 +128,11 @@ const activityTable = computed(() => ({
       return {
         id: `${entry.logged_at}-${index}`,
         entry,
-        activity: activityLabel(entry),
+        activity: activityLabel(entry, t),
         resource: activityResourceLabel(entry) || '-',
         actor: actor.secondary ? `${actor.primary} (${actor.secondary})` : actor.primary,
         time: activityTime(entry),
-        timeAt: fmtDateTime(entry.logged_at),
+        timeAt: fmtDateTime(entry.logged_at, locale.value),
       }
     }),
 }))
@@ -184,13 +186,13 @@ onMounted(() => {
         v-model="siteFilterModel"
         class="w-48"
         :options="siteOptions"
-        placeholder="All sites"
+        :placeholder="t('activity.allSites')"
       />
 
       <DateTimePicker
         v-model="sinceFilter"
         class="w-46"
-        placeholder="From"
+        :placeholder="t('activity.from')"
         clearable
         @update:modelValue="reload"
       >
@@ -200,7 +202,7 @@ onMounted(() => {
       <DateTimePicker
         v-model="untilFilter"
         class="w-46"
-        placeholder="To"
+        :placeholder="t('activity.to')"
         clearable
         @update:modelValue="reload"
       >
@@ -210,17 +212,17 @@ onMounted(() => {
       <Button
         :loading
         icon="lucide-refresh-cw"
-        tooltip="Refresh"
+        :tooltip="t('activity.refresh')"
         class="md:ml-auto"
         @click="reload"
       />
 
-      <Button :href="exportUrl" icon="lucide-download" tooltip="Download" />
+      <Button :href="exportUrl" icon="lucide-download" :tooltip="t('activity.download')" />
     </div>
 
     <ListSkeleton v-if="loading && !activities.length" class="first:mt-4" />
 
-    <ErrorMessage :message="'error'" v-else-if="error" class="mt-4" />
+    <ErrorMessage :message="error" v-else-if="error" class="mt-4" />
 
     <div v-else-if="activities.length" class="flex flex-col flex-1 mt-4 min-h-0 overflow-hidden">
       <Table v-bind="activityTable" height="flex-1">
@@ -249,7 +251,7 @@ onMounted(() => {
       </Table>
 
       <div v-if="hasMore" class="flex justify-end border-outline-gray-2 p-2 border-t shrink-0">
-        <Button :loading="loadingMore" @click="loadMore(currentFilters)"> Load more </Button>
+        <Button :loading="loadingMore" @click="loadMore(currentFilters)">{{ t('activity.loadMore') }}</Button>
       </div>
     </div>
 
@@ -264,16 +266,16 @@ onMounted(() => {
       </div>
 
       <div class="flex flex-col items-center gap-1">
-        <p class="text-ink-gray-8 text-base-semibold">No activity yet</p>
+        <p class="text-ink-gray-8 text-base-semibold">{{ t('activity.empty') }}</p>
 
         <p class="max-w-xs text-ink-gray-5 text-p-sm text-center">
-          Actions like logins, backups, and app changes will show up here once they happen.
+          {{ t('activity.emptyDesc') }}
         </p>
       </div>
     </div>
   </div>
 
-  <Dialog v-model="showDetail" title="Activity details" size="md">
+  <Dialog v-model="showDetail" :title="t('activity.details')" size="md">
     <div class="space-y-2 max-h-96 overflow-y-auto">
       <div v-for="d in detailEntries" :key="d.key" class="flex gap-3 text-p-base">
         <span class="w-28 shrink-0 text-ink-gray-6 first-letter:uppercase">{{ d.key.replace(/_/g, ' ') }}</span>

@@ -5,6 +5,7 @@ import { i18n, resolveLocale } from '../i18n/index.ts'
 import { messages } from '../i18n/messages.ts'
 import { navigationLabel } from '../i18n/navigation.ts'
 import { relativeTime } from './time.ts'
+import { activityLabel } from './activity.ts'
 import { cronToLabel, formatTime, weekdayLabel } from './backup.ts'
 import { picksToCron } from './cron.ts'
 import { castConfigValue, type ConfigKey } from './siteConfig.ts'
@@ -329,5 +330,17 @@ test('AI settings retain provider, model and endpoint values in translated hints
   assert.match(i18n.global.t('llmSettings.apiBaseError', { provider: 'LocalAI', example: 'http://your-host:8000/v1' }), /LocalAI.*http:\/\/your-host:8000\/v1/)
   assert.match(i18n.global.t('llmSettings.modelSummary', { model: 'llama3.1' }), /llama3\.1.*API 密钥已设置/)
   assert.match(i18n.global.t('llmSettings.whyDesc'), /litellm.*日志/)
+  i18n.global.locale.value = 'en'
+})
+
+test('activity summaries preserve resource names and revocation consequences', () => {
+  assert.deepEqual(Object.keys(messages.en.activity), Object.keys(messages['zh-CN'].activity))
+  i18n.global.locale.value = 'zh-CN'
+  const t = i18n.global.t
+  assert.match(t('activity.revokeWarning'), /令牌.*失效.*重新登录/)
+  assert.equal(t('activity.sessionTitle', { id: 'test-jti' }), '会话 - test-jti')
+  assert.equal(activityLabel({ type: 'backup', event: 'download', site: 'example.test', logged_at: '' }, t), '已下载备份文件（站点：example.test）')
+  assert.match(activityLabel({ type: 'console_script', commit: true, site: 'example.test', logged_at: '' }, t), /提交事务.*example.test/)
+  assert.equal(activityLabel({ type: 'custom', event: 'unknown', logged_at: '' }, t), 'custom unknown')
   i18n.global.locale.value = 'en'
 })

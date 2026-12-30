@@ -903,7 +903,7 @@ onMounted(load)
                   class="truncate"
                   :class="entry.status === 'failed' ? 'text-ink-red-6' : 'text-ink-gray-8'"
                 >
-                  {{ activityLabel({ ...entry, site: null }) }}
+                  {{ activityLabel({ ...entry, site: null }, t) }}
                 </span>
 
                 <span class="ml-auto tabular-nums text-ink-gray-5 text-sm shrink-0">

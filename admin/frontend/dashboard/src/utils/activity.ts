@@ -1,5 +1,7 @@
 import type { AuditEntry } from '@/types/audit'
-import { commandLabel } from '@/utils/taskFormat'
+import { commandLabel } from './taskFormat.ts'
+
+type Translate = (key: string, values?: Record<string, string | number>) => string
 
 const typeMetaMap: Record<string, { icon: string; bg: string }> = {
   backup: { icon: 'lucide-database', bg: 'bg-surface-blue-2 text-ink-blue-7' },
@@ -33,28 +35,28 @@ export const activityTypeMeta = (entry: AuditEntry) => {
 
 export const activityTypeIcon = (type: string) => (typeMetaMap[type] || defaultTypeMeta).icon
 
-export const activityLabel = (entry: AuditEntry) => {
-  const site = entry.site ? ` on ${entry.site}` : ''
+export const activityLabel = (entry: AuditEntry, t: Translate) => {
+  const site = entry.site ? t('activity.siteSuffix', { site: entry.site }) : ''
 
   switch (entry.type) {
     case 'backup':
-      if (entry.event === 'download') return `Backup file downloaded${site}`
-      if (entry.event === 'delete') return `Backup deleted${site}`
-      return `Backup ${entry.status === 'failed' ? 'failed' : 'completed'}${site}`
+      if (entry.event === 'download') return t('activity.backupDownloaded', { site })
+      if (entry.event === 'delete') return t('activity.backupDeleted', { site })
+      return t(entry.status === 'failed' ? 'activity.backupFailed' : 'activity.backupCompleted', { site })
     case 'app':
-      return `App ${entry.app} ${entry.event}${site}`
+      return t('activity.appEvent', { app: String(entry.app ?? ''), event: String(entry.event ?? ''), site })
     case 'ssh_key':
-      return entry.event === 'added' ? 'SSH key added' : 'SSH key removed'
+      return t(entry.event === 'added' ? 'activity.sshAdded' : 'activity.sshRemoved')
     case 'git':
       return entry.event === 'connected'
-        ? `Connected ${entry.provider} account${entry.username ? ` (${entry.username})` : ''}`
-        : 'Git account disconnected'
+        ? t('activity.gitConnected', { provider: String(entry.provider ?? ''), username: entry.username ? ` (${entry.username})` : '' })
+        : t('activity.gitDisconnected')
     case 'task':
-      return `Queued ${commandLabel(entry.command || 'task')}`
+      return t('activity.queued', { command: commandLabel(entry.command || 'task', t) })
     case 'bypass_patch':
-      return `Bypassed patch${site}`
+      return t('activity.bypassed', { site })
     case 'console_script':
-      return `Ran a console script${entry.commit ? ' and committed' : ''}${site}`
+      return t(entry.commit ? 'activity.consoleCommit' : 'activity.consoleRun', { site })
     default:
       return entry.event ? `${entry.type} ${entry.event}` : entry.type
   }

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Button, Dialog, Dropdown, type DropdownItem, Spinner, Tooltip, toast } from 'frappe-ui'
 import { computed, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { auditApi } from '@/api/audit'
 import { sessionApi } from '@/api/session'
 import ActionDialog from '@/components/common/ActionDialog.vue'
@@ -38,6 +39,7 @@ const nestedView = defineModel<{ title: string } | null>('nestedView')
 // so a specific session's activity view is a real, deep-linkable URL.
 const jti = defineModel<string | null>('jti')
 
+const { t, te, locale } = useI18n()
 const loading = ref(true)
 const loadError = ref('')
 const activeTokens = ref<ActiveSession[]>([])
@@ -51,7 +53,7 @@ const revokeDescription = (row: SessionRow | null) => {
 
   if (!row?.lastSeen) return ''
 
-  return `Last seen ${row.activity}`
+  return t('activity.lastSeen', { time: row.activity })
 }
 
 const revokeSubject = computed(() => ({
@@ -67,9 +69,9 @@ const activity = ref<AuditEntry[]>([])
 // Titled by jti, not IP - the same IP can hold multiple sessions, so IP alone
 // wouldn't identify which one this view is showing.
 watch(
-  jti,
-  (currentTarget) => {
-    nestedView.value = currentTarget ? { title: `Session - ${currentTarget}` } : null
+  [jti, locale],
+  ([currentTarget]) => {
+    nestedView.value = currentTarget ? { title: t('activity.sessionTitle', { id: currentTarget }) } : null
   },
   { immediate: true },
 )
@@ -86,7 +88,7 @@ watch(
       const result = await auditApi.list({ jti: target, limit: 50 })
       activity.value = result.data || []
     } catch (e) {
-      toast.error(errorMessage(e, 'Could not load activity.'))
+      toast.error(errorMessage(e, t('activity.loadFailed')))
     } finally {
       activityLoading.value = false
     }
@@ -94,33 +96,34 @@ watch(
   { immediate: true },
 )
 
-const columns = [
-  { label: 'IP address', key: 'ip' },
-  { label: 'Last activity', key: 'activity' },
-  { label: 'Expires', key: 'exp' },
+const columns = computed(() => [
+  { label: t('activity.ip'), key: 'ip' },
+  { label: t('activity.lastActivity'), key: 'activity' },
+  { label: t('activity.expires'), key: 'exp' },
   { label: '', key: 'actions', class: 'w-12' },
-]
+])
 
-const activityColumns = [
-  { label: 'Event', key: 'event', class: 'w-2/5' },
-  { label: 'IP address', key: 'ip' },
-  { label: 'Time', key: 'time' },
+const activityColumns = computed(() => [
+  { label: t('activity.event'), key: 'event', class: 'w-2/5' },
+  { label: t('activity.ip'), key: 'ip' },
+  { label: t('activity.time'), key: 'time' },
   { label: '', key: 'actions', class: 'w-12' },
-]
+])
 
 // All display formatting happens here, not in the template - rows already hold the
 // exact strings/tooltips each column renders.
+const currentSessionLabel = computed(() => t('activity.current'))
 const rows = computed<SessionRow[]>(() =>
   activeTokens.value
     .map((t) => {
       const isCurrent = t.jti === currentJti.value
-      const lastSeenAgo = t.last_seen && relativeTime(t.last_seen * 1000)
+      const lastSeenAgo = t.last_seen && relativeTime(t.last_seen * 1000, locale.value)
       return {
         jti: t.jti,
         ip: t.ip || '-',
         isCurrent,
         lastSeen: t.last_seen || 0,
-        activity: isCurrent ? 'Current session' : lastSeenAgo || '-',
+        activity: isCurrent ? currentSessionLabel.value : lastSeenAgo || '-',
         activityTooltip: isCurrent ? '' : formatDate(t.last_seen),
         exp: formatDate(t.exp),
       }
@@ -134,8 +137,8 @@ const activityRows = computed<ActivityRow[]>(() =>
     event: auditEntryHead(entry),
     eventTooltip: auditEntryDetail(entry),
     ip: entry.ip || '-',
-    time: relativeTime(entry.logged_at),
-    timeExact: fmtDateTime(entry.logged_at),
+    time: relativeTime(entry.logged_at, locale.value),
+    timeExact: fmtDateTime(entry.logged_at, locale.value),
     raw: entry,
   })),
 )
@@ -161,11 +164,9 @@ const detailEntries = computed(() => {
     }))
 })
 
-const AUDIT_TYPE_LABELS: Record<string, string> = { ssh_key: 'SSH Key' }
-
 const auditTypeLabel = (type: string) => {
   if (!type) return ''
-  return AUDIT_TYPE_LABELS[type] || type.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
+  return te(`activity.${type}`) ? t(`activity.${type}`) : type.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
 }
 
 // A "task" entry's real name is its command (e.g. backup-site); everything else is
@@ -189,7 +190,7 @@ const DETAIL_KEYS = [
 // full context (below) only shows up in the hover tooltip.
 const auditEntryHead = (entry: AuditEntry) => {
   const label =
-    entry.type === 'task' ? commandLabel(entry.command ?? '') : auditTypeLabel(entry.type)
+    entry.type === 'task' ? commandLabel(entry.command ?? '', t) : auditTypeLabel(entry.type)
   return entry.event ? `${label} ${entry.event}` : label
 }
 
@@ -200,13 +201,13 @@ const auditEntryDetail = (entry: AuditEntry) => {
   return detail ? `${head} — ${detail}` : head
 }
 
-const formatDate = (seconds: number | null) => (seconds ? fmtDateTime(seconds * 1000) : '-')
+const formatDate = (seconds: number | null) => (seconds ? fmtDateTime(seconds * 1000, locale.value) : '-')
 
 const menuOptions = (row: SessionRow): DropdownItem[] => {
   return [
-    { label: 'View activity', icon: 'lucide-history', onClick: () => (jti.value = row.jti) },
+    { label: t('activity.viewActivity'), icon: 'lucide-history', onClick: () => (jti.value = row.jti) },
     {
-      label: 'Revoke session',
+      label: t('activity.revoke'),
       icon: 'lucide-log-out',
       theme: 'red',
       onClick: () => promptRevoke(row),
@@ -227,14 +228,14 @@ const confirmRevoke = async () => {
   try {
     const response = await sessionApi.revoke(target.jti)
     if (response.ok) {
-      toast.success('Session revoked')
+      toast.success(t('activity.revoked'))
       showRevoke.value = false
       await load()
     } else {
-      toast.error('Could not revoke session')
+      toast.error(t('activity.revokeFailed'))
     }
   } catch (e) {
-    toast.error(errorMessage(e, 'Could not revoke session'))
+    toast.error(errorMessage(e, t('activity.revokeFailed')))
   } finally {
     revokeBusy.value = false
   }
@@ -246,7 +247,7 @@ const load = async () => {
     activeTokens.value = data.active_tokens || []
     currentJti.value = data.current_jti || ''
   } catch (e) {
-    loadError.value = errorMessage(e, 'Could not load authentication data.')
+    loadError.value = errorMessage(e, t('activity.authFailed'))
   } finally {
     loading.value = false
   }
@@ -268,8 +269,8 @@ onMounted(load)
     <EmptyState
       compact
       v-else-if="!activity.length"
-      title="Nothing yet"
-      description="Actions from this session show up here."
+      :title="t('activity.nothing')"
+      :description="t('activity.sessionEmpty')"
     >
       <template #illustration>
         <SettingsIllustration kind="activity" />
@@ -292,8 +293,8 @@ onMounted(load)
         <Button
           variant="ghost"
           icon="lucide-info"
-          label="Activity details"
-          tooltip="Details"
+          :label="t('activity.details')"
+          :tooltip="t('activity.detailsShort')"
           @click="openDetail(row)"
         />
       </template>
@@ -312,8 +313,8 @@ onMounted(load)
       <EmptyState
         compact
         v-if="!activeTokens.length"
-        title="No one signed in"
-        description="Active sign-ins show up here."
+        :title="t('activity.noSessions')"
+        :description="t('activity.sessionsEmpty')"
       >
         <template #illustration>
           <SettingsIllustration kind="sessions" />
@@ -334,8 +335,8 @@ onMounted(load)
                 variant="ghost"
                 :active="open"
                 icon="lucide-ellipsis"
-                label="Session actions"
-                tooltip="Actions"
+                :label="t('activity.sessionActions')"
+                :tooltip="t('activity.actions')"
               />
             </template>
           </Dropdown>
@@ -346,17 +347,17 @@ onMounted(load)
 
   <ActionDialog
     v-model:open="showRevoke"
-    title="Revoke session"
+    :title="t('activity.revoke')"
     :subject="revokeSubject"
-    confirm-label="Revoke session"
+    :confirm-label="t('activity.revoke')"
     confirm-theme="red"
     :loading="revokeBusy"
     @confirm="confirmRevoke"
   >
-    <p class="text-p-base text-ink-gray-6">Its token stops working and it has to sign in again.</p>
+    <p class="text-p-base text-ink-gray-6">{{ t('activity.revokeWarning') }}</p>
   </ActionDialog>
 
-  <Dialog v-model="showDetail" title="Activity details" size="md">
+  <Dialog v-model="showDetail" :title="t('activity.details')" size="md">
     <div class="space-y-2 max-h-96 overflow-y-auto">
       <div v-for="d in detailEntries" :key="d.key" class="flex gap-3 text-p-base">
         <span class="w-28 shrink-0 text-ink-gray-5 capitalize">{{ d.key.replace(/_/g, ' ') }}</span>

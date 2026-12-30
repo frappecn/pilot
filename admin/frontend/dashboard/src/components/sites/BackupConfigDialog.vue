@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { Button, Checkbox, Dialog, ErrorMessage, Select, TextInput } from 'frappe-ui'
+import { useI18n } from 'vue-i18n'
 
 import { apiErrorMessage, hasApiError } from '@/api/client'
 import { sitesApi } from '@/api/sites'
-import { formatTime } from '@/utils/backup'
+import { formatTime, weekdayLabel } from '@/utils/backup'
 import { cronToPicks, type Frequency, picksToCron } from '@/utils/cron'
 import type { BackupConfig } from '@/types/siteBackups'
 import { errorMessage } from '@/utils/error'
@@ -15,28 +16,21 @@ interface Props {
 
 const props = defineProps<Props>()
 const emit = defineEmits(['saved'])
+const { t, locale } = useI18n()
 
-const FREQ_OPTIONS = [
-  { label: 'Daily', value: 'daily' },
-  { label: 'Weekly', value: 'weekly' },
-  { label: 'Monthly', value: 'monthly' },
-]
-const SCHEME_OPTIONS = [
-  { label: 'GFS (daily / weekly / monthly / yearly)', value: 'gfs' },
-  { label: 'FIFO (keep newest N)', value: 'fifo' },
-]
-const weekdayOptions = [
-  'Sunday',
-  'Monday',
-  'Tuesday',
-  'Wednesday',
-  'Thursday',
-  'Friday',
-  'Saturday',
-].map((label, value) => ({ label, value }))
+const FREQ_OPTIONS = computed(() => [
+  { label: t('backup.daily'), value: 'daily' },
+  { label: t('backup.weekly'), value: 'weekly' },
+  { label: t('backup.monthly'), value: 'monthly' },
+])
+const SCHEME_OPTIONS = computed(() => [
+  { label: t('backup.gfs'), value: 'gfs' },
+  { label: t('backup.fifo'), value: 'fifo' },
+])
+const weekdayOptions = computed(() => Array.from({ length: 7 }, (_, value) => ({ label: weekdayLabel(value, locale.value), value })))
 // Cap at 28 so the chosen day exists in every month.
 const monthDayOptions = Array.from({ length: 28 }, (_, i) => ({ label: `${i + 1}`, value: i + 1 }))
-const hourOptions = Array.from({ length: 24 }, (_, h) => ({ label: formatTime(h), value: h }))
+const hourOptions = computed(() => Array.from({ length: 24 }, (_, h) => ({ label: formatTime(h, 0, locale.value), value: h })))
 
 const show = ref(false)
 const isEnabled = ref(false)
@@ -57,8 +51,8 @@ const keepYearly = ref(5)
 
 const schemeHint = computed(() =>
   scheme.value === 'fifo'
-    ? 'Keeps the newest N backups; older ones are pruned.'
-    : 'Keeps recent daily, weekly, monthly and yearly backups; the rest are pruned.',
+    ? t('backup.fifoHint')
+    : t('backup.gfsHint'),
 )
 
 // The pickers hold local time; the server stores the schedule in UTC.
@@ -109,7 +103,7 @@ const open = async () => {
     applySchedule(data.schedule)
     applyRetention(data.retention)
   } catch (e) {
-    error.value = errorMessage(e, 'Could not load backup settings.')
+    error.value = errorMessage(e, t('backup.loadSettingsFailed'))
   }
 }
 
@@ -124,20 +118,20 @@ const save = async () => {
         retention: retentionPayload(),
       })
       if (hasApiError(result)) {
-        error.value = apiErrorMessage(result, 'Could not save.')
+        error.value = apiErrorMessage(result, t('backup.saveFailed'))
         return
       }
     } else {
       const response = await sitesApi.backups.schedule.remove(props.siteName)
       if (!response.ok) {
-        error.value = apiErrorMessage(await response.json(), 'Could not save.')
+        error.value = apiErrorMessage(await response.json(), t('backup.saveFailed'))
         return
       }
     }
     show.value = false
     emit('saved')
   } catch (e) {
-    error.value = errorMessage(e, 'Could not save.')
+    error.value = errorMessage(e, t('backup.saveFailed'))
   } finally {
     saving.value = false
   }
@@ -158,9 +152,9 @@ defineExpose({ open })
 </script>
 
 <template>
-  <Dialog v-model="show" title="Configure automated backups">
+  <Dialog v-model="show" :title="t('backup.configureAuto')">
     <div class="space-y-6">
-      <Checkbox v-model="isEnabled" label="Enable automated backups" />
+      <Checkbox v-model="isEnabled" :label="t('backup.enableAuto')" />
 
       <fieldset
         :disabled="!isEnabled"
@@ -170,42 +164,42 @@ defineExpose({ open })
           class="gap-4 grid"
           :class="frequency === 'daily' ? 'md:grid-cols-2' : 'md:grid-cols-3'"
         >
-          <Select side="bottom" label="Frequency" v-model="frequency" :options="FREQ_OPTIONS" />
+          <Select side="bottom" :label="t('backup.frequency')" v-model="frequency" :options="FREQ_OPTIONS" />
           <Select
             side="bottom"
             v-if="frequency === 'weekly'"
-            label="Day of week"
+            :label="t('backup.dayWeek')"
             v-model.number="weekday"
             :options="weekdayOptions"
           />
           <Select
             side="bottom"
             v-if="frequency === 'monthly'"
-            label="Day of month"
+            :label="t('backup.dayMonth')"
             v-model.number="monthDay"
             :options="monthDayOptions"
           />
-          <Select side="bottom" label="Time" v-model.number="hourPick" :options="hourOptions" />
+          <Select side="bottom" :label="t('backup.time')" v-model.number="hourPick" :options="hourOptions" />
         </div>
 
         <div class="space-y-4 pt-5 border-t border-outline-gray-1">
           <div class="space-y-1.5">
-            <Select side="bottom" label="Retention" v-model="scheme" :options="SCHEME_OPTIONS" />
+            <Select side="bottom" :label="t('backup.retention')" v-model="scheme" :options="SCHEME_OPTIONS" />
             <p class="text-ink-gray-5 text-p-sm">{{ schemeHint }}</p>
           </div>
 
           <TextInput
             v-if="scheme === 'fifo'"
-            label="Backups to keep"
+            :label="t('backup.keep')"
             type="number"
             min="0"
             v-model.number="keepLast"
           />
           <div v-else class="gap-4 grid grid-cols-2 sm:grid-cols-4">
-            <TextInput label="Daily" type="number" min="0" v-model.number="keepDaily" />
-            <TextInput label="Weekly" type="number" min="0" v-model.number="keepWeekly" />
-            <TextInput label="Monthly" type="number" min="0" v-model.number="keepMonthly" />
-            <TextInput label="Yearly" type="number" min="0" v-model.number="keepYearly" />
+            <TextInput :label="t('backup.daily')" type="number" min="0" v-model.number="keepDaily" />
+            <TextInput :label="t('backup.weekly')" type="number" min="0" v-model.number="keepWeekly" />
+            <TextInput :label="t('backup.monthly')" type="number" min="0" v-model.number="keepMonthly" />
+            <TextInput :label="t('backup.yearly')" type="number" min="0" v-model.number="keepYearly" />
           </div>
         </div>
       </fieldset>
@@ -215,8 +209,8 @@ defineExpose({ open })
 
     <template #actions>
       <div class="flex justify-end gap-2">
-        <Button variant="ghost" @click="show = false">Cancel</Button>
-        <Button variant="solid" :loading="saving" @click="save">Save</Button>
+        <Button variant="ghost" @click="show = false">{{ t('sites.cancel') }}</Button>
+        <Button variant="solid" :loading="saving" @click="save">{{ t('sites.save') }}</Button>
       </div>
     </template>
   </Dialog>

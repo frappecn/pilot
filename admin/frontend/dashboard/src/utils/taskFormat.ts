@@ -269,10 +269,10 @@ export const fmtDuration = (
   return `${Math.floor(total / 3600)}h ${String(Math.floor((total % 3600) / 60)).padStart(2, '0')}m`
 }
 
-export const fmtDateTime = (value: string | number | Date | null | undefined) => {
+export const fmtDateTime = (value: string | number | Date | null | undefined, locale?: string) => {
   if (!value) return '-'
 
-  return new Date(value).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+  return new Date(value).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' })
 }
 
 /** A queued task has no duration, so its place in the queue takes that slot. */

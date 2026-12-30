@@ -507,7 +507,7 @@ onMounted(load)
         <span class="flex justify-between text-ink-gray-5 text-sm">
           {{ t('overview.lastBackup') }}
           <span class="truncate">
-            {{ schedule?.schedule ? cronToLabel(schedule.schedule) : t('overview.notScheduled') }}
+            {{ schedule?.schedule ? cronToLabel(schedule.schedule, locale, t) : t('overview.notScheduled') }}
           </span>
         </span>
 

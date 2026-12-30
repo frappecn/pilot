@@ -2,6 +2,7 @@
 import { Alert, Badge, Button, Dropdown, type DropdownItem, ErrorMessage, Select } from 'frappe-ui'
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 
 import ActionDialog from '@/components/common/ActionDialog.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
@@ -27,6 +28,7 @@ interface Props {
 
 const props = defineProps<Props>()
 const router = useRouter()
+const { t, locale } = useI18n()
 
 const {
   backups,
@@ -44,15 +46,15 @@ const {
   load: loadStorage,
 } = useObjectStorage()
 
-const storageAction = {
-  label: 'Connect storage',
+const storageAction = computed(() => ({
+  label: t('backup.connectStorage'),
   variant: 'ghost' as const,
   onClick: () => {
     router.push({ name: 'Settings', params: { section: 's3-bucket' } })
   },
-}
+}))
 
-const pageLengths = [20, 50, 100].map((n) => ({ label: `${n} per page`, value: n }))
+const pageLengths = computed(() => [20, 50, 100].map((n) => ({ label: t('backup.perPage', { count: n }), value: n })))
 
 const backingUp = ref(false)
 const error = ref('')
@@ -63,10 +65,10 @@ const isDefault = computed(() => !!config.value?.retention?.calendar_rotation)
 const enabled = computed(() => !!config.value?.schedule || isDefault.value)
 
 const scheduleSummary = computed(() => {
-  if (isDefault.value) return 'Daily, with the default retention policy.'
+  if (isDefault.value) return t('backup.dailyDefault')
   return enabled.value
-    ? `${cronToLabel(config.value?.schedule)}.`
-    : 'Manual backups are kept until you delete them.'
+    ? t('backup.scheduleSummary', { schedule: cronToLabel(config.value?.schedule, locale.value, t) })
+    : t('backup.manualKept')
 })
 
 const loadConfig = async () => {
@@ -83,22 +85,22 @@ const backupNow = async () => {
   try {
     const result = await sitesApi.backups.create(props.siteName)
     if (result.task_id) openTaskDetailPage(router, result.task_id)
-    else error.value = apiErrorMessage(result, 'Backup failed.')
+    else error.value = apiErrorMessage(result, t('backup.failed'))
   } catch (e) {
-    error.value = errorMessage(e, 'Backup failed.')
+    error.value = errorMessage(e, t('backup.failed'))
   } finally {
     backingUp.value = false
   }
 }
 
-const columns = [
-  { label: 'Date', key: 'timestamp', class: 'w-1/3' },
-  { label: 'Database', key: 'database', class: 'tabular-nums' },
-  { label: 'Public', key: 'public', class: 'tabular-nums' },
-  { label: 'Private', key: 'private', class: 'tabular-nums' },
-  { label: 'Offsite', key: 'offsite', class: 'text-center' },
+const columns = computed(() => [
+  { label: t('backup.date'), key: 'timestamp', class: 'w-1/3' },
+  { label: t('nav.database'), key: 'database', class: 'tabular-nums' },
+  { label: t('backup.public'), key: 'public', class: 'tabular-nums' },
+  { label: t('backup.private'), key: 'private', class: 'tabular-nums' },
+  { label: t('overview.offsite'), key: 'offsite', class: 'text-center' },
   { label: '', key: 'actions', class: 'w-12' },
-]
+])
 
 const fileOf = (set: Backup, kind: string): BackupFile | null =>
   set.files?.find((file) => file.kind === kind) ?? null
@@ -109,7 +111,7 @@ const fmtSize = (b: number | undefined) =>
 const rows = computed(() =>
   backups.value.map((set) => ({
     name: set.created_at,
-    timestamp: fmtDateTime(set.created_at),
+    timestamp: fmtDateTime(set.created_at, locale.value),
     database: fmtSize(fileOf(set, 'database')?.size_bytes),
     public: fmtSize(fileOf(set, 'public-file')?.size_bytes),
     private: fmtSize(fileOf(set, 'private-file')?.size_bytes),
@@ -128,10 +130,10 @@ const OFFSITE_KIND_KEYS: Record<string, string> = {
 
 const menuOptions = (set: Backup): DropdownItem[] => {
   const kinds = [
-    ['database', 'Download Database'],
-    ['public-file', 'Download Public'],
-    ['private-file', 'Download Private'],
-    ['site_config', 'Download Config'],
+    ['database', t('backup.downloadDb')],
+    ['public-file', t('backup.downloadPublic')],
+    ['private-file', t('backup.downloadPrivate')],
+    ['site_config', t('backup.downloadConfig')],
   ]
   return [
     ...kinds
@@ -142,7 +144,7 @@ const menuOptions = (set: Backup): DropdownItem[] => {
         onClick: () => downloadFile(set, k),
       })),
     {
-      label: 'Restore…',
+      label: t('backup.restoreEllipsis'),
       icon: 'lucide-archive-restore',
       onClick: () => {
         restoreTarget.value = set
@@ -150,7 +152,7 @@ const menuOptions = (set: Backup): DropdownItem[] => {
       },
     },
     {
-      label: 'Delete backup',
+      label: t('backup.delete'),
       icon: 'lucide-trash-2',
       theme: 'red',
       onClick: () => {
@@ -173,17 +175,17 @@ const downloadFile = async (set: Backup, kind: string) => {
   try {
     const links = await sitesApi.backups.downloadLinks(props.siteName, set.timestamp)
     if (links.error) {
-      error.value = apiErrorMessage(links, 'Could not load offsite backup.')
+      error.value = apiErrorMessage(links, t('backup.loadOffsiteFailed'))
       return
     }
     const url = links[OFFSITE_KIND_KEYS[kind]]
     if (!url) {
-      error.value = 'Backup file not found offsite.'
+      error.value = t('backup.fileNotFound')
       return
     }
     window.open(url, '_blank')
   } catch (e) {
-    error.value = errorMessage(e, 'Failed to get offsite download link.')
+    error.value = errorMessage(e, t('backup.linkFailed'))
   }
 }
 
@@ -199,8 +201,8 @@ const deleteSubject = computed(() => {
   const set = deleteTarget.value
 
   return {
-    label: set ? fmtDateTime(set.created_at) : '',
-    description: set ? `Database ${fmtSize(fileOf(set, 'database')?.size_bytes)}` : '',
+    label: set ? fmtDateTime(set.created_at, locale.value) : '',
+    description: set ? t('backup.dbSize', { size: fmtSize(fileOf(set, 'database')?.size_bytes) }) : '',
     icon: 'lucide-archive',
   }
 })
@@ -216,9 +218,9 @@ const confirmDelete = async () => {
     if (data.task_id) {
       showDelete.value = false
       openTaskDetailPage(router, data.task_id)
-    } else deleteError.value = apiErrorMessage(data, 'Delete failed.')
+    } else deleteError.value = apiErrorMessage(data, t('backup.deleteFailed'))
   } catch (e) {
-    deleteError.value = errorMessage(e, 'Delete failed.')
+    deleteError.value = errorMessage(e, t('backup.deleteFailed'))
   } finally {
     deleting.value = false
   }
@@ -236,25 +238,25 @@ onMounted(() => {
     v-if="!storageLoading && !storageConnected"
     class="mb-4 border border-outline-gray-2"
     theme="blue"
-    title="Backups stay on this server"
+    :title="t('backup.stayLocal')"
     :dismissible="false"
     :primary-action="storageAction"
   />
 
   <div class="flex sm:flex-row flex-col sm:justify-between sm:items-center gap-3 mb-3">
     <div>
-      <p class="text-base-medium text-ink-gray-8">Automated backups</p>
+      <p class="text-base-medium text-ink-gray-8">{{ t('backup.automated') }}</p>
       <p class="mt-1.5 text-ink-gray-5 text-sm">{{ scheduleSummary }}</p>
     </div>
 
     <div class="flex items-center gap-2 shrink-0">
       <Button @click="configRef?.open()">
-        {{ enabled ? 'Configure' : 'Enable' }}
+        {{ t(enabled ? 'backup.configure' : 'backup.enable') }}
       </Button>
 
       <Button :loading="backingUp" @click="backupNow">
         <template #prefix><span class="size-4 lucide-archive" /></template>
-        Back up now
+        {{ t('sites.backup') }}
       </Button>
     </div>
   </div>
@@ -268,24 +270,24 @@ onMounted(() => {
   <EmptyState
     v-else-if="!backups.length"
     icon="lucide-archive"
-    title="No backups yet"
+    :title="t('backup.none')"
     :description="
       enabled
-        ? 'Automatic backups run on schedule. You can also back up now.'
-        : 'Enable automatic backups to start protecting your site.'
+        ? t('backup.autoRun')
+        : t('backup.enableProtect')
     "
   >
     <Button :loading="backingUp" @click="backupNow">
       <template #prefix><span class="size-4 lucide-archive" /></template>
-      Back up now
+      {{ t('sites.backup') }}
     </Button>
   </EmptyState>
 
   <template v-else>
     <Table :columns="columns" :rows="rows" height="max-h-[32rem]">
       <template #offsite="{ row }">
-        <Badge v-if="row.set.is_offsite" theme="green" size="sm" label="Uploaded" />
-        <Badge v-else theme="gray" size="sm" label="Local only" />
+        <Badge v-if="row.set.is_offsite" theme="green" size="sm" :label="t('overview.uploaded')" />
+        <Badge v-else theme="gray" size="sm" :label="t('overview.localOnly')" />
       </template>
 
       <template #actions="{ row }">
@@ -295,8 +297,8 @@ onMounted(() => {
               variant="ghost"
               :active="open"
               icon="lucide-ellipsis"
-              label="Backup actions"
-              tooltip="Actions"
+              :label="t('backup.actions')"
+              :tooltip="t('nav.actions')"
             />
           </template>
         </Dropdown>
@@ -313,23 +315,23 @@ onMounted(() => {
         @update:model-value="(value) => setBackupsPageLength(Number(value))"
       />
 
-      <span class="text-ink-gray-5 text-sm">{{ backups.length }} backups</span>
+      <span class="text-ink-gray-5 text-sm">{{ t('backup.count', { count: backups.length }) }}</span>
 
-      <Button v-if="backupsHasMore" class="ml-auto" :loading="backupsLoading" @click="loadMoreBackups">Load more</Button>
+      <Button v-if="backupsHasMore" class="ml-auto" :loading="backupsLoading" @click="loadMoreBackups">{{ t('backup.loadMore') }}</Button>
     </div>
   </template>
 
   <ActionDialog
     v-model:open="showDelete"
-    title="Delete backup"
+    :title="t('backup.delete')"
     :subject="deleteSubject"
     :error="deleteError"
-    confirm-label="Delete backup"
+    :confirm-label="t('backup.delete')"
     confirm-theme="red"
     :loading="deleting"
     @confirm="confirmDelete"
   >
-    <p class="text-p-base text-ink-gray-6">It can't be restored after this.</p>
+    <p class="text-p-base text-ink-gray-6">{{ t('backup.irreversible') }}</p>
   </ActionDialog>
 
   <RestoreBackupDialog v-model:open="showRestore" :site-name="siteName" :backup="restoreTarget" />

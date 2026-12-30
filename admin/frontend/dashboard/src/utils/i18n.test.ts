@@ -4,6 +4,8 @@ import { i18n, resolveLocale } from '../i18n/index.ts'
 import { messages } from '../i18n/messages.ts'
 import { navigationLabel } from '../i18n/navigation.ts'
 import { relativeTime } from './time.ts'
+import { cronToLabel, formatTime, weekdayLabel } from './backup.ts'
+import { picksToCron } from './cron.ts'
 import { filterIndex } from '../components/search/utils.ts'
 
 test('honors explicit language and defaults to browser preference or English', () => {
@@ -106,4 +108,16 @@ test('site overview translates certificate status, counts and relative times', (
   assert.equal(relativeTime(Date.now(), 'zh-CN'), '现在')
   i18n.global.locale.value = 'en'
   assert.equal(relativeTime(Date.now(), 'en'), 'now')
+})
+
+test('backup schedule uses localized display without changing UTC cron and retention warning', () => {
+  assert.deepEqual(Object.keys(messages.en.backup), Object.keys(messages['zh-CN'].backup))
+  const cron = picksToCron({ frequency: 'weekly', weekday: 2, monthDay: 1, hour: 14, minute: 5 })
+  const original = cronToLabel(cron)
+  i18n.global.locale.value = 'zh-CN'
+  assert.equal(cronToLabel(cron, 'zh-CN', i18n.global.t), `每${weekdayLabel(2, 'zh-CN')} ${formatTime(14, 5, 'zh-CN')}`)
+  assert.equal(cronToLabel(cron), original)
+  assert.match(i18n.global.t('backup.irreversible'), /无法恢复/)
+  assert.match(i18n.global.t('backup.fifoHint'), /清理更早/)
+  i18n.global.locale.value = 'en'
 })

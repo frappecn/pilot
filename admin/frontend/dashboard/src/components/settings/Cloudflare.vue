@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { Alert, Badge, Button, ErrorMessage, Spinner, toast } from 'frappe-ui'
 
 import SettingsSwitch from '@/components/settings/SettingsSwitch.vue'
@@ -8,6 +9,7 @@ import { settingsApi } from '@/api/settings'
 import type { CloudflareStatus } from '@/types/settings'
 import { errorMessage } from '@/utils/error'
 
+const { t } = useI18n()
 const loading = ref(true)
 const loaded = ref(false)
 const saving = ref(false)
@@ -23,10 +25,10 @@ const proxiedDomains = computed(
 const mismatch = computed(() => {
   if (!status.value) return ''
   if (enabled.value && !proxiedDomains.value.length) {
-    return 'No site domain resolves to Cloudflare yet. Turn on the proxy (orange cloud) in Cloudflare DNS.'
+    return t('firewall.noProxy')
   }
   if (!enabled.value && proxiedDomains.value.length) {
-    return 'Some domains resolve to Cloudflare. Turn this on so visitors get the right IP and Cloudflare can connect.'
+    return t('firewall.proxyMismatch')
   }
   return ''
 })
@@ -37,9 +39,9 @@ const save = async () => {
   try {
     await settingsApi.update({ proxy: { cloudflare: enabled.value } })
     saved.value = enabled.value
-    toast.success(enabled.value ? 'Cloudflare proxy enabled' : 'Cloudflare proxy disabled')
+    toast.success(t(enabled.value ? 'firewall.proxyEnabled' : 'firewall.proxyDisabled'))
   } catch (e) {
-    error.value = errorMessage(e, 'Failed to save.')
+    error.value = errorMessage(e, t('firewall.saveFailed'))
   } finally {
     saving.value = false
   }
@@ -53,7 +55,7 @@ onMounted(async () => {
     loaded.value = true
     status.value = await settingsApi.cloudflareStatus()
   } catch (e) {
-    error.value = errorMessage(e, 'Could not load Cloudflare settings.')
+    error.value = errorMessage(e, t('firewall.proxyLoadFailed'))
   } finally {
     loading.value = false
   }
@@ -69,40 +71,34 @@ onMounted(async () => {
     <Alert
       v-if="!production"
       class="border border-outline-gray-2"
-      title="Not enforced yet"
+      :title="t('firewall.notEnforced')"
       theme="amber"
       :dismissible="false"
     >
       <template #description>
-        <span class="text-ink-gray-6 text-p-sm"
-          >nginx applies this setting only in production. Run
-          <span class="font-mono text-xs">pilot setup production</span>
-          first.</span
-        >
+        <i18n-t keypath="firewall.proxyProduction" tag="span" class="text-ink-gray-6 text-p-sm">
+          <template #command><span class="font-mono text-xs">pilot setup production</span></template>
+        </i18n-t>
       </template>
     </Alert>
 
     <SettingsSwitch
-      label="Sites use Cloudflare proxy"
-      description="Trust Cloudflare for the visitor IP and accept its TLS handshakes. Applies to every bench on this server."
+      :label="t('firewall.proxyLabel')"
+      :description="t('firewall.proxyDesc')"
       :model-value="enabled"
       :disabled="!loaded"
       @update:model-value="(v: boolean) => (enabled = v)"
     />
 
     <div v-if="status" class="space-y-2">
-      <p class="font-medium text-ink-gray-8">Traffic path</p>
+      <p class="font-medium text-ink-gray-8">{{ t('firewall.traffic') }}</p>
       <p class="text-ink-gray-6 text-p-sm">
-        <template v-if="status.has_edge_proxy">
-          Cloudflare → Frappe Cloud edge proxy → this server. Only the edge proxy can connect
-          directly.
-        </template>
-        <template v-else>Cloudflare → this server.</template>
+        {{ t(status.has_edge_proxy ? 'firewall.edgePath' : 'firewall.directPath') }}
       </p>
     </div>
 
     <div v-if="status?.domains.length" class="space-y-2">
-      <p class="font-medium text-ink-gray-8">Domains</p>
+      <p class="font-medium text-ink-gray-8">{{ t('firewall.domains') }}</p>
       <div
         v-for="item in status.domains"
         :key="item.domain"
@@ -111,7 +107,7 @@ onMounted(async () => {
         <span class="font-mono text-xs text-ink-gray-7">{{ item.domain }}</span>
         <Badge
           :theme="item.is_behind_cloudflare ? 'amber' : 'gray'"
-          :label="item.is_behind_cloudflare ? 'Cloudflare' : 'Direct'"
+          :label="item.is_behind_cloudflare ? 'Cloudflare' : t('firewall.direct')"
         />
       </div>
     </div>
@@ -119,7 +115,7 @@ onMounted(async () => {
     <Alert
       v-if="mismatch"
       class="border border-outline-gray-2"
-      title="Check DNS"
+      :title="t('firewall.dns')"
       theme="amber"
       :dismissible="false"
     >
@@ -128,10 +124,10 @@ onMounted(async () => {
       </template>
     </Alert>
 
-    <p class="text-ink-gray-6 text-p-sm">
-      In Cloudflare, set SSL/TLS to <b>Full (strict)</b>. Keep <b>Always Use HTTPS</b> off, so
-      certificate renewal can reach this server over HTTP.
-    </p>
+    <i18n-t keypath="firewall.tlsWarning" tag="p" class="text-ink-gray-6 text-p-sm">
+      <template #strict><b>Full (strict)</b></template>
+      <template #https><b>Always Use HTTPS</b></template>
+    </i18n-t>
 
     <ErrorMessage v-if="error" :message="error" />
 
@@ -142,7 +138,7 @@ onMounted(async () => {
         :disabled="!loaded || enabled === saved"
         @click="save"
       >
-        Save changes
+        {{ t('firewall.save') }}
       </Button>
     </div>
   </div>

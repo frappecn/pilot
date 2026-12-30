@@ -344,3 +344,14 @@ test('activity summaries preserve resource names and revocation consequences', (
   assert.equal(activityLabel({ type: 'custom', event: 'unknown', logged_at: '' }, t), 'custom unknown')
   i18n.global.locale.value = 'en'
 })
+
+test('firewall translation preserves lockout and Cloudflare certificate renewal warnings', () => {
+  assert.deepEqual(Object.keys(messages.en.firewall), Object.keys(messages['zh-CN'].firewall))
+  i18n.global.locale.value = 'zh-CN'
+  const t = i18n.global.t
+  assert.match(t('firewall.denyNeedsAllow'), /至少.*允许.*无法访问/)
+  assert.match(t('firewall.lockout', { allow: '允许', ip: '203.0.113.4' }), /203\.0\.113\.4.*允许.*无法访问/)
+  assert.match(t('firewall.productionWarning', { command: 'pilot setup production' }), /pilot setup production/)
+  assert.match(t('firewall.tlsWarning', { strict: 'Full (strict)', https: 'Always Use HTTPS' }), /Full \(strict\).*Always Use HTTPS.*关闭.*HTTP/)
+  i18n.global.locale.value = 'en'
+})

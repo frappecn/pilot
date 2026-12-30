@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Alert, Button, ErrorMessage, Select, Spinner, TextInput, toast } from 'frappe-ui'
 import { computed, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { settingsApi } from '@/api/settings'
 import EmptyState from '@/components/common/EmptyState.vue'
 import SettingsIllustration from '@/components/settings/SettingsIllustration.vue'
@@ -8,10 +9,11 @@ import SettingsSwitch from '@/components/settings/SettingsSwitch.vue'
 import type { FirewallRuleSettings } from '@/types/settings'
 import { errorMessage } from '@/utils/error'
 
-const ACTION_OPTIONS = [
-  { label: 'Block', value: 'deny' },
-  { label: 'Allow', value: 'allow' },
-]
+const { t } = useI18n()
+const ACTION_OPTIONS = computed(() => [
+  { label: t('firewall.block'), value: 'deny' },
+  { label: t('firewall.allow'), value: 'allow' },
+])
 // Lenient IPv4/IPv6/CIDR shape; backend validates authoritatively.
 const IP_PATTERN = /^[0-9a-fA-F:.]+(\/\d{1,3})?$/
 
@@ -42,7 +44,7 @@ const removeRule = (index: number) => {
 const ipError = (rule: FirewallRuleSettings) => {
   const ip = rule.ip.trim()
   if (!ip || IP_PATTERN.test(ip)) return ''
-  return `'${rule.ip}' is not a valid IP or CIDR.`
+  return t('firewall.invalidIp', { ip: rule.ip })
 }
 const canSave = computed(() =>
   rules.value.every((r) => r.ip.trim() && IP_PATTERN.test(r.ip.trim())),
@@ -55,7 +57,7 @@ const validate = () => {
     defaultPolicy.value === 'deny' &&
     !rules.value.some((r) => r.action === 'allow' && r.ip.trim())
   ) {
-    return 'Block by default needs at least one Allow rule, or no one can reach the server.'
+    return t('firewall.denyNeedsAllow')
   }
   return ''
 }
@@ -76,9 +78,9 @@ const save = async () => {
       })),
     }
     await settingsApi.update({ firewall: payload })
-    toast.success('Firewall updated')
+    toast.success(t('firewall.updated'))
   } catch (e) {
-    error.value = errorMessage(e, 'Failed to save.')
+    error.value = errorMessage(e, t('firewall.saveFailed'))
   } finally {
     saving.value = false
   }
@@ -102,7 +104,7 @@ onMounted(async () => {
       myIp.value = ''
     }
   } catch (e) {
-    error.value = errorMessage(e, 'Could not load settings.')
+    error.value = errorMessage(e, t('firewall.loadFailed'))
   } finally {
     loading.value = false
   }
@@ -117,64 +119,57 @@ onMounted(async () => {
   <div v-else class="space-y-6">
     <Alert
       v-if="!production"
-      title="Not enforced yet"
+      :title="t('firewall.notEnforced')"
       theme="amber"
       :dismissible="false"
     >
       <template #description>
-        <span class="text-ink-gray-6 text-p-sm"
-          >These rules take effect only in production (they're applied by nginx). This bench isn't
-          deployed, so nothing is enforced until you run
-          <span class="font-mono text-xs">pilot setup production</span>.</span
-        >
+        <i18n-t keypath="firewall.productionWarning" tag="span" class="text-ink-gray-6 text-p-sm">
+          <template #command><span class="font-mono text-xs">pilot setup production</span></template>
+        </i18n-t>
       </template>
     </Alert>
 
     <SettingsSwitch
-      label="Enable firewall"
-      description="Restrict who can reach Pilot and deployed sites; off means open."
+      :label="t('firewall.enable')"
+      :description="t('firewall.enableDesc')"
       :model-value="enabled"
       @update:model-value="(v: boolean) => (enabled = v)"
     />
 
     <SettingsSwitch
-      label="Block by default"
-      description="Only allowed IPs below can reach the server; off allows all except blocked ones."
+      :label="t('firewall.blockDefault')"
+      :description="t('firewall.blockDesc')"
       :model-value="defaultPolicy === 'deny'"
       @update:model-value="(v: boolean) => (defaultPolicy = v ? 'deny' : 'allow')"
     />
 
     <Alert
       v-if="lockoutRisk"
-      title="Heads up"
+      :title="t('firewall.headsUp')"
       theme="amber"
       :dismissible="false"
     >
       <template #description>
-        <span class="text-ink-gray-6 text-p-sm"
-          >Everyone is blocked by default. Add an <b>Allow</b> rule for your own IP<template
-            v-if="myIp"
-          >
-            (<span class="font-mono text-xs">{{ myIp }}</span>)</template
-          >, or you may lock yourself out of the web UI.</span
-        >
+        <i18n-t keypath="firewall.lockout" tag="span" class="text-ink-gray-6 text-p-sm">
+          <template #allow><b>{{ t('firewall.allow') }}</b></template>
+          <template #ip><template v-if="myIp"> (<span class="font-mono text-xs">{{ myIp }}</span>)</template></template>
+        </i18n-t>
       </template>
     </Alert>
 
     <div class="space-y-2">
       <div class="flex justify-between items-center">
-        <p class="text-base-medium text-ink-gray-8">Rules</p>
-        <Button icon-left="lucide-plus" @click="addRule">Add rule</Button>
+        <p class="text-base-medium text-ink-gray-8">{{ t('firewall.rules') }}</p>
+        <Button icon-left="lucide-plus" @click="addRule">{{ t('firewall.addRule') }}</Button>
       </div>
 
       <EmptyState
         compact
         v-if="!rules.length"
-        title="No rules yet"
+        :title="t('firewall.noRules')"
         :description="
-          defaultPolicy === 'allow'
-            ? 'Anyone can reach the server. Block an IP or range to keep it out.'
-            : 'No one can reach the server. Allow the IPs that need access.'
+          t(defaultPolicy === 'allow' ? 'firewall.allowEmpty' : 'firewall.denyEmpty')
         "
       >
         <template #illustration>
@@ -186,7 +181,7 @@ onMounted(async () => {
         <div v-for="(rule, index) in rules" :key="index">
           <div class="flex items-end gap-2">
             <div class="space-y-1.5 w-28 shrink-0">
-              <p v-if="index === 0" class="text-ink-gray-5 text-sm">Action</p>
+              <p v-if="index === 0" class="text-ink-gray-5 text-sm">{{ t('firewall.action') }}</p>
               <Select
                 side="bottom"
                 v-model="rule.action"
@@ -197,18 +192,18 @@ onMounted(async () => {
 
             <div class="flex-1 space-y-1.5">
               <p v-if="index === 0" class="text-ink-gray-5 text-sm">IP / CIDR</p>
-              <TextInput v-model="rule.ip" placeholder="203.0.113.4 or 10.0.0.0/8" class="w-full" />
+              <TextInput v-model="rule.ip" :placeholder="t('firewall.ipPlaceholder', { ip: '203.0.113.4', cidr: '10.0.0.0/8' })" class="w-full" />
             </div>
 
             <div class="flex-1 space-y-1.5">
-              <p v-if="index === 0" class="text-ink-gray-5 text-sm">Note</p>
-              <TextInput v-model="rule.description" placeholder="optional" class="w-full" />
+              <p v-if="index === 0" class="text-ink-gray-5 text-sm">{{ t('firewall.note') }}</p>
+              <TextInput v-model="rule.description" :placeholder="t('firewall.optional')" class="w-full" />
             </div>
 
             <Button
               icon="lucide-x"
-              label="Remove rule"
-              tooltip="Remove rule"
+              :label="t('firewall.removeRule')"
+              :tooltip="t('firewall.removeRule')"
               @click="removeRule(index)"
             />
           </div>
@@ -222,7 +217,7 @@ onMounted(async () => {
 
     <div v-if="rules.length" class="flex justify-end">
       <Button variant="solid" :loading="saving" :disabled="!canSave" @click="save">
-        Save changes
+        {{ t('firewall.save') }}
       </Button>
     </div>
   </div>

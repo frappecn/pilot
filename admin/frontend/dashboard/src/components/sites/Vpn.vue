@@ -1,18 +1,20 @@
 <script setup lang="ts">
 import { Badge, Button, ErrorMessage, LoadingText, Select, TextInput, toast } from 'frappe-ui'
 import { computed, onMounted, ref, useTemplateRef, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { vpnApi } from '@/api/vpn'
 import ActionDialog from '@/components/common/ActionDialog.vue'
 import AccessRules from '@/components/sites/vpn/AccessRules.vue'
 import type { SiteVpnAccess, SiteVpnRules, VpnAccessDecision } from '@/types/vpn'
 import { errorMessage } from '@/utils/error'
-import { ACCESS_LABELS, isIncomplete, ruleName } from '@/utils/vpnRules'
+import { ACCESS_LABELS, isIncomplete, ruleName, vpnRuleLabel } from '@/utils/vpnRules'
 
 interface Props {
   siteName: string
 }
 
 const props = defineProps<Props>()
+const { t } = useI18n()
 
 const saved = ref<SiteVpnAccess | null>(null)
 const draft = ref<SiteVpnRules>({ default: 'everyone', rules: [] })
@@ -39,9 +41,9 @@ const save = async () => {
   saveError.value = ''
   try {
     show(await vpnApi.site.save(props.siteName, draft.value))
-    toast.success('Access updated')
+    toast.success(t('accessRules.updated'))
   } catch (caught) {
-    saveError.value = errorMessage(caught, 'Could not save the rules.')
+    saveError.value = errorMessage(caught, t('accessRules.saveFailed'))
   } finally {
     saving.value = false
     isConfirming.value = false
@@ -61,7 +63,7 @@ const decision = ref<VpnAccessDecision | null>(null)
 const testError = ref('')
 const decidedBy = computed(() => {
   const index = decision.value?.rule
-  return index == null ? 'All other requests' : ruleName(draft.value.rules[index])
+  return index == null ? t('accessRules.otherRequests') : ruleName(draft.value.rules[index], t)
 })
 
 watch([draft, method, path], () => (decision.value = null), { deep: true })
@@ -71,7 +73,7 @@ const runTest = async () => {
   try {
     decision.value = await vpnApi.site.test(props.siteName, draft.value, method.value, path.value)
   } catch (caught) {
-    testError.value = errorMessage(caught, 'Could not test the request.')
+    testError.value = errorMessage(caught, t('accessRules.testFailed'))
   }
 }
 
@@ -79,7 +81,7 @@ onMounted(async () => {
   try {
     show(await vpnApi.site.get(props.siteName))
   } catch (caught) {
-    loadError.value = errorMessage(caught, 'Could not load the rules.')
+    loadError.value = errorMessage(caught, t('accessRules.loadFailed'))
   }
 })
 </script>
@@ -92,16 +94,16 @@ onMounted(async () => {
     <section v-else class="flex flex-col gap-3">
       <header class="flex items-center gap-2 h-7">
         <span class="size-4 text-ink-gray-5 lucide-shield" />
-        <h2 class="text-base-medium text-ink-gray-8">Access</h2>
+        <h2 class="text-base-medium text-ink-gray-8">{{ t('accessRules.access') }}</h2>
         <Button
           class="ml-auto"
           icon-left="lucide-flask-conical"
           :active="isTesting"
           @click="isTesting = !isTesting"
         >
-          Test
+          {{ t('accessRules.test') }}
         </Button>
-        <Button icon-left="lucide-plus" @click="rulesEditor?.addRule()">Add rule</Button>
+        <Button icon-left="lucide-plus" @click="rulesEditor?.addRule()">{{ t('accessRules.addRule') }}</Button>
       </header>
 
       <AccessRules
@@ -116,19 +118,19 @@ onMounted(async () => {
           v-model="method"
           side="bottom"
           class="w-28"
-          aria-label="Method"
+          :aria-label="t('accessRules.methodLabel')"
           :options="saved.methods.map((value) => ({ label: value, value }))"
         />
         <TextInput
           v-model="path"
           class="flex-1 min-w-48"
-          aria-label="Path to test"
+          :aria-label="t('accessRules.testPath')"
           placeholder="/shop/cart"
         />
-        <Button type="submit" :disabled="!canSave || !path.startsWith('/')">Test request</Button>
+        <Button type="submit" :disabled="!canSave || !path.startsWith('/')">{{ t('accessRules.testRequest') }}</Button>
         <p v-if="decision" class="flex items-center gap-2 w-full text-ink-gray-6 text-p-sm">
           <Badge :theme="decision.access === 'vpn' ? 'amber' : 'green'">
-            {{ ACCESS_LABELS[decision.access] }}
+            {{ vpnRuleLabel(ACCESS_LABELS, decision.access, t) }}
           </Badge>
           <span class="truncate">{{ decidedBy }}</span>
         </p>
@@ -139,26 +141,25 @@ onMounted(async () => {
 
       <div v-if="isDirty" class="flex justify-end">
         <Button variant="solid" :loading="saving" :disabled="!canSave" @click="requestSave">
-          Save changes
+          {{ t('accessRules.saveChanges') }}
         </Button>
       </div>
     </section>
 
     <ActionDialog
       v-model:open="isConfirming"
-      title="Close this site to the public?"
-      confirm-label="Close to the public"
+      :title="t('accessRules.closeQuestion')"
+      :confirm-label="t('accessRules.closePublic')"
       :loading="saving"
       @confirm="save"
     >
-      <p class="text-ink-gray-7 text-p-base">
-        Only devices on your VPN can open <strong>{{ siteName }}</strong>. These stop, unless a rule
-        opens them to everyone:
-      </p>
+      <i18n-t keypath="accessRules.closeWarning" tag="p" class="text-ink-gray-7 text-p-base">
+        <template #site><strong>{{ siteName }}</strong></template>
+      </i18n-t>
       <ul class="mt-3 pl-5 text-ink-gray-7 text-p-base list-disc">
-        <li>Webhooks and API calls from other services</li>
-        <li>The mobile app on a phone without the VPN</li>
-        <li>PDF files that load images from this site</li>
+        <li>{{ t('accessRules.webhooks') }}</li>
+        <li>{{ t('accessRules.mobile') }}</li>
+        <li>{{ t('accessRules.pdf') }}</li>
       </ul>
     </ActionDialog>
   </div>

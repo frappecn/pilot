@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import TerminalOutput from '@/components/common/TerminalOutput.vue'
 
@@ -25,10 +26,10 @@ const props = withDefaults(defineProps<Props>(), {
   initialLines: () => [],
   guardHiddenTab: false,
   lineNumbers: false,
-  emptyText: 'No output yet…',
   maxHeight: '65vh',
 })
 const emit = defineEmits(['line', 'status', 'done', 'error'])
+const { t } = useI18n()
 
 const stream = useTaskStream({ guardHiddenTab: props.guardHiddenTab })
 const { terminal, lines, rawLines, streaming } = stream
@@ -97,7 +98,7 @@ defineExpose({
       :lines="visibleLines"
       :streaming="streaming"
       :line-numbers="lineNumbers"
-      :empty-text="emptyText"
+      :empty-text="emptyText ?? t('taskDetail.noOutputYet')"
       :max-height="maxHeight"
     />
   </slot>

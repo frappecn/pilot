@@ -1,10 +1,12 @@
 import { ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import { tasksApi } from '@/api/tasks'
 import type { TaskPayload } from '@/types/tasks'
 import { isTaskActive } from '@/utils/taskFormat'
 
 export const useTaskDetail = (taskId: string) => {
+  const { t } = useI18n()
   const task = ref<TaskPayload | null>(null)
   const rawLines = ref<string[]>([])
   const loading = ref(false)
@@ -21,7 +23,7 @@ export const useTaskDetail = (taskId: string) => {
         if (output) rawLines.value = output.replace(/\r?\n$/, '').split(/\r?\n/)
       }
     } catch (caught) {
-      error.value = (caught instanceof Error && caught.message) || 'Failed to load task'
+      error.value = (caught instanceof Error && caught.message) || t('taskDetail.loadFailed')
     } finally {
       loading.value = false
     }

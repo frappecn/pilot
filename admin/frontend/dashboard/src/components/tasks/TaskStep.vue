@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { Alert } from 'frappe-ui'
+import { useI18n } from 'vue-i18n'
 
 import Collapsable from '@/components/common/Collapsable.vue'
 import CopyBtn from '@/components/common/CopyBtn.vue'
@@ -27,6 +28,7 @@ const props = withDefaults(defineProps<Props>(), {
   failure: '',
 })
 
+const { t } = useI18n()
 const iconTone: Record<string, string> = {
   done: 'text-ink-gray-5',
   running: 'text-ink-gray-8 animate-pulse',
@@ -36,10 +38,10 @@ const iconTone: Record<string, string> = {
 const note = computed(() => {
   const time = props.duration && props.duration !== '0.0s' ? props.duration : ''
 
-  if (props.status === 'running') return time || 'Running'
-  if (props.status === 'failed') return time || 'Failed'
+  if (props.status === 'running') return time || t('tasks.running')
+  if (props.status === 'failed') return time || t('tasks.failed')
 
-  return time || 'Done'
+  return time || t('taskDetail.done')
 })
 
 const canOpen = computed(() => props.hasOutput || Boolean(props.failure))

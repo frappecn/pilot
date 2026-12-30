@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, toRef } from 'vue'
 import { Alert } from 'frappe-ui'
+import { useI18n } from 'vue-i18n'
 
 import LogView from '@/components/logs/LogView.vue'
 import TaskStep from '@/components/tasks/TaskStep.vue'
@@ -22,10 +23,10 @@ const props = withDefaults(defineProps<Props>(), {
   streaming: false,
   taskStatus: '',
   finishedAt: null,
-  emptyText: 'No output.',
   failure: '',
 })
 
+const { t } = useI18n()
 const rawLinesRef = toRef(props, 'rawLines')
 const streamingRef = toRef(props, 'streaming')
 const taskRef = computed(() => ({ status: props.taskStatus, finished_at: props.finishedAt }))
@@ -68,6 +69,6 @@ const sectionHasOutput = (section: StepSection) => {
   <div v-else class="space-y-4">
     <Alert v-if="failure" theme="red" :title="failure" />
 
-    <LogView :lines="processedLines" :streaming="streaming" :empty-text="emptyText" />
+    <LogView :lines="processedLines" :streaming="streaming" :empty-text="emptyText ?? t('taskDetail.noOutput')" />
   </div>
 </template>

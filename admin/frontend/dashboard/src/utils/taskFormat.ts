@@ -300,23 +300,23 @@ const INPUT_FIELDS: Record<string, { label: string; icon: string }> = {
 
 const APP_NAME_COMMANDS = ['switch-branch', 'remove-app']
 
-export const taskInputs = (task: ScopedTask) => {
+export const taskInputs = (task: ScopedTask, t?: Translate) => {
   const args = task.args || {}
   const inputs = Object.entries(INPUT_FIELDS)
     .filter(([key]) => typeof args[key] === 'string' && args[key])
-    .map(([key, field]) => ({ ...field, value: String(args[key]) }))
+    .map(([key, field]) => ({ ...field, label: t?.(key === 'branch' ? 'taskDetail.branch' : 'taskDetail.app') ?? field.label, value: String(args[key]) }))
 
   if (APP_NAME_COMMANDS.includes(task.command) && typeof args.name === 'string') {
-    inputs.unshift({ ...INPUT_FIELDS.app, value: args.name })
+    inputs.unshift({ ...INPUT_FIELDS.app, label: t?.('taskDetail.app') ?? INPUT_FIELDS.app.label, value: args.name })
   }
 
   if (Array.isArray(args.sites) && args.sites.length) {
     const count = args.sites.length
 
     inputs.push({
-      label: count === 1 ? 'Site' : 'Sites',
+      label: t?.(count === 1 ? 'tasks.site' : 'tasks.sites') ?? (count === 1 ? 'Site' : 'Sites'),
       icon: 'lucide-globe',
-      value: count === 1 ? String(args.sites[0]) : `${count} sites`,
+      value: count === 1 ? String(args.sites[0]) : (t?.('taskDetail.siteCount', { count }) ?? `${count} sites`),
     })
   }
 

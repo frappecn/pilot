@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { Alert, Button, Dialog, LoadingText } from 'frappe-ui'
 import { markdownToHTML } from 'frappe-ui/markdown'
 import DOMPurify from 'dompurify'
+import { useI18n } from 'vue-i18n'
 
 import CodeBlock from '@/components/common/CodeBlock.vue'
 
@@ -14,6 +15,7 @@ interface Props {
 }
 
 const props = defineProps<Props>()
+const { t } = useI18n()
 const show = defineModel({ type: Boolean, default: false })
 
 const text = ref('')
@@ -63,13 +65,13 @@ const start = ({ refresh = false } = {}) => {
     } else if (event.type === 'done') {
       close()
     } else if (event.type === 'error') {
-      error.value = event.message || 'AI debugging failed.'
+      error.value = event.message || t('taskDetail.debugFailed')
       close()
     }
   }
   source.onerror = () => {
     if (source?.readyState !== EventSource.CLOSED) return
-    if (!text.value) error.value = 'Could not reach the AI assistant.'
+    if (!text.value) error.value = t('taskDetail.aiUnreachable')
     close()
   }
 }
@@ -79,11 +81,11 @@ onBeforeUnmount(close)
 </script>
 
 <template>
-  <Dialog v-model="show" title="Debug with AI Assistant" size="2xl">
+  <Dialog v-model="show" :title="t('taskDetail.debugTitle')" size="2xl">
     <div class="space-y-3">
       <LoadingText
         v-if="streaming && !text"
-        text="Analyzing the failure…"
+        :text="t('taskDetail.analyzing')"
         class="justify-center py-10"
       />
 
@@ -91,7 +93,7 @@ onBeforeUnmount(close)
         v-if="error"
         class="border border-outline-gray-2"
         theme="red"
-        title="Couldn't debug this task"
+        :title="t('taskDetail.couldNotDebug')"
         :dismissible="false"
       >
         <template #description>{{ error }}</template>
@@ -118,7 +120,7 @@ onBeforeUnmount(close)
           :loading="streaming"
           @click="start({ refresh: true })"
         >
-          Regenerate
+          {{ t('taskDetail.regenerate') }}
         </Button>
       </div>
     </div>

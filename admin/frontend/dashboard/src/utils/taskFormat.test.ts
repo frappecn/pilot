@@ -13,6 +13,7 @@ import {
   statusConfig,
   taskDuration,
   taskLastRun,
+  taskInputs,
   taskScope,
 } from './taskFormat.ts'
 
@@ -39,6 +40,20 @@ test('task translations preserve command, status and scope values used in filter
   for (const command of Object.keys(messages.en.taskCommands)) {
     assert.equal(commandLabel(command, i18n.global.t), commandLabel(command))
   }
+})
+
+test('task detail translations keep identifiers and raw task inputs intact', () => {
+  assert.deepEqual(Object.keys(messages.en.taskDetail), Object.keys(messages['zh-CN'].taskDetail))
+  const task = { command: 'switch-branch', args: { name: 'erpnext', branch: 'version-16', sites: ['a.local', 'b.local'] } }
+  i18n.global.locale.value = 'zh-CN'
+  const inputs = taskInputs(task, i18n.global.t)
+  assert.equal(inputs[0].value, 'erpnext')
+  assert.equal(inputs[0].label, '应用')
+  assert.equal(inputs[1].value, 'version-16')
+  assert.equal(inputs[2].value, '2 个站点')
+  assert.equal(task.args.sites[0], 'a.local')
+  i18n.global.locale.value = 'en'
+  assert.deepEqual(taskInputs(task, i18n.global.t), taskInputs(task))
 })
 
 test('queued and running tasks are active', () => {

@@ -7,8 +7,9 @@ from werkzeug.exceptions import NotFound
 
 from admin.backend.api.body import install_body_reader
 from admin.backend.api.errors import install_api_error_handlers
-from admin.backend.api.responses import error_response, localized_error_response
+from admin.backend.api.responses import localized_error_response
 from admin.backend.api.routes import API_V1_PREFIX
+from admin.backend.i18n import request_gettext, request_locale, translate
 from admin.backend.middleware import allow_unauthenticated, install_auth_guard, is_site_mount
 
 STATIC_DIR = Path(__file__).parent / "static"
@@ -27,6 +28,12 @@ def _revalidate(response):
     revalidation costs a 304 until the file changes. Never `_immutable` for a
     fixed filename: the browser would pin the old bytes for a year."""
     response.headers["Cache-Control"] = "no-cache"
+    return response
+
+
+def _localized_text(message: str, status: int):
+    response = Response(request_gettext(message), status=status)
+    response.vary.add("Accept-Language")
     return response
 
 
@@ -128,10 +135,10 @@ def register_editor_frontend(app: Quart) -> None:
         from admin.backend.api.v1.editor import is_code_editor_enabled
 
         if not is_code_editor_enabled(Path(app.config["BENCH_ROOT"])):
-            return "Code editor is turned off. Turn it on in Settings.", 404
+            return _localized_text("Code editor is turned off. Turn it on in Settings.", 404)
         index = editor_dist / "index.html"
         if not index.exists():
-            return "Editor not built. Run: cd admin/frontend/editor && npm install && npm run build", 503
+            return _localized_text("Editor not built. Run: cd admin/frontend/editor && npm install && npm run build", 503)
         return _serve_index(index, "/editor-assets/")
 
     @app.route("/editor-assets/<path:path>")
@@ -141,7 +148,7 @@ def register_editor_frontend(app: Quart) -> None:
         try:
             return _immutable(await send_from_directory(editor_dist, path))
         except NotFound:
-            return error_response("not_found", "Asset not found.", 404)
+            return localized_error_response("not_found", "Asset not found.", 404)
 
 
 def register_in_app_embed_frontend(app: Quart) -> None:
@@ -158,7 +165,7 @@ def register_in_app_embed_frontend(app: Quart) -> None:
     async def serve_cloud_settings_in_app_embed(path):
         """Serve the Cloud Settings in-app embed."""
         if not in_app_embed_dist.exists():
-            return (
+            return _localized_text(
                 "Cloud Settings in-app embed not built. "
                 "Run: cd admin/frontend/in-app-embed && npm install && npm run build",
                 503,
@@ -166,7 +173,7 @@ def register_in_app_embed_frontend(app: Quart) -> None:
         try:
             response = await send_from_directory(in_app_embed_dist, path)
         except NotFound:
-            return error_response("not_found", "In-app embed asset not found.", 404)
+            return localized_error_response("not_found", "In-app embed asset not found.", 404)
         # A browser module import from another origin needs CORS; the files are public.
         response.headers["Access-Control-Allow-Origin"] = "*"
         # Chunk names carry a content hash. Entry files keep a fixed name, so a rebuild
@@ -193,13 +200,21 @@ def register_frontend(app: Quart) -> None:
             except NotFound:
                 # A rebuild deletes old hashed chunks; index.html in their place fails as a script.
                 if path.startswith("assets/"):
-                    return "Asset not found.", 404
+                    return _localized_text("Asset not found.", 404)
             else:
                 return _immutable(response) if path.startswith("assets/") else _revalidate(response)
         try:
             return _serve_index(dashboard_dir / "index.html", "/")
         except FileNotFoundError:
-            return await render_template("startup.html")
+            locale = request_locale()
+            response = Response(await render_template(
+                "startup.html",
+                locale=locale,
+                title=translate("Preparing Pilot", locale),
+                description=translate("The page is being prepared. This page checks again every five seconds.", locale),
+            ))
+            response.vary.add("Accept-Language")
+            return _revalidate(response)
 
 
 def install_edge_settings(app: Quart, bench_root: Path) -> None:

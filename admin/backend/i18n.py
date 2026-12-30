@@ -264,6 +264,20 @@ _ZH_CN = {
     "Path is required.": "必须提供路径。",
     "Query and replacement must be text.": "查询和替换内容必须为文本。",
     "State exceeds 1MB.": "状态大小超过 1 MB。",
+    "Asset not found.": "未找到静态资源。",
+    "In-app embed asset not found.": "未找到应用内嵌静态资源。",
+    "Source bench not found.": "未找到源 Bench。",
+    "App not found in the source bench.": "在源 Bench 中未找到应用。",
+    "Could not load app branches.": "无法加载应用分支。",
+    "Enter a destination bench name.": "请输入目标 Bench 名称。",
+    "Destination bench already exists.": "目标 Bench 已存在。",
+    "Frappe Cloud is not configured.": "尚未配置 Frappe Cloud。",
+    "Enter a site name and destination bench.": "请输入站点名称和目标 Bench。",
+    "Invalid site or bench name.": "站点或 Bench 名称无效。",
+    "Preparing Pilot": "正在准备 Pilot",
+    "The page is being prepared. This page checks again every five seconds.": "页面正在准备中，每五秒自动重新检查。",
+    "Editor not built. Run: cd admin/frontend/editor && npm install && npm run build": "编辑器尚未构建。请运行：cd admin/frontend/editor && npm install && npm run build",
+    "Cloud Settings in-app embed not built. Run: cd admin/frontend/in-app-embed && npm install && npm run build": "云设置应用内嵌组件尚未构建。请运行：cd admin/frontend/in-app-embed && npm install && npm run build",
 }
 
 
@@ -294,9 +308,12 @@ def translate(message: str, locale: str) -> str:
     return _TRANSLATIONS.get(locale, _TRANSLATIONS["en"]).gettext(message)
 
 
-def request_gettext(message: str) -> str:
+def request_locale() -> str:
     """Read Quart's context-local request, not a process-wide language setting."""
     from quart import has_request_context, request
 
-    locale = select_locale(request.accept_languages) if has_request_context() else "en"
-    return translate(message, locale)
+    return select_locale(request.accept_languages) if has_request_context() else "en"
+
+
+def request_gettext(message: str) -> str:
+    return translate(message, request_locale())

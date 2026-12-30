@@ -89,3 +89,11 @@ def test_missing_index_keeps_a_recoverable_page(tmp_path: Path, monkeypatch: pyt
     assert b"Preparing Pilot" in response.data
     assert b'http-equiv="refresh"' in response.data
     assert client.get("/assets/app.js").status_code == 200
+
+    chinese = client.get("/sites", headers={"Accept-Language": "zh-CN"})
+    assert chinese.status_code == 200
+    assert b'lang="zh-CN"' in chinese.data
+    assert "正在准备 Pilot".encode() in chinese.data
+    assert b'content="5"' in chinese.data
+    assert "Accept-Language" in chinese.headers["Vary"]
+    assert client.get("/sites", headers={"Accept-Language": "en"}).data == response.data

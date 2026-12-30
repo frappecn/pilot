@@ -5,7 +5,7 @@ import secrets
 from quart import jsonify
 
 from admin.backend.api.requests import ApiRequest
-from admin.backend.api.responses import accepted_task_response, error_response
+from admin.backend.api.responses import accepted_task_response, error_response, localized_error_response
 from admin.backend.api.v1.benches import benches_bp
 from admin.backend.api.v1.benches.support import BENCH_NAME_RE, guard_bench_management, target_bench_dir
 from admin.backend.api.v1.sites import sites_bp
@@ -37,7 +37,7 @@ def clone_apps(name: str):
     try:
         source = clone_source(name)
     except ValueError:
-        return error_response("bench_not_found", "Source bench not found.", 404)
+        return localized_error_response("bench_not_found", "Source bench not found.", 404)
     provider = AppProvider(source.path)
     apps = []
     for app in source.apps():
@@ -52,15 +52,15 @@ def clone_app_branches(name: str, app: str):
     try:
         source = clone_source(name)
     except ValueError:
-        return error_response("bench_not_found", "Source bench not found.", 404)
+        return localized_error_response("bench_not_found", "Source bench not found.", 404)
     if app not in {item.config.name for item in source.apps()}:
-        return error_response("app_not_found", "App not found in the source bench.", 404)
+        return localized_error_response("app_not_found", "App not found in the source bench.", 404)
     try:
         return jsonify(source.get_clone_branch_options(app))
     except BenchError as error:
         return error_response("clone_branches_unavailable", str(error), 422)
     except Exception:
-        return error_response("clone_branches_unavailable", "Could not load app branches.", 503)
+        return localized_error_response("clone_branches_unavailable", "Could not load app branches.", 503)
 
 
 def get_clone_bench_name(name: str, data: dict) -> str:
@@ -79,7 +79,7 @@ def clone_bench(name: str):
     root = ApiRequest.get_bench_root()
     data = ApiRequest.read_json()
     if not isinstance(data, dict):
-        return error_response("invalid_clone", "Enter a destination bench name.", 422)
+        return localized_error_response("invalid_clone", "Enter a destination bench name.", 422)
     try:
         target = get_clone_bench_name(name, data)
         branch = data.get("branch", "default")
@@ -94,7 +94,7 @@ def clone_bench(name: str):
         if existing:
             return accepted_task_response(root, existing)
         if target_bench_dir(root, target).exists():
-            return error_response("bench_exists", "Destination bench already exists.", 409)
+            return localized_error_response("bench_exists", "Destination bench already exists.", 409)
         task_id = CloneBenchTask.queue(
             Bench(root),
             source_bench=source.path.name,
@@ -106,7 +106,7 @@ def clone_bench(name: str):
     except TaskConflictError as error:
         return task_failure(error)
     except BenchError as error:
-        return error_response("invalid_clone", str(error), 422)
+        return localized_error_response("invalid_clone", str(error), 422)
     except Exception as error:
         return task_failure(error)
     return accepted_task_response(root, task_id)
@@ -133,7 +133,7 @@ def clone_site(name: str):
     try:
         target, bench_name = get_clone_site_names(name, data)
     except BenchError as error:
-        return error_response("invalid_clone", str(error), 422)
+        return localized_error_response("invalid_clone", str(error), 422)
     if bench_name != root.name and (response := guard_bench_management()):
         return response
     try:
@@ -156,7 +156,7 @@ def clone_site(name: str):
     except TaskConflictError as error:
         return task_failure(error)
     except BenchError as error:
-        return error_response("invalid_clone", str(error), 422)
+        return localized_error_response("invalid_clone", str(error), 422)
     except Exception as error:
         return task_failure(error)
     return accepted_task_response(root, task_id)

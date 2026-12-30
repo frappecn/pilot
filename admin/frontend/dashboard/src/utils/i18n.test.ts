@@ -6,7 +6,8 @@ import { i18n, resolveLocale } from '../i18n/index.ts'
 import { messages } from '../i18n/messages.ts'
 import { messages as editorMessages } from '../../../editor/src/i18n/messages.ts'
 import { translateMessage, zhCN } from '../../../in-app-embed/src/cloud-settings/catalog.ts'
-import { localeStorageKey } from '../../../src/locale.ts'
+import { localeStorageKey, savedLocale } from '../../../src/locale.ts'
+import { nextTick } from 'vue'
 import { navigationLabel } from '../i18n/navigation.ts'
 import { relativeTime } from './time.ts'
 import { notificationTitle, notificationMessage } from './notificationText.ts'
@@ -24,6 +25,56 @@ test('honors explicit language and defaults to browser preference or English', (
   assert.equal(resolveLocale('zh-CN', 'en-US'), 'zh-CN')
   assert.equal(resolveLocale(null, 'zh-TW'), 'zh-CN')
   assert.equal(resolveLocale('invalid', 'fr'), 'en')
+})
+
+test('dashboard and editor catalogs have identical keys and preserve named parameters', () => {
+  const flatten = (value: Record<string, unknown>, prefix = ''): Record<string, string> =>
+    Object.fromEntries(Object.entries(value).flatMap(([key, message]) =>
+      typeof message === 'string'
+        ? [[`${prefix}${key}`, message]]
+        : Object.entries(flatten(message as Record<string, unknown>, `${prefix}${key}.`)),
+    ))
+  const parameters = (message: string) =>
+    [...new Set([...message.matchAll(/\{\w+\}/g)].map(match => match[0]))].sort()
+  for (const catalog of [messages, editorMessages]) {
+    const english = flatten(catalog.en)
+    const chinese = flatten(catalog['zh-CN'])
+    assert.deepEqual(Object.keys(english).sort(), Object.keys(chinese).sort())
+    for (const key of Object.keys(english)) {
+      // English may repeat {count} in plural alternatives; Chinese need not.
+      assert.deepEqual(parameters(chinese[key]), parameters(english[key]), key)
+    }
+  }
+})
+
+test('language switch updates document language and persists the shared preference', async () => {
+  const documentDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'document')
+  const storageDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+  const values = new Map<string, string>()
+  const document = { documentElement: { lang: '' } }
+  Object.defineProperty(globalThis, 'document', { configurable: true, value: document })
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
+    getItem: (key: string) => values.get(key) ?? null,
+    setItem: (key: string, value: string) => values.set(key, value),
+  } })
+  try {
+    i18n.global.locale.value = 'en'
+    await nextTick()
+    i18n.global.locale.value = 'zh-CN'
+    await nextTick()
+    assert.equal(document.documentElement.lang, 'zh-CN')
+    assert.equal(savedLocale(), 'zh-CN')
+    assert.equal(resolveLocale(savedLocale(), 'en-US'), 'zh-CN')
+    i18n.global.locale.value = 'en'
+    await nextTick()
+    assert.equal(document.documentElement.lang, 'en')
+    assert.equal(savedLocale(), 'en')
+  } finally {
+    if (documentDescriptor) Object.defineProperty(globalThis, 'document', documentDescriptor)
+    else Reflect.deleteProperty(globalThis, 'document')
+    if (storageDescriptor) Object.defineProperty(globalThis, 'localStorage', storageDescriptor)
+    else Reflect.deleteProperty(globalThis, 'localStorage')
+  }
 })
 
 test('editor and dashboard use the same locale preference and preserve unsaved-file warning', () => {

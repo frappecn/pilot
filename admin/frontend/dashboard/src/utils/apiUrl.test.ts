@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { API_V1_PREFIX, apiErrorMessage, apiUrl, isSessionExpired, unwrap } from '../api/client.ts'
+import { API_V1_PREFIX, apiErrorMessage, apiUrl, isSessionExpired, request, unwrap } from '../api/client.ts'
+import { i18n } from '../i18n/index.ts'
 import { useSignedOut } from '../composables/auth/useSignedOut.ts'
 
 test('builds relative and cross-origin v1 API URLs', () => {
@@ -50,6 +51,23 @@ test('a revoked or expired session is recognised as signed out', async () => {
   assert.equal(await isSessionExpired(jsonResponse(401, {
     error: { code: 'authentication_required', message: '需要登录。' },
   })), true)
+})
+
+test('API requests use the current interface language and change after switching', async () => {
+  const languages: (string | null)[] = []
+  const fetchMock = async (input: Request) => {
+    languages.push(input.headers.get('Accept-Language'))
+    return jsonResponse(200, { ok: true })
+  }
+  try {
+    for (const locale of ['zh-CN', 'en']) {
+      i18n.global.locale.value = locale
+      await request.get('health', { prefix: 'https://pilot.example.test/api/v1', fetch: fetchMock })
+    }
+    assert.deepEqual(languages, ['zh-CN', 'en'])
+  } finally {
+    i18n.global.locale.value = 'en'
+  }
 })
 
 test('a rejected credential is not treated as being signed out', async () => {

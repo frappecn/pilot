@@ -6,7 +6,7 @@ from typing import TypedDict
 from quart import jsonify, request
 
 from admin.backend.api.requests import ApiRequest
-from admin.backend.api.responses import error_response
+from admin.backend.api.responses import error_response, localized_error_response
 from admin.backend.api.v1.sites import sites_bp
 from admin.backend.api.v1.sites.shared import malformed_body, site_name
 from admin.backend.middleware import require_scope
@@ -88,7 +88,7 @@ def account_url(name: str):
 
     credentials = InstanceMetadata().get_credentials()
     if credentials is None:
-        return error_response("central_not_configured", "Frappe Cloud is not configured.", 503)
+        return localized_error_response("central_not_configured", "Frappe Cloud is not configured.", 503)
 
     url = credentials["central_endpoint"].rstrip("/")
     audience = credentials["jwks_audience_id"]

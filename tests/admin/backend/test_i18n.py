@@ -78,6 +78,17 @@ class TranslationTests(unittest.TestCase):
         self.assertEqual(translate("non-fast-forward: origin/main", "zh-CN"), "non-fast-forward: origin/main")
 
 
+    def test_startup_and_cloning_preserve_commands_and_refresh(self):
+        self.assertEqual(translate("Preparing Pilot", "zh-CN"), "正在准备 Pilot")
+        self.assertIn("每五秒", translate("The page is being prepared. This page checks again every five seconds.", "zh-CN"))
+        self.assertIn("cd admin/frontend/editor && npm install && npm run build",
+                      translate("Editor not built. Run: cd admin/frontend/editor && npm install && npm run build", "zh-CN"))
+        self.assertEqual(translate("Destination bench already exists.", "zh-CN"), "目标 Bench 已存在。")
+        # The SDK matches this text verbatim as a feature-availability signal.
+        self.assertEqual(translate("This server is not connected to Frappe Cloud.", "zh-CN"),
+                         "This server is not connected to Frappe Cloud.")
+
+
     def test_explicit_static_api_messages_have_catalog_entries(self):
         backend = Path(__file__).resolve().parents[3] / "admin" / "backend"
         for path in backend.rglob("*.py"):

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { filesApi } from '@/api/files'
 import { gitApi } from '@/api/git'
 import DiffEditor from '@/components/DiffEditor.vue'
@@ -7,6 +8,7 @@ import FileIcon from '@/components/FileIcon.vue'
 import { useEditorStore } from '@/stores/editor'
 import { baseName, dirName } from '@/utils'
 
+const { t } = useI18n()
 const editor = useEditorStore()
 
 const loading = ref(false)
@@ -52,17 +54,17 @@ watch(
       <span class="ed-path">{{ dirName(path) }}</span>
 
       <div class="ml-auto flex items-center">
-        <button class="ed-icon-button" title="Open file" @click="openFile">
+        <button class="ed-icon-button" :title="t('editor.openFile')" @click="openFile">
           <span class="lucide-external-link h-4 w-4 text-current"></span>
         </button>
-        <button class="ed-icon-button" title="Close diff" @click="editor.closeDiff()">
+        <button class="ed-icon-button" :title="t('editor.closeDiff')" @click="editor.closeDiff()">
           <span class="lucide-x h-[18px] w-[18px] text-current sm:h-4 sm:w-4"></span>
         </button>
       </div>
     </div>
 
     <div class="min-h-0 flex-1">
-      <div v-if="loading" class="ed-empty">Loading…</div>
+      <div v-if="loading" class="ed-empty">{{ t('editor.loading') }}</div>
       <DiffEditor v-else :original="original" :modified="modified" :path="path" />
     </div>
   </div>

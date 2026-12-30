@@ -10,8 +10,15 @@ export const dirName = (p: string) => {
   return i === -1 ? '' : p.slice(0, i)
 }
 
-export const relTime = (sec: number) => {
+export const relTime = (sec: number, locale = 'en') => {
   const d = Math.max(0, Math.floor(Date.now() / 1000) - sec)
+
+  if (locale !== 'en') {
+    const formatter = new Intl.RelativeTimeFormat(locale, { numeric: 'auto', style: 'short' })
+    const units = [[31536000, 'year'], [2592000, 'month'], [604800, 'week'], [86400, 'day'], [3600, 'hour'], [60, 'minute'], [1, 'second']] as const
+    const [size, unit] = units.find(([size]) => d >= size) ?? [1, 'second']
+    return formatter.format(-Math.floor(d / size), unit)
+  }
 
   if (d < 10) return 'just now'
   if (d < 60) return `${d}s ago`

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Button, Dropdown, dialog, Textarea, toast } from 'frappe-ui'
 import { computed, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { gitApi } from '@/api/git'
 import FileIcon from '@/components/FileIcon.vue'
 import PanelHeader from '@/components/ui/PanelHeader.vue'
@@ -19,6 +20,7 @@ interface Commit {
 }
 
 const emit = defineEmits<{ close: [] }>()
+const { t, locale } = useI18n()
 
 const editor = useEditorStore()
 const git = useGitStore()
@@ -83,13 +85,13 @@ const unstage = async (path: string) => {
 
 const discard = (path: string) => {
   dialog.danger({
-    title: 'Discard changes',
-    message: `Discard changes to ${baseName(path)}?`,
-    confirmLabel: 'Discard',
+    title: t('editor.discard'),
+    message: t('editor.discardGit', { name: baseName(path) }),
+    confirmLabel: t('editor.discardButton'),
     onConfirm: async () => {
       const r = await git.discard(path)
 
-      if (r?.ok === false) toast.error(r.message || 'Discard failed')
+      if (r?.ok === false) toast.error(r.message || t('editor.discardFailed'))
       else if (editor.diff?.path === path) editor.closeDiff()
     },
   })
@@ -116,7 +118,7 @@ const commit = async () => {
     const all = git.staged.length === 0
     const r = await git.commit(message.value.trim(), all)
 
-    if (r?.ok === false) toast.error(r.message || 'Commit failed')
+    if (r?.ok === false) toast.error(r.message || t('editor.commitFailed'))
     else {
       message.value = ''
 
@@ -131,7 +133,7 @@ const switchBranch = async (branch: string, create: boolean) => {
   const r = await git.checkout(branch, create)
 
   if (r?.ok === false) {
-    toast.error(r.message || 'Checkout failed')
+    toast.error(r.message || t('editor.checkoutFailed'))
     return
   }
 
@@ -148,7 +150,7 @@ const switchBranch = async (branch: string, create: boolean) => {
 }
 
 const createBranch = async () => {
-  const name = await prompt('New branch name', '', 'feature/...')
+  const name = await prompt(t('editor.newBranchName'), '', 'feature/...')
 
   if (name) switchBranch(name, true)
 }
@@ -167,16 +169,16 @@ const push = async () => {
   if (r?.ok !== false) return
 
   dialog.danger({
-    title: 'Force push',
-    message: `${r.message} Force push?`,
-    confirmLabel: 'Force push',
+    title: t('editor.forcePush'),
+    message: t('editor.forcePushConfirm', { error: r.message }),
+    confirmLabel: t('editor.forcePush'),
     onConfirm: async () => {
       pushing.value = true
 
       try {
         const fr = await git.push(true)
 
-        if (fr?.ok === false) toast.error(fr.message || 'Force push failed')
+        if (fr?.ok === false) toast.error(fr.message || t('editor.forceFailed'))
       } finally {
         pushing.value = false
       }
@@ -191,7 +193,7 @@ const pull = async () => {
     const r = await git.pull()
 
     if (r?.ok === false) {
-      toast.error(r.message || 'Pull failed')
+      toast.error(r.message || t('editor.pullFailed'))
       return false
     }
 
@@ -224,13 +226,13 @@ const refresh = () => {
 }
 
 const commitPlaceholder = computed(() =>
-  git.staged.length ? 'Message for staged changes' : 'Message (stages everything)',
+  t(git.staged.length ? 'editor.messageStaged' : 'editor.messageAll'),
 )
 
 const commitLabel = computed(() => {
   const n = git.staged.length || git.unstaged.length
 
-  return `Commit${n ? ` (${n})` : ''}`
+  return n ? t('editor.commitCount', { count: n }) : t('editor.commit')
 })
 
 const hasChanges = computed(() => git.staged.length > 0 || git.unstaged.length > 0)
@@ -248,8 +250,8 @@ const trackingLabel = computed(() => {
 
 const trackingTitle = computed(() =>
   [
-    git.behind ? `${git.behind} commit(s) to pull` : '',
-    git.ahead ? `${git.ahead} commit(s) to push` : '',
+    git.behind ? t('editor.pullCount', { count: git.behind }) : '',
+    git.ahead ? t('editor.pushCount', { count: git.ahead }) : '',
   ]
     .filter(Boolean)
     .join(', '),
@@ -258,7 +260,7 @@ const trackingTitle = computed(() =>
 const primary = computed(() => {
   if (!hasChanges.value && hasRemoteWork.value) {
     return {
-      label: `Sync Changes${trackingLabel.value ? ` ${trackingLabel.value}` : ''}`,
+      label: `${t('editor.sync')}${trackingLabel.value ? ` ${trackingLabel.value}` : ''}`,
       icon: 'lucide-refresh-cw',
       disabled: syncing.value,
       loading: syncing.value,
@@ -276,32 +278,32 @@ const primary = computed(() => {
 })
 
 const remoteOptions = computed(() => [
-  { label: 'Sync Changes', icon: 'lucide-refresh-cw', onClick: sync },
-  { label: 'Pull', icon: 'lucide-arrow-down', onClick: pull },
-  { label: 'Push', icon: 'lucide-arrow-up', onClick: push },
+  { label: t('editor.sync'), icon: 'lucide-refresh-cw', onClick: sync },
+  { label: t('editor.pull'), icon: 'lucide-arrow-down', onClick: pull },
+  { label: t('editor.push'), icon: 'lucide-arrow-up', onClick: push },
 ])
 
 // Staged and unstaged rows differ only in their actions, so describe them once.
 const fileSections = computed(() => [
   {
     id: 'staged',
-    title: 'Staged Changes',
+    title: t('editor.staged'),
     files: git.staged,
     bulkIcon: 'lucide-minus',
-    bulkTitle: 'Unstage all',
+    bulkTitle: t('editor.unstageAll'),
     bulk: unstageAll,
-    actions: [{ icon: 'lucide-minus', title: 'Unstage', run: unstage }],
+    actions: [{ icon: 'lucide-minus', title: t('editor.unstage'), run: unstage }],
   },
   {
     id: 'unstaged',
-    title: 'Changes',
+    title: t('editor.changes'),
     files: git.unstaged,
     bulkIcon: 'lucide-plus',
-    bulkTitle: 'Stage all',
+    bulkTitle: t('editor.stageAll'),
     bulk: stageAll,
     actions: [
-      { icon: 'lucide-undo-2', title: 'Discard changes', run: discard },
-      { icon: 'lucide-plus', title: 'Stage', run: stage },
+      { icon: 'lucide-undo-2', title: t('editor.discard'), run: discard },
+      { icon: 'lucide-plus', title: t('editor.stage'), run: stage },
     ],
   },
 ])
@@ -309,10 +311,10 @@ const fileSections = computed(() => [
 // git.branch is the one owner of "where we are"; the dropdown only lists what
 // else we could check out.
 // Kept short: the header shares its width with the panel title.
-const branchLabel = computed(() => (git.branch === 'HEAD' ? 'Detached' : git.branch || 'No branch'))
+const branchLabel = computed(() => (git.branch === 'HEAD' ? t('editor.detached') : git.branch || t('editor.noBranch')))
 
 const branchTitle = computed(() =>
-  [`On ${branchLabel.value}`, trackingTitle.value].filter(Boolean).join(' · '),
+  [t('editor.onBranch', { branch: branchLabel.value }), trackingTitle.value].filter(Boolean).join(' · '),
 )
 
 const branchItems = computed(() =>
@@ -325,13 +327,13 @@ const branchItems = computed(() =>
 )
 
 const branchMenu = computed(() => [
-  { group: 'Branches', options: branchItems.value },
+  { group: t('editor.branches'), options: branchItems.value },
   {
-    group: 'Create',
+    group: t('editor.create'),
     hideLabel: true,
-    options: [{ label: 'Create new branch…', icon: 'lucide-plus', onClick: createBranch }],
+    options: [{ label: t('editor.createBranch'), icon: 'lucide-plus', onClick: createBranch }],
   },
-  { group: 'Remote', options: remoteOptions.value },
+  { group: t('editor.remote'), options: remoteOptions.value },
 ])
 
 onMounted(() => {
@@ -343,7 +345,7 @@ onMounted(() => {
 
 <template>
   <div class="flex h-full flex-col">
-    <PanelHeader title="Source Control" @close="emit('close')">
+    <PanelHeader :title="t('editor.sourceControl')" @close="emit('close')">
       <template v-if="git.repo" #context>
         <Dropdown :options="branchMenu" align="end">
           <template #default="{ open }">
@@ -359,13 +361,13 @@ onMounted(() => {
             </Button>
           </template>
         </Dropdown>
-        <button class="ed-icon-button ml-1 shrink-0" title="Refresh" @click="refresh">
+        <button class="ed-icon-button ml-1 shrink-0" :title="t('editor.refresh')" @click="refresh">
           <span class="lucide-refresh-cw h-4 w-4 text-current"></span>
         </button>
       </template>
     </PanelHeader>
 
-    <div v-if="!git.repo" class="ed-empty">Not a git repository.</div>
+    <div v-if="!git.repo" class="ed-empty">{{ t('editor.notRepo') }}</div>
 
     <template v-else>
       <!-- Only what is usable right now: the message box appears when there is
@@ -434,7 +436,7 @@ onMounted(() => {
         </template>
 
         <div v-if="!git.staged.length && !git.unstaged.length" class="ed-empty">
-          No changes in this working tree.
+          {{ t('editor.clean') }}
         </div>
 
         <button class="ed-section w-full hover:text-ink-gray-7" @click="toggleHistory">
@@ -442,7 +444,7 @@ onMounted(() => {
             class="lucide-chevron-right h-3.5 w-3.5 transition-transform"
             :class="{ 'rotate-90': showHistory }"
           ></span>
-          Commits
+          {{ t('editor.commits') }}
         </button>
         <div v-if="showHistory" class="px-1.5">
           <div
@@ -455,17 +457,17 @@ onMounted(() => {
             <span class="lucide-git-commit-horizontal ed-lane self-start text-ink-gray-4"></span>
             <div class="min-w-0 flex-1">
               <div class="ed-name">{{ c.subject }}</div>
-              <div class="ed-path">{{ c.author }} · {{ relTime(c.time) }}</div>
+              <div class="ed-path">{{ c.author }} · {{ relTime(c.time, locale) }}</div>
             </div>
             <code class="ed-meta font-mono">{{ c.short }}</code>
           </div>
-          <div v-if="!commits.length && !loadingCommits" class="ed-empty">No commits yet.</div>
+          <div v-if="!commits.length && !loadingCommits" class="ed-empty">{{ t('editor.noCommits') }}</div>
           <Button
             v-if="moreCommits"
             class="w-full"
             variant="ghost"
             :loading="loadingCommits"
-            label="Load more"
+            :label="t('editor.loadMore')"
             @click="loadCommits(false)"
           />
         </div>

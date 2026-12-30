@@ -1,4 +1,4 @@
-import { type EditorState, type Range, RangeSet, StateField, type Text } from '@codemirror/state'
+import { type EditorState, type Range, RangeSet, StateEffect, StateField, type Text } from '@codemirror/state'
 import {
   Decoration,
   type DecorationSet,
@@ -7,6 +7,8 @@ import {
   gutterLineClass,
   WidgetType,
 } from '@codemirror/view'
+
+import { i18n } from '@/i18n'
 
 interface Conflict {
   start: number
@@ -19,9 +21,9 @@ interface Conflict {
 type Resolution = 'current' | 'incoming' | 'both'
 
 const resolutions: [Resolution, string][] = [
-  ['current', 'Accept Current'],
-  ['incoming', 'Accept Incoming'],
-  ['both', 'Accept Both'],
+  ['current', 'editor.acceptCurrent'],
+  ['incoming', 'editor.acceptIncoming'],
+  ['both', 'editor.acceptBoth'],
 ]
 
 const startMarker = /^<{7}/
@@ -84,12 +86,12 @@ const resolve = (view: EditorView, start: number, resolution: Resolution) => {
 }
 
 class ConflictActions extends WidgetType {
-  constructor(readonly start: number) {
+  constructor(readonly start: number, readonly locale = i18n.global.locale.value) {
     super()
   }
 
   eq(other: ConflictActions) {
-    return other.start === this.start
+    return other.start === this.start && other.locale === this.locale
   }
 
   toDOM(view: EditorView) {
@@ -101,7 +103,7 @@ class ConflictActions extends WidgetType {
         const button = document.createElement('button')
 
         button.type = 'button'
-        button.textContent = label
+        button.textContent = i18n.global.t(label)
         button.addEventListener('click', () => resolve(view, this.start, resolution))
 
         return button
@@ -152,6 +154,8 @@ const conflictState = (doc: Text) => {
   }
 }
 
+export const refreshConflictLabels = StateEffect.define<null>()
+
 export const mergeConflicts = StateField.define<{
   conflicts: Conflict[]
   decorations: DecorationSet
@@ -159,7 +163,8 @@ export const mergeConflicts = StateField.define<{
 }>({
   create: (state) => conflictState(state.doc),
   update: (value, transaction) =>
-    transaction.docChanged ? conflictState(transaction.state.doc) : value,
+    transaction.docChanged || transaction.effects.some(effect => effect.is(refreshConflictLabels))
+      ? conflictState(transaction.state.doc) : value,
   provide: (field) => [
     EditorView.decorations.from(field, (value) => value.decorations),
     gutterLineClass.from(field, (value) => value.gutter),

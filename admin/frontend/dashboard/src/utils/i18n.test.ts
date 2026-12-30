@@ -37,6 +37,14 @@ test('editor file operation and search messages preserve filenames and replaceme
   assert.match(zh.conflicts.replace('{count}', '3'), /3.*冲突/)
 })
 
+test('editor Git action warnings retain raw branch, file and remote error values', () => {
+  const zh = editorMessages['zh-CN'].editor
+  assert.match(zh.forcePushConfirm.replace('{error}', 'non-fast-forward'), /non-fast-forward.*强制推送/)
+  assert.match(zh.diskConflict.replace('{name}', 'app.py'), /app\.py.*其他进程修改/)
+  assert.match(zh.discardGit.replace('{name}', 'app.py'), /放弃.*app\.py/)
+  assert.equal(zh.override, '覆盖')
+})
+
 test('login translations have matching keys and switch without reloading', () => {
   assert.deepEqual(Object.keys(messages.en.login), Object.keys(messages['zh-CN'].login))
   i18n.global.locale.value = 'zh-CN'

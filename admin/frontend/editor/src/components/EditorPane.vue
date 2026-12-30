@@ -8,13 +8,13 @@ import { useI18n } from 'vue-i18n'
 
 import { blame, gitGutter, type LineChanges, setBlame, setLineChanges } from '@/codemirror/git'
 import { loadLanguage } from '@/codemirror/languages'
-import { conflictCount, mergeConflicts } from '@/codemirror/mergeConflicts'
+import { conflictCount, mergeConflicts, refreshConflictLabels } from '@/codemirror/mergeConflicts'
 import { editorSetup } from '@/codemirror/setup'
 import { useMobile } from '@/composables/useMobile'
 import { type Reveal, useEditorStore } from '@/stores/editor'
 import { useGitStore } from '@/stores/git'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const store = useEditorStore()
 const git = useGitStore()
 const { isMobile } = useMobile()
@@ -155,6 +155,7 @@ const showActive = async () => {
   states.set(tab.path, state)
   shownPath = tab.path
   view.setState(state)
+  view.dispatch({ effects: refreshConflictLabels.of(null) })
   reconfigure()
   syncDoc()
   conflicts.value = conflictCount(view.state)
@@ -189,6 +190,7 @@ watch(() => store.reveal, applyReveal)
 watch(() => store.blame, loadBlame)
 watch(() => `${git.repo}:${git.count}`, loadGitGutter)
 watch(isMobile, reconfigure)
+watch(locale, () => view?.dispatch({ effects: refreshConflictLabels.of(null) }))
 
 watch(
   () => store.tabs.map((tab) => tab.path),

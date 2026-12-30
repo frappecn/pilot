@@ -56,6 +56,14 @@ test('cloud fallback translation respects host catalogs, English and placeholder
   assert.match(zhCN["You don't have permission to do this."], /没有.*权限/)
 })
 
+test('cloud site administration translations preserve DNS, deletion and typed config warnings', () => {
+  assert.match(translateMessage("The backup from {0} will be deleted. This can't be undone.", ['2026-12-30'], 'zh-CN'), /2026-12-30.*删除.*无法撤销/)
+  assert.match(translateMessage('{0} will stop pointing to this site. You can add it again later.', ['example.test'], 'zh-CN'), /example\.test.*不再指向.*重新添加/)
+  assert.equal(translateMessage('Option {0}: {1} record', [1, 'CNAME'], 'zh-CN'), '选项 1：CNAME 记录')
+  assert.match(zhCN['Numbers, true, false and JSON are saved as-is. Anything else is saved as text.'], /true.*false.*JSON.*原样.*文本/)
+  assert.equal(translateMessage('maintenance_mode', [], 'zh-CN'), 'maintenance_mode')
+})
+
 test('login translations have matching keys and switch without reloading', () => {
   assert.deepEqual(Object.keys(messages.en.login), Object.keys(messages['zh-CN'].login))
   i18n.global.locale.value = 'zh-CN'

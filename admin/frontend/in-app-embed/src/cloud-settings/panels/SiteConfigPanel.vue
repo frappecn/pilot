@@ -174,14 +174,14 @@ const menuOptions = (row: { key: string; value: string }) => [
         <TextInput
           v-model="draftKey"
           :label="__('Key')"
-          :placeholder="__('maintenance_mode')"
+          placeholder="maintenance_mode"
           :disabled="editing"
         />
 
         <TextInput
           v-model="draftValue"
           :label="__('Value')"
-          :placeholder="__('1')"
+          placeholder="1"
           @keydown.enter="saveDraft"
         />
 

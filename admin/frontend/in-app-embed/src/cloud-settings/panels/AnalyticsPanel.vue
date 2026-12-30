@@ -197,7 +197,7 @@ const formatTime = (time: number) =>
           v-for="bucket in uptime.buckets"
           :key="bucket.time"
           :hover-delay="0"
-          :text="`${formatTime(bucket.time)} · ${bucket.checks ? `${bucket.percent}% up` : __('No checks')}`"
+          :text="`${formatTime(bucket.time)} · ${bucket.checks ? __('{0}% up', [bucket.percent]) : __('No checks')}`"
         >
           <span class="flex-1 rounded-1" :class="uptimeClass(bucket)" />
         </Tooltip>

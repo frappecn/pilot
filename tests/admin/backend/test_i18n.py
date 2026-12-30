@@ -1,6 +1,8 @@
+import ast
+from pathlib import Path
 import unittest
 
-from admin.backend.i18n import select_locale, translate
+from admin.backend.i18n import _ZH_CN, select_locale, translate
 
 
 class TranslationTests(unittest.TestCase):
@@ -42,6 +44,25 @@ class TranslationTests(unittest.TestCase):
         self.assertIn("`commit`", translate("Send `code` as text and `commit` as true or false.", "zh-CN"))
         self.assertEqual(translate("Backup file not found.", "zh-CN"), "未找到备份文件。")
         self.assertEqual(translate("raw remote log", "zh-CN"), "raw remote log")
+
+
+    def test_task_and_bench_constraints_keep_identifiers_and_privileges(self):
+        self.assertIn("无法重试", translate("An active task cannot be retried.", "zh-CN"))
+        self.assertIn("非交互式系统权限", translate("Dropping a production bench requires non-interactive system privileges.", "zh-CN"))
+        self.assertIn("'sqlite'", translate("Database must be 'mariadb', 'postgres', or 'sqlite'.", "zh-CN"))
+        self.assertIn("follow_branch", translate("follow_branch must be true or false.", "zh-CN"))
+        self.assertEqual(translate("git fetch origin: permission denied", "zh-CN"), "git fetch origin: permission denied")
+
+
+    def test_explicit_static_api_messages_have_catalog_entries(self):
+        backend = Path(__file__).resolve().parents[3] / "admin" / "backend"
+        for path in backend.rglob("*.py"):
+            for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+                if (isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+                        and node.func.id == "localized_error_response" and len(node.args) >= 2
+                        and isinstance(node.args[1], ast.Constant)
+                        and isinstance(node.args[1].value, str)):
+                    self.assertIn(node.args[1].value, _ZH_CN, f"{path}:{node.lineno}")
 
 
 if __name__ == "__main__":

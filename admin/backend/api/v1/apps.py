@@ -6,7 +6,7 @@ from pathlib import Path
 from quart import Blueprint, jsonify
 
 from admin.backend.api.requests import ApiRequest
-from admin.backend.api.responses import accepted_task_response, error_response
+from admin.backend.api.responses import accepted_task_response, error_response, localized_error_response
 from admin.backend.providers.apps import AppProvider
 from pilot.core.bench import Bench
 from pilot.exceptions import RegistryUnavailableError, TaskConflictError
@@ -29,7 +29,7 @@ def index():
     try:
         apps = AppProvider(bench_root).get_all()
     except Exception:
-        return error_response("apps_unavailable", "Could not read installed apps.", 500)
+        return localized_error_response("apps_unavailable", "Could not read installed apps.", 500)
     return jsonify([asdict(a) for a in apps])
 
 
@@ -45,7 +45,7 @@ def marketplace():
     except RegistryUnavailableError as exc:
         return error_response("registry_unavailable", str(exc), 503)
     except Exception:
-        return error_response("marketplace_unavailable", "Could not read marketplace apps.", 500)
+        return localized_error_response("marketplace_unavailable", "Could not read marketplace apps.", 500)
 
 
 @apps_bp.post("")
@@ -61,7 +61,7 @@ def install():
     try:
         task_id = _queue_install_task(bench_root, task_args, sites)
     except Exception:
-        return error_response("app_install_failed", "Could not start app installation.", 500)
+        return localized_error_response("app_install_failed", "Could not start app installation.", 500)
 
     return accepted_task_response(bench_root, task_id)
 
@@ -69,16 +69,16 @@ def install():
 def _install_request(data, bench_root: Path):
     """The install task args and sites, or an error response."""
     if not isinstance(data, dict):
-        return {}, [], error_response("malformed_request", "Expected a JSON object.", 400)
+        return {}, [], localized_error_response("malformed_request", "Expected a JSON object.", 400)
     if any(
         value is not None and not isinstance(value, str)
         for value in (data.get("name"), data.get("repo"), data.get("branch"))
     ):
-        return {}, [], error_response("invalid_app", "App fields must be strings.", 422)
+        return {}, [], localized_error_response("invalid_app", "App fields must be strings.", 422)
 
     sites = data.get("sites", [])
     if not isinstance(sites, list) or any(not isinstance(s, str) for s in sites):
-        return {}, [], error_response("invalid_sites", "sites must be a list of strings.", 422)
+        return {}, [], localized_error_response("invalid_sites", "sites must be a list of strings.", 422)
     sites = list(dict.fromkeys(sites))
 
     name = (data.get("name") or "").strip()
@@ -135,7 +135,7 @@ def detail(name: str):
     try:
         app = AppProvider(bench_root).get_app(name)
     except Exception:
-        return error_response("apps_unavailable", "Could not read the app.", 500)
+        return localized_error_response("apps_unavailable", "Could not read the app.", 500)
     return jsonify(asdict(app))
 
 
@@ -145,7 +145,7 @@ def update(name: str):
     bench_root = ApiRequest.get_bench_root()
     data = ApiRequest.get_json_body()
     if data.get("repo") is not None and not isinstance(data["repo"], str):
-        return error_response("invalid_repository", "Repository URL must be a string.", 422)
+        return localized_error_response("invalid_repository", "Repository URL must be a string.", 422)
     repo = (data.get("repo") or "").strip()
 
     err = validate_repo_url(repo)
@@ -157,12 +157,12 @@ def update(name: str):
         return error_response("app_not_found", f"App '{name}' not found.", 404)
 
     if not GitRepo(app_path).set_remote_url(repo):
-        return error_response("upstream_update_failed", "Could not update the app upstream.", 500)
+        return localized_error_response("upstream_update_failed", "Could not update the app upstream.", 500)
 
     try:
         app = AppProvider(bench_root).get_app(name)
     except Exception:
-        return error_response("apps_unavailable", "Could not read the app.", 500)
+        return localized_error_response("apps_unavailable", "Could not read the app.", 500)
     return jsonify(asdict(app))
 
 
@@ -177,7 +177,7 @@ def remove(name: str):
     try:
         task_id = RemoveAppTask.queue(Bench(bench_root), name=name)
     except Exception:
-        return error_response("app_removal_failed", "Could not start app removal.", 500)
+        return localized_error_response("app_removal_failed", "Could not start app removal.", 500)
 
     return accepted_task_response(bench_root, task_id)
 
@@ -191,7 +191,7 @@ def switch_branch(name: str):
     data = ApiRequest.read_json()
     branch = data.get("branch") if isinstance(data, dict) else None
     if not isinstance(branch, str) or not branch.strip():
-        return error_response("invalid_branch", "Choose a branch.", 422)
+        return localized_error_response("invalid_branch", "Choose a branch.", 422)
     if error := validate_branch_name(branch.strip()):
         return error_response("invalid_branch", error, 422)
 
@@ -202,7 +202,7 @@ def switch_branch(name: str):
     except TaskConflictError as error:
         return error_response("task_conflict", str(error), 409)
     except Exception:
-        return error_response("branch_switch_failed", "Could not start the branch switch.", 500)
+        return localized_error_response("branch_switch_failed", "Could not start the branch switch.", 500)
     return accepted_task_response(bench_root, task_id)
 
 
@@ -214,12 +214,12 @@ def follow_branch(name: str):
         return error_response("app_not_found", f"App '{name}' not found in bench.", 404)
     enabled = ApiRequest.get_json_body().get("follow_branch")
     if not isinstance(enabled, bool):
-        return error_response("invalid_follow_branch", "follow_branch must be true or false.", 422)
+        return localized_error_response("invalid_follow_branch", "follow_branch must be true or false.", 422)
 
     try:
         Bench(bench_root).app(name).set_follow_branch(enabled)
     except Exception:
-        return error_response(
+        return localized_error_response(
             "follow_branch_failed", "Could not change where the app gets updates from.", 500
         )
     return fetch_updates()
@@ -234,5 +234,5 @@ def fetch_updates():
     except RegistryUnavailableError as exc:
         return error_response("registry_unavailable", str(exc), 503)
     except Exception:
-        return error_response("app_fetch_failed", "Could not start fetching app updates.", 500)
+        return localized_error_response("app_fetch_failed", "Could not start fetching app updates.", 500)
     return accepted_task_response(bench_root, task_id)

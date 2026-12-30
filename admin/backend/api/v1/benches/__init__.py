@@ -5,7 +5,7 @@ from pathlib import Path
 from quart import Blueprint, jsonify
 
 from admin.backend.api.requests import ApiRequest
-from admin.backend.api.responses import error_response, no_content_response
+from admin.backend.api.responses import error_response, localized_error_response, no_content_response
 from admin.backend.api.v1.benches.create import create_bench_locked
 from admin.backend.api.v1.benches.readiness import bench_readiness_bp
 from admin.backend.api.v1.benches.support import (
@@ -51,7 +51,7 @@ def list_benches():
 def get_bench(name: str):
     """Show one bench."""
     if not BENCH_NAME_RE.fullmatch(name):
-        return error_response("invalid_bench_name", "Invalid bench name.", 422)
+        return localized_error_response("invalid_bench_name", "Invalid bench name.", 422)
     bench_root = ApiRequest.get_bench_root()
     try:
         bench_dir = target_bench_dir(bench_root, name)
@@ -62,7 +62,7 @@ def get_bench(name: str):
     try:
         return jsonify(bench_resource(bench_dir))
     except Exception:
-        return error_response("bench_unavailable", "Could not read the bench.", 503)
+        return localized_error_response("bench_unavailable", "Could not read the bench.", 503)
 
 
 @benches_bp.post("/<name>/actions/start")
@@ -87,7 +87,7 @@ def _run_action(name: str, action: str):
     """Run a lifecycle action on a bench."""
     bench_root = ApiRequest.get_bench_root()
     if not BENCH_NAME_RE.fullmatch(name):
-        return error_response("invalid_bench_name", "Invalid bench name.", 422)
+        return localized_error_response("invalid_bench_name", "Invalid bench name.", 422)
 
     try:
         target_dir = target_bench_dir(bench_root, name)
@@ -114,13 +114,13 @@ def _run_action_locked(target_dir: Path, toml_path: Path, name: str, action: str
     try:
         target_config = BenchConfig.read(toml_path)
     except Exception:
-        return error_response(
+        return localized_error_response(
             "bench_unavailable",
             "Could not read the bench configuration.",
             503,
         )
     if not target_config.production.enabled:
-        return error_response(
+        return localized_error_response(
             "bench_action_unavailable",
             "Start, stop, and restart are only supported for production benches.",
             409,
@@ -129,7 +129,7 @@ def _run_action_locked(target_dir: Path, toml_path: Path, name: str, action: str
         Bench(target_config, target_dir).run_production_action(action)
         return jsonify(bench_resource(target_dir))
     except Exception:
-        return error_response(
+        return localized_error_response(
             "bench_action_failed",
             "Could not complete the bench action.",
             500,
@@ -141,7 +141,7 @@ def delete_bench(name: str):
     """Delete a bench."""
     bench_root = ApiRequest.get_bench_root()
     if not BENCH_NAME_RE.fullmatch(name):
-        return error_response("invalid_bench_name", "Invalid bench name.", 422)
+        return localized_error_response("invalid_bench_name", "Invalid bench name.", 422)
 
     try:
         target_dir = target_bench_dir(bench_root, name)
@@ -151,7 +151,7 @@ def delete_bench(name: str):
     if not toml_path.exists():
         return error_response("bench_not_found", f"Bench '{name}' not found.", 404)
     if target_dir.resolve() == bench_root.resolve():
-        return error_response("bench_drop_conflict", "The active bench cannot be dropped.", 409)
+        return localized_error_response("bench_drop_conflict", "The active bench cannot be dropped.", 409)
 
     try:
         with (
@@ -178,7 +178,7 @@ def _delete_bench_locked(target_dir: Path, toml_path: Path, name: str):
     try:
         target_config = BenchConfig.read(toml_path)
     except Exception:
-        return error_response(
+        return localized_error_response(
             "bench_unavailable",
             "Could not read the bench configuration.",
             503,
@@ -193,7 +193,7 @@ def _delete_bench_locked(target_dir: Path, toml_path: Path, name: str):
             or HostPlatform().has_passwordless_sudo
             or NginxManager(bench).has_passwordless_sudo
         ):
-            return error_response(
+            return localized_error_response(
                 "privileged_operation_unavailable",
                 "Dropping a production bench requires non-interactive system privileges.",
                 409,
@@ -205,7 +205,7 @@ def _delete_bench_locked(target_dir: Path, toml_path: Path, name: str):
         with Privileges.without_prompts():
             Bench(target_config, target_dir).drop()
     except Exception:
-        return error_response("bench_drop_failed", "Could not drop the bench.", 500)
+        return localized_error_response("bench_drop_failed", "Could not drop the bench.", 500)
     return no_content_response()
 
 
@@ -218,7 +218,7 @@ def get_domain_options():
     try:
         patterns = DomainRouteProvider.wildcard_domains()
     except Exception:
-        return error_response("wildcard_domains_unavailable", "Could not read wildcard domains.", 500)
+        return localized_error_response("wildcard_domains_unavailable", "Could not read wildcard domains.", 500)
     return jsonify({"domains": [wildcard_suffix(p) for p in patterns]})
 
 
@@ -247,7 +247,7 @@ def create_bench():
 def _create_bench_request(data):
     """The bench creation fields, or an error response."""
     if not isinstance(data, dict):
-        return {}, error_response("malformed_request", "Expected a JSON object.", 400)
+        return {}, localized_error_response("malformed_request", "Expected a JSON object.", 400)
     if any(
         value is not None and not isinstance(value, str)
         for value in (
@@ -257,13 +257,13 @@ def _create_bench_request(data):
             data.get("admin_domain"),
         )
     ):
-        return {}, error_response("invalid_bench", "Bench fields must be strings.", 422)
+        return {}, localized_error_response("invalid_bench", "Bench fields must be strings.", 422)
     if "admin_tls" in data and not isinstance(data["admin_tls"], bool):
-        return {}, error_response("invalid_admin_tls", "admin_tls must be a boolean.", 422)
+        return {}, localized_error_response("invalid_admin_tls", "admin_tls must be a boolean.", 422)
 
     name = (data.get("name") or "").strip()
     if not name or not BENCH_NAME_RE.fullmatch(name):
-        return {}, error_response(
+        return {}, localized_error_response(
             "invalid_bench_name",
             "Bench name must contain only letters, numbers, '-' and '_'.",
             422,
@@ -275,7 +275,7 @@ def _create_bench_request(data):
 
     db_type = (data.get("db_type") or "mariadb").strip()
     if db_type not in ("mariadb", "postgres", "sqlite"):
-        return {}, error_response(
+        return {}, localized_error_response(
             "invalid_database",
             "Database must be 'mariadb', 'postgres', or 'sqlite'.",
             422,
@@ -298,7 +298,7 @@ def _admin_domain_request(data):
     """The admin domain field, or an error response."""
     admin_domain = (data.get("admin_domain") or "").strip()
     if not admin_domain:
-        return "", error_response(
+        return "", localized_error_response(
             "admin_domain_required",
             "Admin domain is required so the bench is reachable in production.",
             422,

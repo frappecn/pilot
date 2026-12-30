@@ -4,7 +4,7 @@ import re
 from pathlib import Path
 
 from admin.backend.api.requests import ApiRequest
-from admin.backend.api.responses import error_response
+from admin.backend.api.responses import error_response, localized_error_response
 from admin.backend.providers.bench import BenchProvider
 from pilot.config import BenchConfig
 from pilot.config.admin import default_allow_bench_management
@@ -21,14 +21,14 @@ def guard_bench_management():
     try:
         config = BenchConfig.read_raw(bench_root)
     except Exception:
-        return error_response(
+        return localized_error_response(
             "bench_management_forbidden",
             "Bench management is disabled on this server.",
             403,
         )
 
     if not config.get("admin", {}).get("allow_bench_management", default_allow_bench_management()):
-        return error_response(
+        return localized_error_response(
             "bench_management_forbidden",
             "Bench management is disabled on this server.",
             403,

@@ -15,6 +15,7 @@ from admin.backend.api.responses import (
     accepted_response,
     accepted_task_response,
     error_response,
+    localized_error_response,
     no_content_response,
 )
 from admin.backend.api.streams import event_stream, play
@@ -69,7 +70,7 @@ def list_tasks():
     try:
         tasks = reader.list_tasks(limit=limit, status=wanted_status)
     except Exception:
-        return error_response("task_list_unavailable", "Could not read tasks.", 500)
+        return localized_error_response("task_list_unavailable", "Could not read tasks.", 500)
     return jsonify([task.as_dict() for task in tasks])
 
 
@@ -81,7 +82,7 @@ def get_task(task_id: str):
     except TaskNotFoundError as error:
         return error_response("task_not_found", str(error), 404)
     except Exception:
-        return error_response("task_unavailable", "Could not read task.", 500)
+        return localized_error_response("task_unavailable", "Could not read task.", 500)
 
 
 @tasks_bp.delete("/<task_id>")
@@ -96,7 +97,7 @@ def cancel_task(task_id: str):
     except TaskNotCancellableError as error:
         return error_response("task_not_cancellable", str(error), 409)
     except Exception:
-        return error_response("task_cancellation_failed", "Could not cancel task.", 500)
+        return localized_error_response("task_cancellation_failed", "Could not cancel task.", 500)
     return no_content_response()
 
 
@@ -108,15 +109,15 @@ def retry_task(task_id: str):
     except TaskNotFoundError as error:
         return error_response("task_not_found", str(error), 404)
     except Exception:
-        return error_response("task_unavailable", "Could not read task.", 500)
+        return localized_error_response("task_unavailable", "Could not read task.", 500)
     if task_has_secrets(task.command, task.args):
-        return error_response(
+        return localized_error_response(
             "fresh_credentials_required",
             "This task requires fresh credentials and cannot be retried.",
             409,
         )
     if task.status.is_active:
-        return error_response(
+        return localized_error_response(
             "task_not_finished",
             "An active task cannot be retried.",
             409,
@@ -129,7 +130,7 @@ def retry_task(task_id: str):
     except ValueError as error:
         return error_response("invalid_task", str(error), 422)
     except Exception:
-        return error_response("task_creation_failed", "Could not retry task.", 500)
+        return localized_error_response("task_creation_failed", "Could not retry task.", 500)
 
 
 @tasks_bp.get("/<task_id>/events")
@@ -141,7 +142,7 @@ def task_events(task_id: str):
     except TaskNotFoundError as error:
         return error_response("task_not_found", str(error), 404)
     except Exception:
-        return error_response("task_unavailable", "Could not read task.", 500)
+        return localized_error_response("task_unavailable", "Could not read task.", 500)
 
     try:
         skip = max(0, int(request.headers.get("Last-Event-ID", 0)))
@@ -178,9 +179,9 @@ def task_output(task_id: str):
     except TaskNotFoundError as error:
         return error_response("task_not_found", str(error), 404)
     except Exception:
-        return error_response("task_unavailable", "Could not read task.", 500)
+        return localized_error_response("task_unavailable", "Could not read task.", 500)
     if not task.output_path.exists():
-        return error_response("task_output_not_found", "Task output is not available.", 404)
+        return localized_error_response("task_output_not_found", "Task output is not available.", 404)
     return Response(
         play(reader.iter_output(task_id)),
         mimetype="text/plain",
@@ -197,9 +198,9 @@ def debug_task(task_id: str):
     except TaskNotFoundError as error:
         return error_response("task_not_found", str(error), 404)
     except Exception:
-        return error_response("task_unavailable", "Could not read task.", 500)
+        return localized_error_response("task_unavailable", "Could not read task.", 500)
     if task.status != TaskStatus.FAILED:
-        return error_response("task_not_failed", "Only failed tasks can be debugged.", 409)
+        return localized_error_response("task_not_failed", "Only failed tasks can be debugged.", 409)
 
     from pilot.config import BenchConfig
     from pilot.integrations.llm.base import LLMError
@@ -209,7 +210,7 @@ def debug_task(task_id: str):
     bench_root = ApiRequest.get_bench_root()
     config = BenchConfig.read(bench_root)
     if not is_configured(config.llm):
-        return error_response("ai_not_configured", "Connect an AI assistant in Settings first.", 409)
+        return localized_error_response("ai_not_configured", "Connect an AI assistant in Settings first.", 409)
 
     output = "".join(reader.iter_output(task_id)) if task.output_path.exists() else ""
     refresh = request.args.get("refresh") == "1"

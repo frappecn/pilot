@@ -6,7 +6,7 @@ from pathlib import Path
 
 from quart import url_for
 
-from admin.backend.api.responses import created_response, error_response
+from admin.backend.api.responses import created_response, error_response, localized_error_response
 from admin.backend.api.v1.benches.support import bench_resource, target_bench_dir
 from admin.backend.providers.bench import BenchProvider
 from pilot.config import BenchConfig
@@ -93,7 +93,7 @@ def _validate_admin_domain(new_dir: Path, name: str, admin_domain: str):
             409,
         )
     if normalize_host(admin_domain) == normalize_host(name):
-        return error_response(
+        return localized_error_response(
             "invalid_admin_domain",
             "Admin domain must differ from the bench/site name.",
             422,
@@ -121,7 +121,7 @@ def _validate_production_privileges():
         or has_passwordless_sudo_for([nginx, "-t"])
     ):
         return None
-    return error_response(
+    return localized_error_response(
         "privileged_operation_unavailable",
         "Production bench creation requires non-interactive system privileges.",
         409,
@@ -201,7 +201,7 @@ def _start_standalone_setup_wizard(new_dir: Path, name: str, new_port: int):
             start_new_session=True,
         )
     except OSError:
-        return error_response(
+        return localized_error_response(
             "bench_start_failed",
             "The bench was created but its setup server could not be started.",
             500,

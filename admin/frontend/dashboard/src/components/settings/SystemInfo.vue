@@ -8,12 +8,14 @@ const info = ref<SystemInfo | null>(null)
 <script setup lang="ts">
 import { ErrorMessage, Skeleton } from 'frappe-ui'
 import { computed, onMounted } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import { monitorApi } from '@/api/monitor'
 import Version from '@/components/settings/Version.vue'
 import { errorMessage } from '@/utils/error'
 import { formatBytes } from '@/utils/format'
 
+const { t } = useI18n()
 const error = ref('')
 
 const hardware = computed(() => {
@@ -26,18 +28,18 @@ const hardware = computed(() => {
       value: info.value.cpu_count ? String(info.value.cpu_count) : '',
     },
     {
-      label: 'Memory',
+      label: t('systemInfo.memory'),
       icon: 'lucide-memory-stick',
       value: info.value.memory_total ? formatBytes(info.value.memory_total) : '',
     },
     {
-      label: 'Swap',
+      label: t('systemInfo.swap'),
       icon: 'lucide-layers',
       // No swap is worth seeing too, so 0 shows as 0 GB instead of hiding the tile.
       value: info.value.swap_total ? formatBytes(info.value.swap_total) : '0 GB',
     },
     {
-      label: 'Disk',
+      label: t('storage.disk'),
       icon: 'lucide-hard-drive',
       value: info.value.disk_total ? formatBytes(info.value.disk_total) : '',
     },
@@ -55,7 +57,7 @@ const hardware = computed(() => {
 const platform = computed(() =>
   [
     info.value?.os_version?.split(' (')[0],
-    info.value?.kernel_version && `kernel ${info.value.kernel_version.split('.').slice(0, 3).join('.')}`,
+    info.value?.kernel_version && t('systemInfo.kernel', { version: info.value.kernel_version.split('.').slice(0, 3).join('.') }),
   ]
     .filter(Boolean)
     .join(' · '),
@@ -71,7 +73,7 @@ onMounted(async () => {
   try {
     info.value = await monitorApi.systemInfo()
   } catch (e) {
-    error.value = errorMessage(e, 'Could not load system info.')
+    error.value = errorMessage(e, t('systemInfo.load'))
   }
 })
 </script>
@@ -86,7 +88,7 @@ onMounted(async () => {
 
     <template v-else>
       <section>
-        <h4 class="mb-3 text-base-medium text-ink-gray-8">Server</h4>
+        <h4 class="mb-3 text-base-medium text-ink-gray-8">{{ t('dbSize.server') }}</h4>
 
         <div class="gap-3 grid grid-cols-2 sm:grid-cols-4">
           <template v-if="!info">
@@ -118,7 +120,7 @@ onMounted(async () => {
       </section>
 
       <section class="pt-5 border-t border-outline-alpha-gray-1">
-        <h4 class="mb-1 text-base-medium text-ink-gray-8">Runtime</h4>
+        <h4 class="mb-1 text-base-medium text-ink-gray-8">{{ t('systemInfo.runtime') }}</h4>
 
         <div class="gap-x-10 grid sm:grid-cols-2">
           <template v-if="!info">

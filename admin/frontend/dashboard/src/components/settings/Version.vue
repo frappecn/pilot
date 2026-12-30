@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Badge, Button, Dialog, ErrorMessage, Skeleton, Switch, toast } from 'frappe-ui'
 import { computed, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { cliUpdatesApi } from '@/api/settings'
 import { tasksApi } from '@/api/tasks'
 import CopyBtn from '@/components/common/CopyBtn.vue'
@@ -10,6 +11,7 @@ import { errorMessage } from '@/utils/error'
 import { isTaskActive } from '@/utils/taskFormat'
 
 defineProps<{ platform?: string }>()
+const { t } = useI18n()
 
 const DEV_COMMANDS = 'git pull\npilot admin build\npilot admin upgrade'
 
@@ -34,7 +36,7 @@ const dialogError = ref<string | null>(null)
 const dialogOpen = ref(false)
 
 const isDev = computed(() => status.value.is_dev || !status.value.current_version)
-const versionLabel = computed(() => (isDev.value ? 'Development' : status.value.current_version))
+const versionLabel = computed(() => (isDev.value ? t('systemInfo.development') : status.value.current_version))
 const updateAvailable = computed(
   () => Boolean(latestVersion.value) && latestVersion.value !== status.value.current_version,
 )
@@ -43,7 +45,7 @@ const loadStatus = async () => {
   try {
     status.value = await cliUpdatesApi.status()
   } catch {
-    versionError.value = 'Could not load version information.'
+    versionError.value = t('systemInfo.versionError')
   } finally {
     loading.value = false
   }
@@ -69,13 +71,13 @@ const check = async () => {
     if (latest && latest !== status.value.current_version) {
       dialogOpen.value = true
     } else {
-      toast.info(`${status.value.current_version} (latest)`, {
-        description: "You're on the latest version.",
+      toast.info(t('systemInfo.latest', { version: status.value.current_version }), {
+        description: t('systemInfo.latestDesc'),
         duration: 5000,
       })
     }
   } catch {
-    versionError.value = 'Could not check for updates.'
+    versionError.value = t('systemInfo.checkError')
   } finally {
     checking.value = false
   }
@@ -95,8 +97,7 @@ const pollTask = async (taskId: string) => {
     } catch {
       failures += 1
       if (failures >= MAX_CONSECUTIVE_FAILURES) {
-        dialogError.value =
-          'Lost contact with the admin service after the update. Check the Tasks view.'
+        dialogError.value = t('systemInfo.lost')
         return
       }
       continue
@@ -104,17 +105,17 @@ const pollTask = async (taskId: string) => {
     log.value = (await tasksApi.output(taskId)) || log.value
     if (isTaskActive(task)) continue
     if (task.status !== 'success') {
-      dialogError.value = 'Update did not complete successfully.'
+      dialogError.value = t('systemInfo.notComplete')
       return
     }
     const restartsAdmin = status.value.restarts_admin !== false
     status.value = await cliUpdatesApi.status().catch(() => status.value)
     latestVersion.value = null
     dialogOpen.value = false
-    toast.success('Updated successfully', {
+    toast.success(t('systemInfo.updated'), {
       description: restartsAdmin
         ? undefined
-        : 'Stop pilot start and run it again to use the new version.',
+        : t('systemInfo.manualRestart', { command: 'pilot start' }),
     })
     return
   }
@@ -129,7 +130,7 @@ const update = async () => {
     const { task_id } = await cliUpdatesApi.install()
     await pollTask(task_id)
   } catch (caught) {
-    dialogError.value = errorMessage(caught, 'Update failed. Check the Tasks view for details.')
+    dialogError.value = errorMessage(caught, t('systemInfo.updateFailed'))
   } finally {
     updating.value = false
   }
@@ -147,26 +148,26 @@ const tileTone: Record<StepState, string> = {
 }
 
 const panelTitle = computed(() => {
-  if (isDev.value) return 'Update from a terminal'
-  if (updating.value) return `Updating to ${latestVersion.value}`
+  if (isDev.value) return t('systemInfo.terminal')
+  if (updating.value) return t('systemInfo.updating', { version: latestVersion.value ?? '' })
 
-  return 'Update available'
+  return t('systemInfo.available')
 })
 
 const flowSteps = computed(() => {
   const failed = Boolean(dialogError.value)
   const restarts = status.value.restarts_admin !== false
-  const lastLine = log.value.trim().split('\n').at(-1) || 'Starting'
+  const lastLine = log.value.trim().split('\n').at(-1) || t('systemInfo.starting')
   const states: StepState[] = failed
     ? ['failed', 'waiting']
     : updating.value
       ? ['running', 'waiting']
       : ['idle', 'idle']
-  const idleDetail = restarts ? 'Benches keep running' : 'Stop it and run it again yourself'
+  const idleDetail = t(restarts ? 'systemInfo.benchesRunning' : 'systemInfo.manual')
 
   return [
     {
-      label: 'Update Pilot',
+      label: t('systemInfo.updatePilot'),
       icon: 'lucide-git-branch',
       state: states[0],
       detail: failed
@@ -176,10 +177,10 @@ const flowSteps = computed(() => {
           : `${status.value.current_version} → ${latestVersion.value}`,
     },
     {
-      label: restarts ? 'Restart admin services' : 'Restart pilot start',
+      label: restarts ? t('systemInfo.restartAdmin') : t('systemInfo.restartStart', { command: 'pilot start' }),
       icon: restarts ? 'lucide-refresh-cw' : 'lucide-terminal',
       state: states[1],
-      detail: failed ? 'Skipped' : updating.value ? 'Waiting' : idleDetail,
+      detail: failed ? t('systemInfo.skipped') : updating.value ? t('systemInfo.waiting') : idleDetail,
     },
   ]
 })
@@ -195,7 +196,7 @@ const toggleAutoUpdate = async (enabled: boolean) => {
     const result = await cliUpdatesApi.autoUpdate(enabled)
     status.value.auto_update = result.auto_update
   } catch (error) {
-    autoUpdateError.value = errorMessage(error, 'Could not save automatic updates.')
+    autoUpdateError.value = errorMessage(error, t('systemInfo.autoFailed'))
   } finally {
     savingAutoUpdate.value = false
   }
@@ -216,13 +217,13 @@ onMounted(loadStatus)
         <Badge v-if="!loading" :label="versionLabel" />
       </div>
 
-      <p v-if="platform" class="text-ink-gray-5 text-sm truncate">Running on {{ platform }}</p>
+      <p v-if="platform" class="text-ink-gray-5 text-sm truncate">{{ t('systemInfo.runningOn', { platform }) }}</p>
       <Skeleton v-else class="rounded-1 w-44 h-3" />
     </div>
 
     <Button
       class="max-sm:w-full shrink-0"
-      label="Check for updates"
+      :label="t('systemInfo.check')"
       :loading="checking"
       @click="check"
     />
@@ -239,10 +240,10 @@ onMounted(loadStatus)
     @update:model-value="toggleAutoUpdate"
   >
     <template #label>
-      <span class="block text-base-medium text-ink-gray-8">Automatic updates</span>
+      <span class="block text-base-medium text-ink-gray-8">{{ t('systemInfo.auto') }}</span>
 
       <span class="block mt-1 text-ink-gray-6 text-p-sm">
-        {{ isDev ? 'Unavailable for development installs.' : 'Checks daily at 12:00 AM UTC.' }}
+        {{ t(isDev ? 'systemInfo.autoDev' : 'systemInfo.autoSchedule') }}
       </span>
     </template>
   </Switch>
@@ -304,7 +305,7 @@ onMounted(loadStatus)
               variant="ghost"
               size="sm"
               icon="lucide-chevron-down"
-              aria-label="Toggle output"
+              :aria-label="t('systemInfo.toggleOutput')"
               @click="outputOpen = !outputOpen"
             />
           </div>
@@ -320,7 +321,7 @@ onMounted(loadStatus)
     <template #actions>
       <div class="flex justify-end gap-2">
         <Button variant="ghost" :disabled="updating" @click="dialogOpen = false">
-          {{ isDev ? 'Close' : 'Later' }}
+          {{ t(isDev ? 'systemInfo.close' : 'systemInfo.later') }}
         </Button>
 
         <Button
@@ -329,7 +330,7 @@ onMounted(loadStatus)
           :loading="updating"
           @click="update"
         >
-          Update to {{ latestVersion }}
+          {{ t('systemInfo.updateTo', { version: latestVersion ?? '' }) }}
         </Button>
       </div>
     </template>

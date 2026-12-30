@@ -427,3 +427,14 @@ test('database size labels preserve sizes, search terms and site names', () => {
   assert.equal(t('dbSize.open', { site: 'example.test' }), '打开 example.test')
   i18n.global.locale.value = 'en'
 })
+
+test('system info and version translations preserve update schedule, commands and version', () => {
+  assert.deepEqual(Object.keys(messages.en.systemInfo), Object.keys(messages['zh-CN'].systemInfo))
+  i18n.global.locale.value = 'zh-CN'
+  const t = i18n.global.t
+  assert.match(t('systemInfo.autoSchedule'), /每天 UTC 00:00/)
+  assert.match(t('systemInfo.manualRestart', { command: 'pilot start' }), /停止 pilot start.*重新运行/)
+  assert.match(t('systemInfo.latest', { version: 'v0.1.2' }), /v0\.1\.2/)
+  assert.match(t('systemInfo.benchesRunning'), /Bench.*保持运行/)
+  i18n.global.locale.value = 'en'
+})

@@ -3,6 +3,7 @@ import { Badge, Button, ErrorMessage, Select, TabButtons, Tooltip } from 'frappe
 import type { SelectOptionValue } from 'frappe-ui'
 import { computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 
 import EmptyState from '@/components/common/EmptyState.vue'
 import ListSkeleton from '@/components/common/ListSkeleton.vue'
@@ -16,6 +17,7 @@ import {
   commandLabel,
   fmtDateTime,
   siteLabel,
+  SERVER_SCOPE,
   statusConfig,
   TASK_TYPES,
   taskDuration,
@@ -26,17 +28,14 @@ import { taskDetailRoute } from '@/utils/taskRoute'
 
 const route = useRoute()
 const router = useRouter()
+const { t, locale } = useI18n()
 const isMobile = useIsMobile()
 const { tasks, loading, error, load } = useTasks()
 
-const filterOptions = [
-  { label: 'All', value: 'all' },
-  { label: 'Queued', value: 'queued' },
-  { label: 'Running', value: 'running' },
-  { label: 'Failed', value: 'failed' },
-  { label: 'Succeeded', value: 'success' },
-]
-const STATUS_VALUES = filterOptions.map((option) => option.value)
+const STATUS_VALUES = ['all', 'queued', 'running', 'failed', 'success']
+const filterOptions = computed(() =>
+  STATUS_VALUES.map((value) => ({ label: t(value === 'success' ? 'tasks.succeeded' : `tasks.${value}`), value })),
+)
 
 // All three filters live in the URL so filtered views are shareable.
 const statusFilter = computed(() => {
@@ -54,23 +53,24 @@ const visibleTasks = computed(() =>
   ),
 )
 
-const columns = [
-  { label: 'Task', key: 'title', class: 'w-1/3' },
-  { label: 'Site', key: 'site' },
-  { label: 'Status', key: 'badge' },
-  { label: 'Duration', key: 'duration' },
-  { label: 'Last run', key: 'timing' },
-]
+const columns = computed(() => [
+  { label: t('tasks.task'), key: 'title', class: 'w-1/3' },
+  { label: t('tasks.site'), key: 'site' },
+  { label: t('tasks.status'), key: 'badge' },
+  { label: t('tasks.duration'), key: 'duration' },
+  { label: t('tasks.lastRun'), key: 'timing' },
+])
+const siteDisplay = (site: string) => site === SERVER_SCOPE ? t('tasks.server') : site
 
 const rows = computed(() =>
   visibleTasks.value.map((task) => ({
     id: task.task_id,
-    title: commandLabel(task.command),
-    site: siteLabel(task),
-    badge: statusConfig(task),
-    duration: taskDuration(task),
-    timing: taskLastRun(task),
-    timingAt: fmtDateTime(task.started_at || task.queued_at),
+    title: commandLabel(task.command, t),
+    site: siteDisplay(siteLabel(task)),
+    badge: statusConfig(task, t),
+    duration: taskDuration(task, t),
+    timing: taskLastRun(task, locale.value),
+    timingAt: fmtDateTime(task.started_at || task.queued_at, locale.value),
   })),
 )
 
@@ -80,10 +80,10 @@ const getRowRoute = (row: { id: string }) => taskDetailRoute(row.id)
 const typeOptions = computed(() => {
   const present = new Set(tasks.value.map(taskType))
   return [
-    { label: 'All types', value: '', icon: 'lucide-shapes' },
+    { label: t('tasks.allTypes'), value: '', icon: 'lucide-shapes' },
     ...TASK_TYPES.filter(
       ({ value }) => value !== 'other' || present.has('other') || typeFilter.value === 'other',
-    ),
+    ).map((option) => ({ ...option, label: t(`tasks.${option.value}`) })),
   ]
 })
 
@@ -93,8 +93,8 @@ const siteOptions = computed(() => {
   const sites = new Set(tasks.value.map(siteLabel))
   if (siteFilter.value) sites.add(siteFilter.value)
   return [
-    { label: 'All sites', value: '' },
-    ...[...sites].sort().map((site) => ({ label: site, value: site })),
+    { label: t('tasks.allSites'), value: '' },
+    ...[...sites].sort().map((site) => ({ label: siteDisplay(site), value: site })),
   ]
 })
 
@@ -158,8 +158,8 @@ onMounted(() => load(statusFilter.value))
         class="ml-auto"
         :size="isMobile ? 'md' : 'sm'"
         icon="lucide-refresh-cw"
-        label="Refresh"
-        tooltip="Refresh"
+        :label="t('tasks.refresh')"
+        :tooltip="t('tasks.refresh')"
         :loading="loading"
         @click="load(statusFilter)"
       />
@@ -188,12 +188,8 @@ onMounted(() => load(statusFilter.value))
     <EmptyState
       v-else
       icon="lucide-list-checks"
-      :title="isFiltered ? 'No matching tasks' : 'No tasks yet'"
-      :description="
-        isFiltered
-          ? 'No background jobs match the filters you have applied.'
-          : 'Background jobs - backups, deploys, migrations and more - appear here as they run.'
-      "
+      :title="t(isFiltered ? 'tasks.noMatching' : 'tasks.noTasks')"
+      :description="t(isFiltered ? 'tasks.noMatchingDesc' : 'tasks.noTasksDesc')"
     />
   </div>
 </template>

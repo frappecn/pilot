@@ -5,6 +5,7 @@ import { relativeTime } from './time.ts'
 export type TaskLike = Partial<TaskPayload>
 
 type StatusTheme = 'blue' | 'green' | 'red' | 'amber' | 'gray'
+type Translate = (key: string, values?: Record<string, string | number>) => string
 
 const STATUS_CONFIG: Record<TaskPayload['status'], { label: string; theme: StatusTheme }> = {
   queued: {
@@ -29,8 +30,10 @@ const STATUS_CONFIG: Record<TaskPayload['status'], { label: string; theme: Statu
   },
 }
 
-export const statusConfig = (task: Pick<TaskPayload, 'status'>) => {
-  return STATUS_CONFIG[task.status] || STATUS_CONFIG.killed
+export const statusConfig = (task: Pick<TaskPayload, 'status'>, t?: Translate) => {
+  const status = Object.hasOwn(STATUS_CONFIG, task.status) ? task.status : 'killed'
+  const config = STATUS_CONFIG[status]
+  return t ? { ...config, label: t(`tasks.${status}`) } : config
 }
 
 export const isTaskActive = (task: TaskLike | null) => {
@@ -150,7 +153,8 @@ export const taskType = (task: Pick<TaskPayload, 'command'>) => {
   return COMMAND_TYPE[task.command] || 'other'
 }
 
-export const commandLabel = (command: string) => {
+export const commandLabel = (command: string, t?: Translate) => {
+  if (t && Object.hasOwn(COMMAND_LABELS, command)) return t(`taskCommands.${command}`)
   return (
     COMMAND_LABELS[command] || command.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
   )
@@ -276,16 +280,16 @@ export const fmtDateTime = (value: string | number | Date | null | undefined, lo
 }
 
 /** A queued task has no duration, so its place in the queue takes that slot. */
-export const taskDuration = (task: TaskLike) => {
+export const taskDuration = (task: TaskLike, t?: Translate) => {
   if (task.status === 'queued') {
-    return task.queue_position ? `#${task.queue_position} in queue` : ''
+    return task.queue_position ? (t?.('tasks.queuePosition', { position: task.queue_position }) ?? `#${task.queue_position} in queue`) : ''
   }
 
   return fmtDuration(task.duration_seconds)
 }
 
-export const taskLastRun = (task: TaskLike & Pick<TaskPayload, 'queued_at'>) => {
-  return relativeTime(task.status === 'queued' ? task.queued_at : task.started_at || task.queued_at)
+export const taskLastRun = (task: TaskLike & Pick<TaskPayload, 'queued_at'>, locale?: string) => {
+  return relativeTime(task.status === 'queued' ? task.queued_at : task.started_at || task.queued_at, locale)
 }
 
 const INPUT_FIELDS: Record<string, { label: string; icon: string }> = {

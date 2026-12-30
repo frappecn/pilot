@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 
 import {
+  commandLabel,
   fmtDuration,
   isTaskActive,
   isTaskCancellable,
@@ -16,10 +17,28 @@ import {
 } from './taskFormat.ts'
 
 import { relativeTime } from './time.ts'
+import { i18n } from '../i18n/index.ts'
+import { messages } from '../i18n/messages.ts'
 
 test('queued tasks have their own presentation', () => {
   assert.equal(statusConfig({ status: 'queued' }).label, 'Queued')
   assert.equal(statusConfig({ status: 'queued' }).theme, 'blue')
+})
+
+test('task translations preserve command, status and scope values used in filters', () => {
+  assert.deepEqual(Object.keys(messages.en.tasks), Object.keys(messages['zh-CN'].tasks))
+  assert.deepEqual(Object.keys(messages.en.taskCommands), Object.keys(messages['zh-CN'].taskCommands))
+  i18n.global.locale.value = 'zh-CN'
+  assert.equal(commandLabel('restore-site', i18n.global.t), '恢复站点')
+  assert.equal(commandLabel('future-command', i18n.global.t), 'Future Command')
+  assert.deepEqual(statusConfig({ status: 'queued' }, i18n.global.t), { label: '排队中', theme: 'blue' })
+  assert.equal(taskDuration({ status: 'queued', queue_position: 3 }, i18n.global.t), '队列中第 3 位')
+  assert.equal(siteLabel({ command: 'migrate', args: { site: 'demo.example.com' } }), 'demo.example.com')
+  assert.equal(siteLabel({ command: 'build', args: {} }), SERVER_SCOPE)
+  i18n.global.locale.value = 'en'
+  for (const command of Object.keys(messages.en.taskCommands)) {
+    assert.equal(commandLabel(command, i18n.global.t), commandLabel(command))
+  }
 })
 
 test('queued and running tasks are active', () => {

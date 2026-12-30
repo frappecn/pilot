@@ -2,6 +2,7 @@
 import { Button, Checkbox, TextInput } from 'frappe-ui'
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import { apiErrorMessage } from '@/api/client'
 import { sitesApi } from '@/api/sites'
 import ActionDialog from '@/components/common/ActionDialog.vue'
@@ -15,10 +16,11 @@ interface Props {
 }
 
 const props = defineProps<Props>()
+const { t } = useI18n()
 
 const siteSubject = computed(() => ({
   label: props.siteName,
-  description: 'Site, database and uploaded files',
+  description: t('siteSettings.subject'),
   icon: 'lucide-globe',
 }))
 
@@ -37,9 +39,9 @@ const confirmMigrate = async () => {
     if (data.operation_id) {
       showMigrate.value = false
       router.push({ name: 'UpdateDetail', params: { operationId: data.operation_id } })
-    } else migrateError.value = apiErrorMessage(data, 'Failed to migrate site.')
+    } else migrateError.value = apiErrorMessage(data, t('siteSettings.migrateFailed'))
   } catch (e) {
-    migrateError.value = errorMessage(e, 'Failed to migrate site.')
+    migrateError.value = errorMessage(e, t('siteSettings.migrateFailed'))
   } finally {
     migrating.value = false
   }
@@ -48,9 +50,9 @@ const confirmMigrate = async () => {
 const DangerActions = [
   {
     key: 'rename',
-    label: 'Rename site',
-    buttonLabel: 'Rename',
-    description: 'Give this site a new name.',
+    label: 'siteSettings.renameSite',
+    buttonLabel: 'siteSettings.rename',
+    description: 'siteSettings.renameDesc',
     action: () => {
       newName.value = ''
       keepOldHostname.value = true
@@ -60,9 +62,9 @@ const DangerActions = [
   },
   {
     key: 'migrate',
-    label: 'Migrate site',
-    buttonLabel: 'Migrate',
-    description: 'Run pending database migrations on this site.',
+    label: 'siteSettings.migrateSite',
+    buttonLabel: 'siteSettings.migrate',
+    description: 'siteSettings.migrateDesc',
     action: () => {
       migrateError.value = ''
       showMigrate.value = true
@@ -70,18 +72,18 @@ const DangerActions = [
   },
   {
     key: 'restore',
-    label: 'Restore site',
-    buttonLabel: 'Restore',
-    description: 'Replace its data with uploaded backup files, another site, or a remote site.',
+    label: 'siteSettings.restoreSite',
+    buttonLabel: 'backup.restore',
+    description: 'siteSettings.restoreDesc',
     action: () => {
       showRestore.value = true
     },
   },
   {
     key: 'reset',
-    label: 'Reset site',
-    buttonLabel: 'Reset',
-    description: 'Wipes the database back to a fresh install. Apps stay; all your data is removed.',
+    label: 'siteSettings.resetSite',
+    buttonLabel: 'siteSettings.reset',
+    description: 'siteSettings.resetDesc',
     action: () => {
       confirmName.value = ''
       resetError.value = ''
@@ -90,9 +92,9 @@ const DangerActions = [
   },
   {
     key: 'drop',
-    label: 'Drop site',
-    buttonLabel: 'Drop',
-    description: `Permanently deletes ${props.siteName} and all its data.`,
+    label: 'siteSettings.dropSite',
+    buttonLabel: 'siteSettings.drop',
+    description: 'siteSettings.dropDesc',
     action: () => {
       confirmName.value = ''
       dropError.value = ''
@@ -110,11 +112,11 @@ const buttonStyle = (key: string) =>
 
 const dangerGroups = [
   {
-    title: 'Advanced',
+    title: 'siteSettings.advanced',
     actions: DangerActions.filter((action) => !deletesData.includes(action.key)),
   },
   {
-    title: 'Deletes data',
+    title: 'siteSettings.deletesData',
     actions: DangerActions.filter((action) => deletesData.includes(action.key)),
   },
 ]
@@ -136,9 +138,9 @@ const confirmRename = async () => {
     if (data.task_id) {
       showRename.value = false
       openTaskDetailPage(router, data.task_id)
-    } else renameError.value = apiErrorMessage(data, 'Failed to rename site.')
+    } else renameError.value = apiErrorMessage(data, t('siteSettings.renameFailed'))
   } catch (e) {
-    renameError.value = errorMessage(e, 'Failed to rename site.')
+    renameError.value = errorMessage(e, t('siteSettings.renameFailed'))
   } finally {
     renaming.value = false
   }
@@ -158,9 +160,9 @@ const confirmReset = async () => {
     if (data.task_id) {
       showReset.value = false
       openTaskDetailPage(router, data.task_id)
-    } else resetError.value = apiErrorMessage(data, 'Failed to reset site.')
+    } else resetError.value = apiErrorMessage(data, t('siteSettings.resetFailed'))
   } catch (e) {
-    resetError.value = errorMessage(e, 'Failed to reset site.')
+    resetError.value = errorMessage(e, t('siteSettings.resetFailed'))
   } finally {
     resetting.value = false
   }
@@ -180,80 +182,80 @@ const confirmDrop = async () => {
       showDrop.value = false
       openTaskDetailPage(router, data.task_id)
     } else {
-      dropError.value = apiErrorMessage(data, 'Failed to drop site.')
+      dropError.value = apiErrorMessage(data, t('siteSettings.dropFailed'))
       dropping.value = false
     }
   } catch (e) {
-    dropError.value = errorMessage(e, 'Failed to drop site.')
+    dropError.value = errorMessage(e, t('siteSettings.dropFailed'))
     dropping.value = false
   }
 }
 </script>
 
 <template>
-  <SettingsCard v-for="group in dangerGroups" :key="group.title" :title="group.title">
+  <SettingsCard v-for="group in dangerGroups" :key="group.title" :title="t(group.title)">
     <div
       v-for="d in group.actions"
       :key="d.key"
       class="flex justify-between items-center gap-x-2.5 py-4"
     >
       <div class="flex flex-col gap-0.5 min-w-0">
-        <p class="font-medium text-ink-gray-8">{{ d.label }}</p>
+        <p class="font-medium text-ink-gray-8">{{ t(d.label) }}</p>
 
         <p class="text-ink-gray-6 text-p-sm line-clamp-2 sm:line-clamp-none">
-          {{ d.description }}
+          {{ t(d.description, { site: siteName }) }}
         </p>
       </div>
 
       <Button v-bind="buttonStyle(d.key)" class="ml-4 shrink-0" @click="d.action">
-        {{ d.buttonLabel || d.label }}
+        {{ t(d.buttonLabel || d.label) }}
       </Button>
     </div>
   </SettingsCard>
 
   <ActionDialog
     v-model:open="showMigrate"
-    title="Migrate Site"
+    :title="t('siteSettings.migrateTitle')"
     :error="migrateError"
-    confirm-label="Migrate"
+    :confirm-label="t('siteSettings.migrate')"
     confirm-theme="red"
     :loading="migrating"
     @confirm="confirmMigrate"
   >
-    <p class="text-ink-gray-6 text-p-sm">The site might go down while this runs.</p>
+    <p class="text-ink-gray-6 text-p-sm">{{ t('siteSettings.migrateWarning') }}</p>
   </ActionDialog>
 
   <RestoreSiteDialog v-model:open="showRestore" :site-name="siteName" />
 
   <ActionDialog
     v-model:open="showRename"
-    title="Rename site"
+    :title="t('siteSettings.renameSite')"
     :error="renameError"
-    confirm-label="Rename"
+    :confirm-label="t('siteSettings.rename')"
     :loading="renaming"
     :disabled="!newName.trim() || newName.trim() === siteName"
     @confirm="confirmRename"
   >
     <TextInput
       v-model="newName"
-      label="New name"
-      description="The site goes offline for a moment while it renames."
+      :label="t('siteSettings.newName')"
+      :description="t('siteSettings.renameWarning')"
       placeholder="prod.example.com"
     />
 
-    <Checkbox v-model="keepOldHostname" :label="`Keep ${siteName} working as well`" />
+    <Checkbox v-model="keepOldHostname" :label="t('siteSettings.keepOld', { site: siteName })" />
   </ActionDialog>
 
   <ActionDialog
     v-model:open="showReset"
-    title="Reset site"
+    :title="t('siteSettings.resetSite')"
     :subject="siteSubject"
     :warning="{
-      title: `This can't be undone.`,
-      message: 'Every record is wiped back to a fresh install. Installed apps stay.',
+      title: t('app.irreversible'),
+      message: t('siteSettings.resetWarning'),
     }"
     :error="resetError"
-    confirm-label="Reset site"
+    :confirm-label="t('siteSettings.resetSite')"
     confirm-theme="red"
     :loading="resetting"
     :disabled="confirmName !== siteName"
@@ -263,7 +265,7 @@ const confirmDrop = async () => {
       <TextInput
         v-model="confirmName"
         :placeholder="siteName"
-        label="Type the site name to confirm"
+        :label="t('siteSettings.confirmName')"
         class="w-full"
       />
     </template>
@@ -271,14 +273,14 @@ const confirmDrop = async () => {
 
   <ActionDialog
     v-model:open="showDrop"
-    title="Drop site"
+    :title="t('siteSettings.dropSite')"
     :subject="siteSubject"
     :warning="{
-      title: `This can't be undone.`,
-      message: 'The database and all files go. Existing backups are kept for 30 days.',
+      title: t('app.irreversible'),
+      message: t('siteSettings.dropWarning'),
     }"
     :error="dropError"
-    confirm-label="Drop site"
+    :confirm-label="t('siteSettings.dropSite')"
     confirm-theme="red"
     :loading="dropping"
     :disabled="confirmName !== siteName"
@@ -288,11 +290,11 @@ const confirmDrop = async () => {
       <TextInput
         v-model="confirmName"
         :placeholder="siteName"
-        label="Type the site name to confirm"
+        :label="t('siteSettings.confirmName')"
         class="w-full"
       />
 
-      <Checkbox v-model="takeBackup" label="Take a backup before dropping" />
+      <Checkbox v-model="takeBackup" :label="t('siteSettings.takeBackup')" />
     </template>
   </ActionDialog>
 </template>

@@ -151,3 +151,14 @@ test('config metadata translates every known key while retaining raw values and 
   assert.match(i18n.global.t('config.writeOnly'), /不会显示/)
   i18n.global.locale.value = 'en'
 })
+
+test('site settings retain destructive warnings, backup retention and domain text', () => {
+  assert.deepEqual(Object.keys(messages.en.siteSettings), Object.keys(messages['zh-CN'].siteSettings))
+  i18n.global.locale.value = 'zh-CN'
+  assert.equal(i18n.global.t('siteSettings.dropDesc', { site: 'demo.example.com' }), '永久删除 demo.example.com 及其所有数据。')
+  assert.match(i18n.global.t('siteSettings.dropWarning'), /数据库及所有文件将被删除.*30 天/)
+  assert.match(i18n.global.t('siteSettings.resetWarning'), /记录将被清除.*应用仍会保留/)
+  assert.match(i18n.global.t('siteSettings.migrateWarning'), /中断服务/)
+  assert.equal(i18n.global.t('siteSettings.keepOld', { site: 'demo.example.com' }), '同时保留 demo.example.com 的访问')
+  i18n.global.locale.value = 'en'
+})

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ErrorMessage, Switch } from 'frappe-ui'
 import { ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import SettingsCard from '@/components/sites/settings/SettingsCard.vue'
 
@@ -21,28 +22,29 @@ interface GeneralSetting {
 }
 
 const props = defineProps<Props>()
+const { t } = useI18n()
 
 const { site, reload } = useSite(props.siteName)
 
 const GeneralSettings: GeneralSetting[] = [
   {
     key: 'maintenance_mode',
-    label: 'Maintenance mode',
-    description: 'Visitors see a "back soon" page while you work.',
+    label: 'siteSettings.maintenanceMode',
+    description: 'siteSettings.maintenanceModeDesc',
     get: (c) => !!c?.maintenance_mode,
     toValue: (v) => (v ? 1 : 0),
   },
   {
     key: 'pause_scheduler',
-    label: 'Background jobs',
-    description: 'Scheduled emails, reports and automations.',
+    label: 'overview.backgroundJobs',
+    description: 'siteSettings.jobsDesc',
     get: (c) => !c?.pause_scheduler,
     toValue: (v) => (v ? 0 : 1),
   },
   {
     key: 'developer_mode',
-    label: 'Developer mode',
-    description: 'Lets developers customise doctypes on this site.',
+    label: 'siteSettings.developerMode',
+    description: 'siteSettings.developerModeDesc',
     get: (c) => !!c?.developer_mode,
     toValue: (v) => (v ? 1 : 0),
   },
@@ -60,7 +62,7 @@ const toggle = async (s: GeneralSetting, value: boolean) => {
     await sitesApi.configuration.update(props.siteName, { [s.key]: s.toValue(value) })
     await reload()
   } catch (e) {
-    error.value = errorMessage(e, 'Failed to update.')
+    error.value = errorMessage(e, t('siteSettings.updateFailed'))
   } finally {
     savingKey.value = null
   }
@@ -68,15 +70,15 @@ const toggle = async (s: GeneralSetting, value: boolean) => {
 </script>
 
 <template>
-  <SettingsCard title="General">
+  <SettingsCard :title="t('siteSettings.general')">
     <div
       v-for="s in GeneralSettings"
       :key="s.key"
       class="flex justify-between items-center gap-x-2.5 py-4"
     >
       <div class="flex flex-col gap-0.5 min-w-0">
-        <p class="font-medium text-ink-gray-8">{{ s.label }}</p>
-        <p class="text-ink-gray-6 text-p-sm">{{ s.description }}</p>
+        <p class="font-medium text-ink-gray-8">{{ t(s.label) }}</p>
+        <p class="text-ink-gray-6 text-p-sm">{{ t(s.description) }}</p>
       </div>
 
       <Switch

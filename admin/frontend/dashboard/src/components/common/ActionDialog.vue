@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import { Button, type ButtonProps, Dialog, type DialogSize, ErrorMessage } from 'frappe-ui'
+import { useI18n } from 'vue-i18n'
 
 import AppIcon from '@/components/apps/AppIcon.vue'
+
+const { t } = useI18n()
 
 // `icon` picks a lucide tile, otherwise the app logo is used via { name, logo }.
 interface ActionSubject {
@@ -39,7 +42,6 @@ withDefaults(defineProps<Props>(), {
   warning: null,
   error: '',
   confirmTheme: 'gray',
-  cancelLabel: 'Cancel',
   loading: false,
   disabled: false,
   hideActions: false,
@@ -112,7 +114,7 @@ const emit = defineEmits(['confirm'])
     <template v-if="!hideActions" #actions>
       <div class="flex justify-end gap-2">
         <Button variant="subtle" :disabled="loading" @click="open = false">
-          {{ cancelLabel }}
+          {{ cancelLabel ?? t('sites.cancel') }}
         </Button>
         <Button
           variant="solid"

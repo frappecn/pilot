@@ -68,3 +68,13 @@ test('site details preserve app and site identifiers in translated notices', () 
   assert.equal(i18n.global.t('siteDetail.uninstalled', values), '已从 demo.example.com 卸载 ERPNext')
   i18n.global.locale.value = 'en'
 })
+
+test('clone dialog includes both safety warnings and explicit paused states', () => {
+  assert.deepEqual(Object.keys(messages.en.clone), Object.keys(messages['zh-CN'].clone))
+  i18n.global.locale.value = 'zh-CN'
+  assert.match(i18n.global.t('clone.sameBenchWarning'), /共享应用代码/)
+  assert.match(i18n.global.t('clone.otherBenchWarning'), /支持复制过来的数据库/)
+  assert.equal(i18n.global.t('clone.schedulerPaused'), '调度器已暂停')
+  assert.equal(i18n.global.t('clone.mailDisabled'), '已禁用外发邮件')
+  i18n.global.locale.value = 'en'
+})

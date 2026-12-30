@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Badge, Combobox, FormControl, Skeleton } from 'frappe-ui'
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { benchesApi } from '@/api/benches'
 import { apiErrorMessage, hasApiError } from '@/api/client'
 import { sitesApi } from '@/api/sites'
@@ -15,6 +16,7 @@ import { toSentenceCase } from '@/utils/format'
 const props = defineProps<{ kind: 'bench' | 'site'; source: string }>()
 const open = defineModel<boolean>({ default: false })
 const emit = defineEmits<{ started: [taskId: string] }>()
+const { t } = useI18n()
 const { session } = useSession()
 const { registry, titleMap, load: loadAppRegistry } = useAppRegistry()
 const name = ref('')
@@ -36,7 +38,7 @@ const appTitle = (app: CloneApp) => titleMap.value[app.name] || toSentenceCase(a
 const marketplaceBranch = (app: string) =>
   registry.value.find((entry) => entry.name === app)?.branch || ''
 const isSite = computed(() => props.kind === 'site')
-const title = computed(() => (isSite.value ? 'Clone site' : 'Clone bench'))
+const title = computed(() => t(isSite.value ? 'siteDetail.clone' : 'clone.bench'))
 const sameBench = computed(() => targetBench.value === session.benchName)
 const canSubmit = computed(
   () =>
@@ -45,20 +47,20 @@ const canSubmit = computed(
     (isSite.value || (appsLoaded.value && apps.value.every((app) => appBranches.value[app.name]))),
 )
 
-const fetchingItem = {
-  label: 'Fetching branches…',
+const fetchingItem = computed(() => ({
+  label: t('clone.fetchingBranches'),
   value: '',
   icon: 'lucide-loader-circle animate-spin',
   disabled: true,
-}
+}))
 
 const branchItems = (app: string) => {
   const branches = (branchOptions.value[app] || [appBranches.value[app]]).map((branch) => ({
-    label: branch === 'current' ? 'Local copy' : branch,
+    label: branch === 'current' ? t('clone.localCopy') : branch,
     value: branch,
   }))
 
-  return branchLoading.value[app] ? [fetchingItem, ...branches] : branches
+  return branchLoading.value[app] ? [fetchingItem.value, ...branches] : branches
 }
 
 const loadBranches = async (app: string) => {
@@ -71,13 +73,13 @@ const loadBranches = async (app: string) => {
     const result = await benchesApi.cloneAppBranches(props.source, app)
 
     if (!open.value) return
-    if (hasApiError(result)) throw new Error(apiErrorMessage(result, 'Could not load branches'))
+    if (hasApiError(result)) throw new Error(apiErrorMessage(result, t('clone.loadBranchesFailed')))
 
     appBranches.value[app] ||= result.default_branch
     branchOptions.value[app] = result.branches
   } catch (caught) {
     if (!open.value) return
-    branchErrors.value[app] = errorMessage(caught, 'Could not load branches')
+    branchErrors.value[app] = errorMessage(caught, t('clone.loadBranchesFailed'))
     appBranches.value[app] ||= 'current'
     branchOptions.value[app] = [appBranches.value[app]]
   } finally {
@@ -114,7 +116,7 @@ watch(
         const [result] = await Promise.all([benchesApi.cloneApps(props.source), loadAppRegistry()])
 
         if (stale) return
-        if (hasApiError(result)) throw new Error(apiErrorMessage(result, 'Could not load apps'))
+        if (hasApiError(result)) throw new Error(apiErrorMessage(result, t('clone.loadAppsFailed')))
 
         apps.value = result.apps
         appBranches.value = Object.fromEntries(
@@ -128,7 +130,7 @@ watch(
       if (!stale)
         error.value = errorMessage(
           caught,
-          isSite.value ? 'Could not load destination benches' : 'Could not load apps',
+          t(isSite.value ? 'clone.loadDestinationFailed' : 'clone.loadAppsFailed'),
         )
     } finally {
       if (!stale) loading.value = false
@@ -145,12 +147,12 @@ const submit = async () => {
     const result = isSite.value
       ? await sitesApi.clone(props.source, name.value.trim(), targetBench.value)
       : await benchesApi.clone(props.source, name.value.trim(), 'default', appBranches.value)
-    if (hasApiError(result)) throw new Error(apiErrorMessage(result, 'Could not start clone'))
-    if (!result.task_id) throw new Error('The server did not return a clone task')
+    if (hasApiError(result)) throw new Error(apiErrorMessage(result, t('clone.startFailed')))
+    if (!result.task_id) throw new Error(t('clone.noTask'))
     open.value = false
     emit('started', result.task_id)
   } catch (caught) {
-    error.value = errorMessage(caught, 'Could not start clone')
+    error.value = errorMessage(caught, t('clone.startFailed'))
   } finally {
     submitting.value = false
   }
@@ -162,22 +164,22 @@ const submit = async () => {
     v-model:open="open"
     :title="title"
     :error="error"
-    confirm-label="Clone"
+    :confirm-label="t('clone.clone')"
     :loading="submitting"
     :disabled="!canSubmit"
     @confirm="submit"
   >
     <p class="text-ink-gray-6 text-p-sm">
       {{ isSite
-          ? 'Create a fresh copy of this site for testing or UAT.'
-          : 'Copy this bench’s apps and dependencies into a new bench.' }}
+          ? t('clone.siteDescription')
+          : t('clone.benchDescription') }}
     </p>
 
     <FormControl
       v-if="isSite"
       v-model="targetBench"
       type="select"
-      label="Destination bench"
+      :label="t('clone.destination')"
       :options="benches.map((value) => ({ label: value, value }))"
       :disabled="loading || submitting"
     />
@@ -195,8 +197,8 @@ const submit = async () => {
       <FormControl
         v-model="name"
         class="flex-1 min-w-0"
-        :placeholder="isSite ? 'New site name' : 'New bench name'"
-        :aria-label="isSite ? 'New site name' : 'New bench name'"
+        :placeholder="t(isSite ? 'clone.newSiteName' : 'clone.newBenchName')"
+        :aria-label="t(isSite ? 'clone.newSiteName' : 'clone.newBenchName')"
         :disabled="submitting"
         autofocus
         @keydown.enter="submit"
@@ -206,7 +208,7 @@ const submit = async () => {
     <div v-if="!isSite">
       <div class="flex items-center gap-3 mb-2 text-ink-gray-6 text-sm">
         <p class="flex-1">
-          Apps
+          {{ t('sites.apps') }}
           <span v-if="appsLoaded" class="text-ink-gray-5">· {{ apps.length }}</span>
         </p>
 
@@ -214,7 +216,7 @@ const submit = async () => {
           :class="{ 'gap-1.5 before:size-3.5 before:animate-spin before:lucide-loader-circle': fetchingBranches }"
           class="flex items-center w-40 shrink-0"
         >
-          {{ fetchingBranches ? 'Fetching branches…' : 'Branch' }}
+          {{ t(fetchingBranches ? 'clone.fetchingBranches' : 'clone.branch') }}
         </p>
       </div>
 
@@ -227,7 +229,7 @@ const submit = async () => {
       </ul>
 
       <p v-else-if="appsLoaded && !apps.length" class="text-ink-gray-5 text-p-sm">
-        No apps installed.
+        {{ t('clone.noApps') }}
       </p>
 
       <ul
@@ -244,8 +246,8 @@ const submit = async () => {
             v-if="appBranches[app.name]"
             v-model="appBranches[app.name]"
             class="w-40 shrink-0"
-            placeholder="Search branches…"
-            :empty-text="branchErrors[app.name] || 'No matching branch.'"
+            :placeholder="t('clone.searchBranches')"
+            :empty-text="branchErrors[app.name] || t('clone.noBranch')"
             :disabled="submitting"
             :options="branchItems(app.name)"
             @update:open="(isOpen: boolean) => isOpen && loadBranches(app.name)"
@@ -268,20 +270,20 @@ const submit = async () => {
       <p
         class="flex items-start gap-2 before:mt-0.5 before:size-4 before:shrink-0 before:lucide-database"
       >
-        A separate database, credentials and copy of public and private files.
+        {{ t('clone.databaseWarning') }}
       </p>
 
       <p
         class="flex items-start gap-2 before:mt-0.5 before:size-4 before:shrink-0 before:lucide-code"
       >
         {{ sameBench
-            ? 'App code is shared with the source. Clone the bench first to test code changes independently.'
-            : 'Uses the destination bench’s app code. Its apps must support the copied database.' }}
+            ? t('clone.sameBenchWarning')
+            : t('clone.otherBenchWarning') }}
       </p>
 
       <div class="flex flex-wrap gap-2">
-        <Badge label="Scheduler paused" theme="amber" />
-        <Badge label="Outgoing mail disabled" theme="gray" />
+        <Badge :label="t('clone.schedulerPaused')" theme="amber" />
+        <Badge :label="t('clone.mailDisabled')" theme="gray" />
       </div>
     </div>
   </ActionDialog>

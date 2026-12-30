@@ -10,6 +10,7 @@ import {
   toast,
 } from 'frappe-ui'
 import { computed, h, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import { apiErrorMessage, hasApiError } from '@/api/client'
 import { settingsApi } from '@/api/settings'
@@ -17,6 +18,7 @@ import ProviderLogo from '@/components/icons/ProviderLogo.vue'
 import type { LLMProviderOption } from '@/types/settings'
 import { errorMessage } from '@/utils/error'
 
+const { t } = useI18n()
 const loading = ref(true)
 const saving = ref(false)
 const disconnecting = ref(false)
@@ -52,7 +54,7 @@ const modelOptions = computed(() => models.value.map((m) => ({ label: m, value: 
 const hasApiBase = computed(() => Boolean(apiBase.value.trim()))
 const apiBaseError = computed(() => {
   if (!provider.value || !needsApiBase.value || hasApiBase.value) return ''
-  return `${providerLabel.value} needs the endpoint of your server, e.g. http://your-host:8000/v1`
+  return t('llmSettings.apiBaseError', { provider: providerLabel.value, example: 'http://your-host:8000/v1' })
 })
 
 // Connect stays dead until every required field is filled.
@@ -65,17 +67,17 @@ const canSave = computed(
 )
 
 const modelPlaceholder = computed(() => {
-  if (!provider.value) return 'Select a provider first'
-  if (needsApiBase.value && !hasApiBase.value) return 'Enter the API base URL to load models'
-  if (!models.value.length && !hasApiKey.value) return 'Enter the API key to load models'
-  return 'Search models…'
+  if (!provider.value) return t('llmSettings.selectProvider')
+  if (needsApiBase.value && !hasApiBase.value) return t('llmSettings.enterBase')
+  if (!models.value.length && !hasApiKey.value) return t('llmSettings.enterKey')
+  return t('llmSettings.searchModels')
 })
 // An empty picklist with no key entered is a missing key - say so.
 const modelsHint = computed(() => {
   if (!provider.value || modelsLoading.value || models.value.length) return ''
   if (needsApiBase.value && !hasApiBase.value) return ''
   if (hasApiKey.value) return ''
-  return `Enter the ${providerLabel.value} API key above to load models.`
+  return t('llmSettings.keyHint', { provider: providerLabel.value })
 })
 
 const fetchModels = async (providerValue: string) => {
@@ -92,10 +94,10 @@ const fetchModels = async (providerValue: string) => {
       apiKey.value.trim(),
       apiBase.value.trim(),
     )
-    if (hasApiError(result)) modelsError.value = apiErrorMessage(result, 'Could not load models.')
+    if (hasApiError(result)) modelsError.value = apiErrorMessage(result, t('llmSettings.loadFailed'))
     else models.value = result || []
   } catch (e) {
-    modelsError.value = errorMessage(e, 'Could not load models.')
+    modelsError.value = errorMessage(e, t('llmSettings.loadFailed'))
   } finally {
     modelsLoading.value = false
   }
@@ -148,10 +150,10 @@ const save = async () => {
       },
     })
     apiKey.value = ''
-    toast.success('AI assistant settings saved')
+    toast.success(t('llmSettings.saved'))
     await load()
   } catch (e) {
-    error.value = errorMessage(e, 'Could not save AI assistant settings.')
+    error.value = errorMessage(e, t('llmSettings.saveFailed'))
   } finally {
     saving.value = false
   }
@@ -170,9 +172,9 @@ const disconnect = async () => {
     apiKeySet.value = false
     models.value = []
     modelsError.value = ''
-    toast.success('AI assistant disconnected')
+    toast.success(t('llmSettings.disconnected'))
   } catch (e) {
-    toast.error(errorMessage(e, 'Could not disconnect the AI assistant.'))
+    toast.error(errorMessage(e, t('llmSettings.disconnectFailed')))
   } finally {
     disconnecting.value = false
   }
@@ -190,13 +192,12 @@ onMounted(load)
     <Alert
       v-if="!connected"
       theme="blue"
-      title="Why connect an AI assistant?"
+      :title="t('llmSettings.why')"
       :dismissible="false"
     >
       <template #description>
         <p class="text-ink-gray-6 text-p-sm">
-          Connect any LLM provider supported by litellm to power assistant features, like explaining
-          migration and task errors from the logs.
+          {{ t('llmSettings.whyDesc') }}
         </p>
       </template>
     </Alert>
@@ -206,37 +207,37 @@ onMounted(load)
       class="flex sm:flex-row flex-col sm:justify-between sm:items-center gap-3"
     >
       <div>
-        <p class="text-base-medium text-ink-gray-8">Connected to {{ providerLabel }}</p>
-        <p class="text-ink-gray-5 text-p-sm">Model {{ model || '—' }} · API key set</p>
+        <p class="text-base-medium text-ink-gray-8">{{ t('llmSettings.connected', { provider: providerLabel }) }}</p>
+        <p class="text-ink-gray-5 text-p-sm">{{ t('llmSettings.modelSummary', { model: model || '—' }) }}</p>
       </div>
 
-      <Button theme="red" :loading="disconnecting" @click="disconnect">Disconnect</Button>
+      <Button theme="red" :loading="disconnecting" @click="disconnect">{{ t('llmSettings.disconnect') }}</Button>
     </div>
 
     <div class="space-y-4">
       <div class="gap-4 grid sm:grid-cols-2">
         <Combobox
-          label="Provider"
+          :label="t('llmSettings.provider')"
           required
           :options="providerOptions"
           :model-value="provider"
-          placeholder="Search providers…"
+          :placeholder="t('llmSettings.searchProviders')"
           @update:model-value="onProviderSelect"
         />
 
         <TextInput
-          label="API Key"
+          :label="t('llmSettings.apiKey')"
           required
           type="password"
           autocomplete="new-password"
           v-model="apiKey"
-          :placeholder="apiKeySet ? '********' : 'Provider API key'"
+          :placeholder="apiKeySet ? '********' : t('llmSettings.providerKey')"
         />
       </div>
 
       <div v-if="needsApiBase" class="space-y-1.5">
         <TextInput
-          label="API Base URL"
+          :label="t('llmSettings.apiBase')"
           required
           v-model="apiBase"
           placeholder="http://your-host:8000/v1"
@@ -246,14 +247,14 @@ onMounted(load)
 
       <TextInput
         v-if="freeTextModel"
-        label="Model"
+        :label="t('llmSettings.model')"
         required
         v-model="model"
-        placeholder="Your served model name"
+        :placeholder="t('llmSettings.servedModel')"
       />
       <div v-else class="space-y-1.5">
         <Combobox
-          label="Model"
+          :label="t('llmSettings.model')"
           required
           :options="modelOptions"
           :model-value="model"
@@ -266,27 +267,27 @@ onMounted(load)
       </div>
 
       <Textarea
-        label="System Prompt"
+        :label="t('llmSettings.systemPrompt')"
         v-model="systemPrompt"
         :rows="6"
-        placeholder="Instructions sent with every request"
+        :placeholder="t('llmSettings.systemPromptHint')"
       />
 
       <div class="gap-4 grid sm:grid-cols-2">
         <TextInput
           v-if="!needsApiBase"
-          label="API Base URL"
+          :label="t('llmSettings.apiBase')"
           v-model="apiBase"
-          placeholder="Leave blank to use the provider default"
+          :placeholder="t('llmSettings.baseDefault')"
         />
 
-        <TextInput label="Max Tokens" type="number" v-model="maxTokens" placeholder="4096" />
+        <TextInput :label="t('llmSettings.maxTokens')" type="number" v-model="maxTokens" placeholder="4096" />
       </div>
 
       <ErrorMessage v-if="error" :message="error" />
       <div class="flex justify-end">
         <Button variant="solid" :loading="saving" :disabled="!canSave" @click="save">
-          {{ connected ? 'Update' : 'Connect' }}
+          {{ t(connected ? 'llmSettings.update' : 'llmSettings.connect') }}
         </Button>
       </div>
     </div>

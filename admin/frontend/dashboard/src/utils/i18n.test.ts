@@ -322,3 +322,12 @@ test('mail and notification translations preserve event IDs, headers and validat
   assert.equal(i18n.global.t('webhookEvents.site_restored'), '站点已恢复')
   i18n.global.locale.value = 'en'
 })
+
+test('AI settings retain provider, model and endpoint values in translated hints', () => {
+  assert.deepEqual(Object.keys(messages.en.llmSettings), Object.keys(messages['zh-CN'].llmSettings))
+  i18n.global.locale.value = 'zh-CN'
+  assert.match(i18n.global.t('llmSettings.apiBaseError', { provider: 'LocalAI', example: 'http://your-host:8000/v1' }), /LocalAI.*http:\/\/your-host:8000\/v1/)
+  assert.match(i18n.global.t('llmSettings.modelSummary', { model: 'llama3.1' }), /llama3\.1.*API 密钥已设置/)
+  assert.match(i18n.global.t('llmSettings.whyDesc'), /litellm.*日志/)
+  i18n.global.locale.value = 'en'
+})

@@ -1,23 +1,8 @@
 import { watch } from 'vue'
 import { createI18n } from 'vue-i18n'
 import { messages } from './messages.ts'
-
-export type Locale = keyof typeof messages
-export const localeStorageKey = 'pilot-language'
-
-export function resolveLocale(stored?: string | null, preferred?: string): Locale {
-  if (stored === 'en' || stored === 'zh-CN') return stored
-  return preferred?.toLowerCase().split('-')[0] === 'zh' ? 'zh-CN' : 'en'
-}
-
-function savedLocale() {
-  if (!globalThis.document) return null
-  try {
-    return globalThis.localStorage?.getItem(localeStorageKey)
-  } catch {
-    return null
-  }
-}
+import { localeStorageKey, resolveLocale, savedLocale } from '../../../src/locale.ts'
+export { localeStorageKey, resolveLocale, type Locale } from '../../../src/locale.ts'
 
 export const i18n = createI18n({
   legacy: false,

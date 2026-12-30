@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { dialog } from 'frappe-ui'
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import FileIcon from '@/components/FileIcon.vue'
 import { useContextMenu } from '@/composables/useContextMenu'
@@ -8,6 +9,7 @@ import { HAS_GIT } from '@/scope'
 import { type Tab, useEditorStore } from '@/stores/editor'
 
 const emit = defineEmits<{ 'focus-files': [] }>()
+const { t: tr } = useI18n()
 
 const store = useEditorStore()
 const { open } = useContextMenu()
@@ -32,23 +34,23 @@ const close = (t: Tab) => {
   }
 
   dialog.danger({
-    title: 'Discard changes',
-    message: `Discard unsaved changes to ${t.name}?`,
-    confirmLabel: 'Discard',
+    title: tr('editor.discard'),
+    message: tr('editor.discardMsg', { name: t.name }),
+    confirmLabel: tr('editor.discardButton'),
     onConfirm: () => store.close(t.path),
   })
 }
 
 const tabMenu = (e: MouseEvent | Touch, t: Tab) =>
   open(e, [
-    { label: 'Close', icon: 'lucide-x', action: () => close(t) },
+    { label: tr('editor.close'), icon: 'lucide-x', action: () => close(t) },
     {
-      label: 'Close Others',
+      label: tr('editor.closeOthers'),
       icon: 'lucide-chevrons-left',
       action: () => store.closeOthers(t.path),
     },
-    { label: 'Close Saved', icon: 'lucide-check', action: () => store.closeSaved() },
-    { label: 'Close All', icon: 'lucide-x-square', action: () => store.closeAll() },
+    { label: tr('editor.closeSaved'), icon: 'lucide-check', action: () => store.closeSaved() },
+    { label: tr('editor.closeAll'), icon: 'lucide-x-square', action: () => store.closeAll() },
   ])
 
 const onTouchStart = (e: TouchEvent, t: Tab) => {
@@ -111,7 +113,7 @@ const onTabClick = (t: Tab) => {
           <span
             v-if="t.dirty"
             class="h-2 w-2 rounded-full bg-surface-amber-7 group-hover:hidden"
-            title="Unsaved changes"
+            :title="tr('editor.unsaved')"
           ></span>
           <span
             class="lucide-x h-3 w-3 text-current"
@@ -127,33 +129,33 @@ const onTabClick = (t: Tab) => {
         class="rounded-5 px-2 py-1 text-xs-medium text-ink-amber-5 sm:hidden"
         @click="store.save(store.active.path)"
       >
-        Save
+        {{ tr('editor.save') }}
       </button>
       <span
         v-if="dirtyCount && !store.autosave"
         class="hidden items-center gap-1 text-xs text-ink-amber-5 sm:flex"
-        :title="`${dirtyCount} unsaved file(s)`"
+        :title="tr('editor.unsavedCount', { count: dirtyCount })"
       >
         <span class="h-2 w-2 rounded-full bg-surface-amber-7"></span>
         {{ dirtyCount }}
-        unsaved
+        {{ tr('editor.unsavedShort') }}
       </span>
       <button
         class="rounded-5 px-1.5 py-1 text-xs"
         :class="store.autosave ? 'text-ink-green-5' : 'text-ink-gray-5 hover:text-ink-gray-8'"
-        :title="store.autosave ? 'Auto-save on' : 'Auto-save off'"
+        :title="tr(store.autosave ? 'editor.autoSaveOn' : 'editor.autoSaveOff')"
         @click="store.toggleAutosave()"
       >
-        Auto-save
+        {{ tr('editor.autoSave') }}
       </button>
       <button
         v-if="HAS_GIT"
         class="rounded-5 px-1.5 py-1 text-xs"
         :class="store.blame ? 'text-ink-green-5' : 'text-ink-gray-5 hover:text-ink-gray-8'"
-        :title="store.blame ? 'Blame on' : 'Blame off'"
+        :title="tr(store.blame ? 'editor.blameOn' : 'editor.blameOff')"
         @click="store.toggleBlame()"
       >
-        Blame
+        {{ tr('editor.blame') }}
       </button>
     </div>
   </div>

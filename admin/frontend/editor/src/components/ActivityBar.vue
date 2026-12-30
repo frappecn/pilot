@@ -1,14 +1,16 @@
 <script setup lang="ts">
 import { HAS_GIT } from '@/scope'
+import { useI18n } from 'vue-i18n'
+const { t } = useI18n()
 
 withDefaults(defineProps<{ active?: string; gitCount?: number }>(), { gitCount: 0 })
 
 defineEmits<{ select: [id: string] }>()
 
 const items = [
-  { id: 'files', icon: 'lucide-file', title: 'Explorer', label: 'Files' },
-  { id: 'search', icon: 'lucide-search', title: 'Search', label: 'Search' },
-  { id: 'git', icon: 'lucide-git-branch', title: 'Source Control', label: 'Git' },
+  { id: 'files', icon: 'lucide-file', title: 'editor.explorer' },
+  { id: 'search', icon: 'lucide-search', title: 'editor.search' },
+  { id: 'git', icon: 'lucide-git-branch', title: 'editor.sourceControl' },
 ].filter((it) => HAS_GIT || it.id !== 'git')
 </script>
 
@@ -24,7 +26,8 @@ const items = [
         'text-ink-gray-9': active === it.id,
         'text-ink-gray-5 hover:text-ink-gray-8': active !== it.id,
       }"
-      :title="it.title"
+      :title="t(it.title)"
+      :aria-label="t(it.title)"
       @click="$emit('select', it.id)"
     >
       <span

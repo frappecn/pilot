@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+const { t } = useI18n()
 
 import { HAS_GIT } from '@/scope'
 
@@ -31,10 +33,10 @@ const emit = defineEmits<{
 const open = ref(false)
 
 const allItems: Item[] = [
-  { id: 'files', icon: 'lucide-folder', label: 'Explorer', kind: 'panel' },
-  { id: 'search', icon: 'lucide-search', label: 'Search', kind: 'panel' },
-  { id: 'git', icon: 'lucide-git-branch', label: 'Source Control', kind: 'panel' },
-  { id: 'goto', icon: 'lucide-file-text', label: 'Go to File', kind: 'command' },
+  { id: 'files', icon: 'lucide-folder', label: 'editor.explorer', kind: 'panel' },
+  { id: 'search', icon: 'lucide-search', label: 'editor.search', kind: 'panel' },
+  { id: 'git', icon: 'lucide-git-branch', label: 'editor.sourceControl', kind: 'panel' },
+  { id: 'goto', icon: 'lucide-file-text', label: 'editor.goTo', kind: 'command' },
 ]
 
 const items = allItems.filter((it) => HAS_GIT || it.id !== 'git')
@@ -100,7 +102,7 @@ const choose = (it: Item) => {
           <span class="lucide-type mr-1 h-3.5 w-3.5 text-ink-gray-4"></span>
           <button
             class="flex h-8 w-8 items-center justify-center rounded-full text-ink-gray-6 hover:bg-surface-gray-2"
-            aria-label="Decrease font size"
+            :aria-label="t('editor.decrease')"
             @click="$emit('font', -1)"
           >
             <span class="lucide-minus h-4 w-4 text-current"></span>
@@ -110,7 +112,7 @@ const choose = (it: Item) => {
           >
           <button
             class="flex h-8 w-8 items-center justify-center rounded-full text-ink-gray-6 hover:bg-surface-gray-2"
-            aria-label="Increase font size"
+            :aria-label="t('editor.increase')"
             @click="$emit('font', 1)"
           >
             <span class="lucide-plus h-4 w-4 text-current"></span>
@@ -119,7 +121,7 @@ const choose = (it: Item) => {
         <button
           class="flex h-11 w-11 items-center justify-center rounded-full shadow-lg ring-1 ring-outline-gray-2"
           :class="editable ? 'fab-solid' : 'bg-panel text-ink-gray-7'"
-          :aria-label="editable ? 'Switch to read-only' : 'Enable editing'"
+          :aria-label="t(editable ? 'editor.readOnly' : 'editor.enableEdit')"
           @click="$emit('toggle-edit')"
         >
           <span
@@ -141,8 +143,8 @@ const choose = (it: Item) => {
         class="petal absolute bottom-1 right-1 flex h-12 w-12 items-center justify-center rounded-full shadow-lg ring-1 ring-outline-gray-2"
         :class="active === it.id ? 'fab-solid' : 'bg-panel text-ink-gray-7'"
         :style="petalStyle(i)"
-        :aria-label="it.label"
-        :title="it.label"
+        :aria-label="t(it.label)"
+        :title="t(it.label)"
         @click="choose(it)"
       >
         <span :class="it.icon" class="h-5 w-5 text-current"></span>
@@ -156,7 +158,7 @@ const choose = (it: Item) => {
 
       <button
         class="fab-solid relative flex h-14 w-14 items-center justify-center rounded-full shadow-xl transition-transform active:scale-95"
-        :aria-label="open ? 'Close menu' : 'Open menu'"
+        :aria-label="t(open ? 'editor.closeMenu' : 'editor.openMenu')"
         @click="open = !open"
       >
         <span

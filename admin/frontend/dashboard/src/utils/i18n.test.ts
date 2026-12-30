@@ -3,6 +3,8 @@ import test from 'node:test'
 import { readFileSync } from 'node:fs'
 import { i18n, resolveLocale } from '../i18n/index.ts'
 import { messages } from '../i18n/messages.ts'
+import { messages as editorMessages } from '../../../editor/src/i18n/messages.ts'
+import { localeStorageKey } from '../../../src/locale.ts'
 import { navigationLabel } from '../i18n/navigation.ts'
 import { relativeTime } from './time.ts'
 import { activityLabel } from './activity.ts'
@@ -19,6 +21,13 @@ test('honors explicit language and defaults to browser preference or English', (
   assert.equal(resolveLocale('zh-CN', 'en-US'), 'zh-CN')
   assert.equal(resolveLocale(null, 'zh-TW'), 'zh-CN')
   assert.equal(resolveLocale('invalid', 'fr'), 'en')
+})
+
+test('editor and dashboard use the same locale preference and preserve unsaved-file warning', () => {
+  assert.equal(localeStorageKey, 'pilot-language')
+  assert.deepEqual(Object.keys(editorMessages.en.editor), Object.keys(editorMessages['zh-CN'].editor))
+  assert.match(editorMessages['zh-CN'].editor.discardMsg.replace('{name}', 'site_config.json'), /site_config\.json.*未保存/)
+  assert.equal(editorMessages['zh-CN'].editor.readOnly, '切换至只读')
 })
 
 test('login translations have matching keys and switch without reloading', () => {

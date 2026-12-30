@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import { filesApi } from '@/api/files'
 import FileIcon from '@/components/FileIcon.vue'
@@ -8,6 +9,7 @@ import { useQuickOpen } from '@/composables/useQuickOpen'
 import { useEditorStore } from '@/stores/editor'
 import { baseName, dirName } from '@/utils'
 
+const { t } = useI18n()
 const editor = useEditorStore()
 const { state, close } = useQuickOpen()
 
@@ -121,7 +123,7 @@ watch(
       <input
         ref="input"
         v-model="query"
-        placeholder="Search files by name…"
+        :placeholder="t('editor.searchName')"
         class="min-w-0 flex-1 border-0 bg-transparent text-sm text-ink-gray-8 outline-none focus:ring-0"
         @keydown.down.prevent="move(1)"
         @keydown.up.prevent="move(-1)"
@@ -148,7 +150,7 @@ watch(
         <span class="ed-path">{{ dirName(p) }}</span>
       </div>
       <div v-if="!results.length" class="ed-empty">
-        {{ loading ? 'Loading…' : 'No matching files' }}
+        {{ t(loading ? 'editor.loading' : 'editor.noFiles') }}
       </div>
     </div>
   </Modal>

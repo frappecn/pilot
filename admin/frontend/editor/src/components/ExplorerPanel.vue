@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Spinner, toast } from 'frappe-ui'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import TreeInput from '@/components/TreeInput.vue'
 import TreeNode from '@/components/TreeNode.vue'
 import PanelHeader from '@/components/ui/PanelHeader.vue'
@@ -17,6 +18,7 @@ interface FlatEntry {
 }
 
 const emit = defineEmits<{ close: [] }>()
+const { t, locale } = useI18n()
 
 const tree = useTreeStore()
 const editor = useEditorStore()
@@ -124,8 +126,8 @@ const onRootDrop = (e: DragEvent) => {
 
 const onRootContext = (e: MouseEvent) => {
   open(e, [
-    { label: 'New File', icon: 'lucide-file-plus', action: () => ops.newFile('') },
-    { label: 'New Folder', icon: 'lucide-folder-plus', action: () => ops.newFolder('') },
+    { label: t('editor.newFile'), icon: 'lucide-file-plus', action: () => ops.newFile('') },
+    { label: t('editor.newFolder'), icon: 'lucide-folder-plus', action: () => ops.newFolder('') },
   ])
 }
 
@@ -145,15 +147,21 @@ watch(
 
 <template>
   <div class="flex h-full flex-col">
-    <PanelHeader title="Explorer" @close="emit('close')" @contextmenu="onRootContext">
+    <PanelHeader :title="t('editor.explorer')" @close="emit('close')" @contextmenu="onRootContext">
+      <template #context>
+        <select v-model="locale" :aria-label="t('editor.language')" class="bg-transparent text-xs text-ink-gray-6">
+          <option value="en">English</option>
+          <option value="zh-CN">简体中文</option>
+        </select>
+      </template>
       <template #actions>
-        <button class="ed-icon-button" title="New file" @click="ops.newFile('')">
+        <button class="ed-icon-button" :title="t('editor.newFile')" @click="ops.newFile('')">
           <span class="lucide-file-plus h-4 w-4 text-current"></span>
         </button>
-        <button class="ed-icon-button" title="New folder" @click="ops.newFolder('')">
+        <button class="ed-icon-button" :title="t('editor.newFolder')" @click="ops.newFolder('')">
           <span class="lucide-folder-plus h-4 w-4 text-current"></span>
         </button>
-        <button class="ed-icon-button" title="Refresh" @click="refresh">
+        <button class="ed-icon-button" :title="t('editor.refresh')" @click="refresh">
           <span class="lucide-refresh-cw h-4 w-4 text-current"></span>
         </button>
       </template>
@@ -176,7 +184,7 @@ watch(
         class="ed-empty flex items-center justify-center gap-2"
       >
         <Spinner class="h-3 w-3" />
-        Loading…
+        {{ t('editor.loading') }}
       </div>
       <TreeInput
         v-if="tree.draft?.parent === ''"

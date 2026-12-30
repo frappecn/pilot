@@ -24,7 +24,7 @@ Pages should stay thin. Put fetch/mutate state in composables, HTTP details in `
 
 ## Localization
 
-The dashboard uses Vue I18n with English (`en`) and Simplified Chinese (`zh-CN`). The language selector saves the preference locally in the browser; on first visit it selects Chinese for a Chinese browser language, otherwise English. Missing translations fall back to English. Keep both catalogs in `admin/frontend/dashboard/src/i18n/messages.ts` in sync and use `useI18n()` to translate display text in components. Do not translate route names, API identifiers, commands, paths, or server logs. Login, its two-factor and password reset flows, sidebar, main menus, mobile navigation, route-derived breadcrumbs, global search, connection prompts, and setup wizard are localized; other screens still use their original text until migrated.
+The dashboard uses Vue I18n with English (`en`) and Simplified Chinese (`zh-CN`). The language selector saves the preference locally in the browser; on first visit it selects Chinese for a Chinese browser language, otherwise English. Missing translations fall back to English. Keep both catalogs in `admin/frontend/dashboard/src/i18n/messages.ts` in sync and use `useI18n()` to translate display text in components. Do not translate route names, API identifiers, commands, paths, or server logs. Login, its two-factor and password reset flows, sidebar, main menus, mobile navigation, route-derived breadcrumbs, global search, connection prompts, setup wizard, site list and creation, site detail navigation, clone and Bench management dialogs are localized; other screens still use their original text until migrated.
 
 ## Components
 

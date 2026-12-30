@@ -87,3 +87,12 @@ test('bench management preserves name and irreversible deletion warning', () => 
   assert.match(i18n.global.t('benches.stopWarning'), /站点将离线/)
   i18n.global.locale.value = 'en'
 })
+
+test('new bench provisioning messages preserve DNS and elapsed-time values', () => {
+  assert.deepEqual(Object.keys(messages.en.newBench), Object.keys(messages['zh-CN'].newBench))
+  i18n.global.locale.value = 'zh-CN'
+  assert.equal(i18n.global.t('newBench.domainPoints', { domain: 'admin.example.com' }), 'admin.example.com 指向此服务器')
+  assert.equal(i18n.global.t('newBench.opensWhenReady', { elapsed: '1:05' }), '1:05 · 就绪后自动打开')
+  assert.match(i18n.global.t('newBench.dnsRecord'), /DNS A 记录/)
+  i18n.global.locale.value = 'en'
+})

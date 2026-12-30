@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import {
   Button,
   Dialog,
@@ -26,6 +27,7 @@ interface Props {
 
 const props = defineProps<Props>()
 const emit = defineEmits(['update:modelValue'])
+const { t } = useI18n()
 
 const show = computed({
   get: () => props.modelValue,
@@ -68,33 +70,33 @@ const stepTone: Record<StepStatus, string> = {
 const checks = computed(() => {
   const list = provisionDomain.value
     ? [
-        { label: 'Bench created', icon: 'lucide-layers', done: true, detail: name.value },
+        { label: t('newBench.created'), icon: 'lucide-layers', done: true, detail: name.value },
         {
-          label: 'Server routes the domain',
+          label: t('newBench.routesDomain'),
           icon: 'lucide-server',
           done: gates.value.server,
-          detail: 'nginx answers for the bench',
+          detail: t('newBench.nginxAnswers'),
         },
         {
-          label: 'Domain resolves here',
+          label: t('newBench.domainResolves'),
           icon: 'lucide-globe',
           done: gates.value.dns,
-          detail: `${provisionDomain.value} points to this server`,
+          detail: t('newBench.domainPoints', { domain: provisionDomain.value }),
         },
         {
-          label: 'DNS settle time',
+          label: t('newBench.dnsSettle'),
           icon: 'lucide-network',
           done: gates.value.wait,
-          detail: 'A short wait so your browser sees it too',
+          detail: t('newBench.shortWait'),
         },
       ]
     : [
-        { label: 'Bench created', icon: 'lucide-layers', done: true, detail: name.value },
+        { label: t('newBench.created'), icon: 'lucide-layers', done: true, detail: name.value },
         {
-          label: 'Setup answering',
+          label: t('newBench.setupAnswer'),
           icon: 'lucide-server',
           done: gates.value.server,
-          detail: 'The setup page responds',
+          detail: t('newBench.setupResponds'),
         },
       ]
   const running = list.findIndex((check) => !check.done)
@@ -134,9 +136,9 @@ const processManagerOptions = computed(() => [
   {
     value: nativeProcessManager.value,
     label: PM_LABELS[nativeProcessManager.value] || nativeProcessManager.value,
-    hint: 'Recommended',
+    hint: t('newBench.recommended'),
   },
-  { value: 'supervisor', label: 'Supervisor', hint: 'Alternative' },
+  { value: 'supervisor', label: 'Supervisor', hint: t('newBench.alternative') },
 ])
 
 const loadMode = async () => {
@@ -248,7 +250,7 @@ const pollReady = async (params: Record<string, unknown>, domain = '', serverIp 
   gates.value = { server: serverReady, dns: dnsOk, wait: minWaited }
   if (serverReady && minWaited && dnsOk) {
     stopElapsed()
-    status.value = 'Ready, opening setup…'
+    status.value = 'newBench.ready'
     openWizard()
     return
   }
@@ -261,12 +263,12 @@ const createBench = async () => {
   const benchName = name.value.trim()
   if (!benchName) return
   if (!/^[a-zA-Z0-9_-]+$/.test(benchName)) {
-    error.value = "Bench name must contain only letters, numbers, '-' and '_'"
+    error.value = t('newBench.invalidName')
     return
   }
   const domain = adminDomain.value.trim()
   if (!domain) {
-    error.value = 'Admin domain is required so the bench is reachable.'
+    error.value = t('newBench.domainRequired')
     return
   }
   error.value = ''
@@ -278,11 +280,11 @@ const createBench = async () => {
       admin_domain: domain,
     })
     if (hasApiError(data)) {
-      error.value = apiErrorMessage(data, 'Could not create bench.')
+      error.value = apiErrorMessage(data, t('newBench.createFailed'))
       creating.value = false
       return
     }
-    status.value = 'Bench created, bringing up setup…'
+    status.value = 'newBench.bringingUp'
     if (data.wizard_at_domain && data.domain) {
       // The bench's own (socket-activated) admin serves the wizard at its domain,
       // over whichever scheme nginx reports it's actually serving (http until a
@@ -298,7 +300,7 @@ const createBench = async () => {
       pollReady({ port: data.port })
     }
   } catch {
-    error.value = 'Failed to create bench'
+    error.value = t('newBench.failed')
     creating.value = false
   }
 }
@@ -307,13 +309,13 @@ const createBench = async () => {
 <template>
   <Dialog
     v-model="show"
-    :title="provisioning ? 'Setting up bench' : 'New bench'"
+    :title="t(provisioning ? 'newBench.settingUp' : 'nav.newBench')"
     :showCloseButton="true"
   >
     <ol v-if="provisioning" class="[--step-thread-color:var(--outline-gray-2)]">
       <li
         v-for="check in checks"
-        :key="check.label"
+        :key="check.icon"
         class="relative gap-x-3 grid grid-cols-[36px_minmax(0,1fr)] pb-6 last:pb-0 step-thread"
         :class="check.status !== 'done' && 'step-thread-open'"
       >
@@ -371,7 +373,7 @@ const createBench = async () => {
          managed bench the host probably can't run. -->
     <div v-else-if="isProduction === false" class="flex flex-col gap-3">
       <p class="text-ink-gray-7 text-p-base">
-        This bench runs in development mode. Create new benches from the command line:
+        {{ t('newBench.devCli') }}
       </p>
 
       <CodeBlock code="pilot new my-bench" />
@@ -386,7 +388,7 @@ const createBench = async () => {
       @submit.prevent="createBench"
     >
       <TextInput
-        label="Bench name"
+        :label="t('newBench.benchName')"
         required
         v-model="name"
         placeholder="my-bench"
@@ -395,7 +397,7 @@ const createBench = async () => {
 
       <RadioGroup
         v-model="processManager"
-        label="Process manager"
+        :label="t('newBench.processManager')"
         orientation="horizontal"
         required
       >
@@ -412,23 +414,23 @@ const createBench = async () => {
       <TextInput
         v-if="!wildcardDomains.length"
         v-model="adminDomain"
-        label="Admin domain"
+        :label="t('newBench.adminDomain')"
         required
         placeholder="my-admin.example.com"
         pattern="([a-zA-Z0-9]([a-zA-Z0-9\-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,63}"
-        title="A domain like my-admin.example.com"
-        description="Point its DNS A record to this server before you create the bench."
+        :title="t('newBench.exampleDomain')"
+        :description="t('newBench.dnsRecord')"
         @input="error = ''"
       />
 
       <div v-else class="flex items-end gap-2">
         <TextInput
           v-model="adminPrefix"
-          label="Admin domain"
+          :label="t('newBench.adminDomain')"
           required
           placeholder="my-admin"
           pattern="[a-zA-Z0-9]([a-zA-Z0-9\-]{0,61}[a-zA-Z0-9])?"
-          title="Letters, numbers and hyphens, not starting or ending with a hyphen"
+          :title="t('newBench.domainFormat')"
           class="flex-1 min-w-0"
           @input="error = ''"
         />
@@ -447,27 +449,27 @@ const createBench = async () => {
       </div>
 
       <ErrorMessage v-if="error" :message="error" />
-      <p v-if="status" class="text-ink-gray-6 text-sm">{{ status }}</p>
+      <p v-if="status" class="text-ink-gray-6 text-sm">{{ t(status) }}</p>
     </form>
 
     <template #actions>
       <div v-if="provisioning" class="flex items-center gap-2">
         <span class="text-sm text-ink-gray-5 tabular-nums">
-          {{ elapsedLabel }} · opens when ready
+          {{ t('newBench.opensWhenReady', { elapsed: elapsedLabel }) }}
         </span>
 
         <Button
           class="ml-auto"
           variant="subtle"
           icon-right="lucide-arrow-up-right"
-          label="Open setup now"
+          :label="t('newBench.openSetup')"
           @click="openWizardInNewTab"
         />
       </div>
 
       <div v-else class="flex justify-end gap-2">
         <Button variant="ghost" @click="show = false">
-          {{ isProduction === false ? 'Close' : 'Cancel' }}
+          {{ t(isProduction === false ? 'search.close' : 'sites.cancel') }}
         </Button>
 
         <Button
@@ -475,7 +477,7 @@ const createBench = async () => {
           type="submit"
           form="new-bench-form"
           variant="solid"
-          label="Create"
+          :label="t('sites.create')"
           :loading="creating"
         />
       </div>

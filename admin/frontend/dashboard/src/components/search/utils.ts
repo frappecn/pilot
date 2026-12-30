@@ -13,10 +13,10 @@ export const filterIndex = (index: SearchGroups, query: string): SearchGroups =>
   const result: SearchGroups = {}
 
   for (const [group, value] of Object.entries(index)) {
-    const items = group.toLowerCase().includes(q)
+    const items = group.toLowerCase().includes(q) || value.label?.toLowerCase().includes(q)
       ? value.items
-      : value.items.filter((item) => item.name.toLowerCase().includes(q))
-    if (items.length) result[group] = { items }
+      : value.items.filter((item) => item.name.toLowerCase().includes(q) || item.sourceName?.toLowerCase().includes(q))
+    if (items.length) result[group] = { ...value, items }
   }
 
   return result

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 
 import Scrollbar from '@/components/common/Scrollbar.vue'
 
@@ -13,6 +14,7 @@ import { useSites } from '@/composables/sites/useSites'
 const open = defineModel('open', { default: false })
 
 const router = useRouter()
+const { t } = useI18n()
 const query = ref('')
 const activeIndex = ref(-1)
 const inputRef = useTemplateRef('inputRef')
@@ -79,10 +81,10 @@ const navigate = (delta: number) => {
         <input
           ref="inputRef"
           v-model="query"
-          placeholder="Search"
+          :placeholder="t('nav.search')"
           class="w-full border-0 bg-transparent p-0 text-base !outline-none !ring-0"
         />
-        <button class="text-ink-gray-5 hover:text-ink-gray-8" aria-label="Close" @click="close">
+        <button class="text-ink-gray-5 hover:text-ink-gray-8" :aria-label="t('search.close')" @click="close">
           <span class="lucide-x size-4" />
         </button>
       </div>
@@ -91,7 +93,7 @@ const navigate = (delta: number) => {
         <div ref="resultsRef" class="flex max-h-[36vh] min-h-[36vh] flex-col p-2 text-base" role="listbox">
           <template v-for="(group, name) in filtered" :key="name">
             <span class="mb-1 block px-2 py-1 text-xs uppercase text-ink-gray-4">
-              {{ name }}
+              {{ group.label ?? name }}
             </span>
 
             <div
@@ -116,17 +118,17 @@ const navigate = (delta: number) => {
 
       <div v-else class="flex items-center justify-center gap-2 p-6 text-sm text-ink-gray-5">
         <span class="lucide-frown size-4" />
-        No results found
+        {{ t('search.empty') }}
       </div>
 
       <div class="flex items-center gap-1.5 border-t border-outline-gray-2 px-3 py-2 text-xs text-ink-gray-5">
         <kbd><span class="lucide-arrow-up size-3" /></kbd>
         <kbd class="mr-1"><span class="lucide-arrow-down size-3" /></kbd>
-        <span>navigate</span>
+        <span>{{ t('search.navigate') }}</span>
         <kbd class="ml-3"><span class="lucide-corner-down-left size-3" /></kbd>
-        <span>open</span>
+        <span>{{ t('search.open') }}</span>
         <kbd class="ml-3">esc</kbd>
-        <span>close</span>
+        <span>{{ t('search.dismiss') }}</span>
       </div>
     </div>
   </div>

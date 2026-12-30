@@ -12,18 +12,21 @@ import {
 import { useSession } from '@/composables/auth/useSession'
 import { useSites } from '@/composables/sites/useSites'
 import { benchNote, canOpenBench, isCurrentBench, openBench } from '@/utils/benchLinks'
+import { useNavigationLabels } from '@/i18n/navigation'
 
 export interface SearchItem {
   name: string
+  sourceName?: string
   icon: string
   description?: string
   route?: string
   onSelect?: () => void
 }
 
-export type SearchGroups = Record<string, { items: SearchItem[] }>
+export type SearchGroups = Record<string, { label?: string; items: SearchItem[] }>
 
 export const useSearchIndex = () => {
+  const navLabel = useNavigationLabels()
   const { session } = useSession()
   const { setColorScheme } = useColorScheme()
   const { benches, showBenches, showNewBench } = useAppMenu()
@@ -120,6 +123,15 @@ export const useSearchIndex = () => {
       ],
     }
 
+    for (const [name, group] of Object.entries(groups)) {
+      group.label = navLabel(name)
+      if (name === 'Sites' || name === 'Benches') continue
+      group.items = group.items.map((item) => ({
+        ...item,
+        name: navLabel(item.name),
+        sourceName: item.name,
+      }))
+    }
     return groups
   })
 }

@@ -3,6 +3,7 @@ import test from 'node:test'
 import { i18n, resolveLocale } from '../i18n/index.ts'
 import { messages } from '../i18n/messages.ts'
 import { navigationLabel } from '../i18n/navigation.ts'
+import { filterIndex } from '../components/search/utils.ts'
 
 test('honors explicit language and defaults to browser preference or English', () => {
   assert.equal(resolveLocale('en', 'zh-Hans'), 'en')
@@ -26,4 +27,14 @@ test('navigation labels translate only recognised display strings', () => {
   assert.equal(navigationLabel('site.example.com', i18n.global.t), 'site.example.com')
   i18n.global.locale.value = 'en'
   assert.equal(navigationLabel('DB analyzer', i18n.global.t), 'DB analyzer')
+})
+
+test('search matches both languages without modifying resource names or routes', () => {
+  const item = { name: '数据库分析器', sourceName: 'DB analyzer', icon: 'database', route: '/database/analyzer' }
+  const resource = { name: 'site.example.com', icon: 'globe', route: '/sites/site.example.com' }
+  const index = { Pages: { label: '页面', items: [item] }, Sites: { label: '站点', items: [resource] } }
+  for (const query of ['数据库', 'DB analyzer', '页面', 'Pages']) {
+    assert.deepEqual(filterIndex(index, query), { Pages: index.Pages })
+  }
+  assert.deepEqual(filterIndex(index, 'site.example.com'), { Sites: index.Sites })
 })

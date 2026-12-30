@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import { Button, Dialog } from 'frappe-ui'
+import { useI18n } from 'vue-i18n'
+
+const { t } = useI18n()
 
 const signInAgain = () => {
   const redirect = `${window.location.pathname}${window.location.search}`
@@ -19,13 +22,13 @@ const signInAgain = () => {
         <span class="lucide-lock-keyhole size-5 text-ink-gray-6" aria-hidden="true" />
       </span>
 
-      <h2 class="mt-4 text-xl-semibold text-ink-gray-8">Your session ended</h2>
+      <h2 class="mt-4 text-xl-semibold text-ink-gray-8">{{ t('connection.sessionEnded') }}</h2>
 
       <p class="mt-2 text-base text-ink-gray-6">
-        Sign in again to pick up where you left off.
+        {{ t('connection.resume') }}
       </p>
 
-      <Button variant="solid" class="mt-6 w-full" label="Sign in again" @click="signInAgain" />
+      <Button variant="solid" class="mt-6 w-full" :label="t('connection.signInAgain')" @click="signInAgain" />
     </div>
   </Dialog>
 </template>

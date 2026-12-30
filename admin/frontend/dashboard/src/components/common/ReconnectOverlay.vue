@@ -1,8 +1,11 @@
 <script setup lang="ts">
 import { LoadingIndicator } from 'frappe-ui'
 import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import { apiUrl } from '@/api/client'
+
+const { t } = useI18n()
 
 interface Props {
   paused?: boolean
@@ -66,6 +69,6 @@ onBeforeUnmount(() => {
     class="fixed inset-0 z-[9999] flex items-center justify-center gap-3 bg-surface-elevation-1"
   >
     <LoadingIndicator class="h-6 w-6 text-ink-gray-5" />
-    <p class="text-xl text-ink-gray-7">Reconnecting to bench</p>
+    <p class="text-xl text-ink-gray-7">{{ t('connection.reconnect') }}</p>
   </div>
 </template>

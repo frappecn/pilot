@@ -2,6 +2,7 @@
 import { Button, Checkbox, Select, TextInput } from 'frappe-ui'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import { apiErrorMessage } from '@/api/client'
 import { sitesApi } from '@/api/sites'
 import ActionDialog from '@/components/common/ActionDialog.vue'
@@ -22,53 +23,54 @@ const props = defineProps<Props>()
 const open = defineModel<boolean>('open')
 
 const router = useRouter()
+const { t, locale } = useI18n()
 const route = useRoute()
 const { names: siteNames, load: loadSites } = useSites()
 
 type Source = 'upload' | 'site' | 'remote' | 'frappe-cloud'
 
-const SOURCES = [
+const SOURCES = computed(() => [
   {
     value: 'upload',
-    label: 'Upload files',
-    description: 'Backup files from your computer',
+    label: t('restore.uploadFiles'),
+    description: t('restore.uploadDesc'),
   },
-  { value: 'site', label: 'Other site', description: 'A site on this bench' },
+  { value: 'site', label: t('restore.otherSite'), description: t('restore.otherDesc') },
   {
     value: 'remote',
-    label: 'Remote site',
-    description: 'Any Frappe site, with its admin password',
+    label: t('restore.remoteSite'),
+    description: t('restore.remoteDesc'),
   },
   {
     value: 'frappe-cloud',
-    label: 'Frappe Cloud v1',
-    description: 'A site hosted on Frappe Cloud',
+    label: t('restore.cloud'),
+    description: t('restore.cloudDesc'),
   },
-]
+])
 const PARTS = [
   {
     part: 'database',
-    label: 'Database',
+    label: 'restore.database',
     accept: '.sql,.gz',
-    hint: 'Usually ends in .sql.gz or .sql',
+    hint: 'restore.databaseHint',
   },
   {
     part: 'public',
-    label: 'Public files',
+    label: 'restore.public',
     accept: '.tar,.tgz',
-    hint: 'Usually ends in -files.tar',
+    hint: 'restore.publicHint',
   },
   {
     part: 'private',
-    label: 'Private files',
+    label: 'restore.private',
     accept: '.tar,.tgz',
-    hint: 'Usually ends in -private-files.tar',
+    hint: 'restore.privateHint',
   },
   {
     part: 'config',
-    label: 'Site config',
+    label: 'restore.config',
     accept: '.json',
-    hint: 'Usually ends in -site_config_backup.json',
+    hint: 'restore.configHint',
   },
 ]
 
@@ -96,7 +98,7 @@ const sourceOptions = computed(() =>
 )
 const remoteBackupOptions = computed(() =>
   (remoteBackups.value ?? []).map((backup) => ({
-    label: fmtDateTime(backup.created_at),
+    label: fmtDateTime(backup.created_at, locale.value),
     value: backup.timestamp,
   })),
 )
@@ -129,16 +131,16 @@ const uploadPercent = computed(() => {
     : 0
 })
 const restoreLabel = computed(() => {
-  if (restoring.value && source.value === 'upload') return `Uploading ${uploadPercent.value}%`
+  if (restoring.value && source.value === 'upload') return t('restore.uploading', { percent: uploadPercent.value })
   if (parts.value.length === 1) {
     const label = PARTS.find(({ part }) => part === parts.value[0])?.label ?? ''
 
-    return `Restore ${label.toLowerCase()}`
+    return t('restore.restorePart', { part: t(label).toLowerCase() })
   }
 
   return parts.value.length && parts.value.length < PARTS.length
-    ? `Restore ${parts.value.length} parts`
-    : 'Restore'
+    ? t('restore.restoreParts', { count: parts.value.length })
+    : t('restore.restore')
 })
 const showParts = computed(
   () =>
@@ -155,7 +157,7 @@ const isReady = computed(() => {
 
 const sourceInUrl = (): Source => {
   const value = route.query.restore
-  return SOURCES.some((option) => option.value === value) ? (value as Source) : 'upload'
+  return SOURCES.value.some((option) => option.value === value) ? (value as Source) : 'upload'
 }
 
 const setRestoreQuery = (value?: Source) => {
@@ -204,15 +206,15 @@ const getBackups = async () => {
       password.value,
     )
     if (!('backups' in data))
-      error.value = apiErrorMessage(data, 'Could not get the backups of this site.')
+      error.value = apiErrorMessage(data, t('restore.getBackupsFailed'))
     else if (!data.backups.length)
-      error.value = 'No backups found. Take a backup on that site first.'
+      error.value = t('restore.noBackups')
     else {
       remoteBackups.value = data.backups
       remoteBackup.value = data.backups[0].timestamp
     }
   } catch (e) {
-    error.value = errorMessage(e, 'Could not get the backups of this site.')
+    error.value = errorMessage(e, t('restore.getBackupsFailed'))
   } finally {
     fetchingBackups.value = false
   }
@@ -264,13 +266,13 @@ const restoreUploadedFiles = async (): Promise<TaskPayload> => {
 const uploadHint = (part: string, hint: string) => {
   const file = uploads.value[part]
 
-  if (!file) return hint
+  if (!file) return t(hint)
 
   const sent = backupUpload.progress.value[part]
 
   if (sent === undefined) return file.name
 
-  return sent === 1 ? `${file.name} · Uploaded` : `${file.name} · ${Math.floor(sent * 100)}%`
+  return sent === 1 ? t('restore.uploaded', { file: file.name }) : `${file.name} · ${Math.floor(sent * 100)}%`
 }
 
 const restore = async () => {
@@ -282,9 +284,9 @@ const restore = async () => {
       await setRestoreQuery()
       open.value = false
       openTaskDetailPage(router, data.task_id)
-    } else error.value = apiErrorMessage(data, 'Could not start the restore.')
+    } else error.value = apiErrorMessage(data, t('restore.failed'))
   } catch (e) {
-    error.value = errorMessage(e, 'Could not start the restore.')
+    error.value = errorMessage(e, t('restore.failed'))
   } finally {
     restoring.value = false
   }
@@ -294,7 +296,7 @@ const restore = async () => {
 <template>
   <ActionDialog
     v-model:open="open"
-    title="Restore site"
+    :title="t('restore.title')"
     size="lg"
     :error="error"
     :confirm-label="restoreLabel"
@@ -304,7 +306,7 @@ const restore = async () => {
     :hide-actions="!hasChosenBackup"
     @confirm="restore"
   >
-    <Select v-model="source" side="bottom" label="Source" :options="SOURCES" :disabled="restoring">
+    <Select v-model="source" side="bottom" :label="t('restore.source')" :options="SOURCES" :disabled="restoring">
       <template #item-label="{ item }">
         <p class="truncate leading-tighter">{{ item.label }}</p>
         <p class="mt-1 truncate text-xs leading-tighter text-ink-gray-5">
@@ -320,7 +322,7 @@ const restore = async () => {
         class="flex justify-between items-center gap-4 py-2.5"
       >
         <div class="min-w-0">
-          <p class="text-ink-gray-8 text-base-medium">{{ item.label }}</p>
+          <p class="text-ink-gray-8 text-base-medium">{{ t(item.label) }}</p>
 
           <p class="text-ink-gray-5 text-p-sm truncate">
             {{ uploadHint(item.part, item.hint) }}
@@ -339,11 +341,11 @@ const restore = async () => {
           v-if="uploads[item.part]"
           variant="ghost"
           icon="lucide-x"
-          :aria-label="`Remove ${item.label}`"
+          :aria-label="t('restore.remove', { part: t(item.label) })"
           @click="removeFile(item.part)"
         />
 
-        <Button v-else class="shrink-0" @click="inputs[item.part]?.click()">Choose</Button>
+        <Button v-else class="shrink-0" @click="inputs[item.part]?.click()">{{ t('restore.choose') }}</Button>
       </div>
     </div>
 
@@ -351,18 +353,18 @@ const restore = async () => {
       v-else-if="source === 'site'"
       v-model="sourceSite"
       side="bottom"
-      label="Site"
+      :label="t('restore.site')"
       :options="sourceOptions"
-      placeholder="Choose a site"
+      :placeholder="t('restore.chooseSite')"
     />
 
     <template v-else-if="source === 'remote'">
       <div class="grid grid-cols-2 gap-3">
-        <TextInput v-model="remoteSite" label="Site" placeholder="erp.example.com" />
+        <TextInput v-model="remoteSite" :label="t('restore.site')" placeholder="erp.example.com" />
 
         <TextInput
           v-model="password"
-          label="Administrator password"
+          :label="t('restore.adminPassword')"
           type="password"
           autocomplete="new-password"
           data-1p-ignore
@@ -375,7 +377,7 @@ const restore = async () => {
         v-if="remoteBackups"
         v-model="remoteBackup"
         side="bottom"
-        label="Backup"
+        :label="t('restore.backup')"
         :options="remoteBackupOptions"
       />
 
@@ -385,7 +387,7 @@ const restore = async () => {
         :disabled="!remoteSite.trim() || !password"
         @click="getBackups"
       >
-        Get backups
+        {{ t('restore.getBackups') }}
       </Button>
     </template>
 
@@ -398,13 +400,13 @@ const restore = async () => {
     />
 
     <div v-if="source !== 'upload' && showParts" class="flex flex-wrap gap-x-1">
-      <p class="w-full pb-1.5 text-sm text-ink-gray-5">Parts</p>
+      <p class="w-full pb-1.5 text-sm text-ink-gray-5">{{ t('restore.parts') }}</p>
 
       <Checkbox
         v-for="part in PARTS"
         :key="part.part"
         v-model="chosen[part.part]"
-        :label="part.label"
+        :label="t(part.label)"
         :disabled="!availableParts.includes(part.part)"
         padded
       />
@@ -413,7 +415,7 @@ const restore = async () => {
     <Checkbox
       v-if="hasChosenBackup && (source !== 'frappe-cloud' || frappeCloudBackup)"
       v-model="skipFailingPatches"
-      label="Skip failing patches"
+      :label="t('restore.skipPatches')"
       padded
       class="-mx-2"
     />

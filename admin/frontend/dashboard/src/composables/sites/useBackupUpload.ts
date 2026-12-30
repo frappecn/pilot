@@ -1,4 +1,5 @@
 import { ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { sitesApi } from '@/api/sites'
 
 // How long a dropped connection is retried before the upload fails.
@@ -11,14 +12,14 @@ const isRetryable = (error: unknown) => {
   return status === undefined || status === 0 || status === 409 || status >= 500
 }
 
-const pause = (ms: number, signal: AbortSignal) =>
+const pause = (ms: number, signal: AbortSignal, cancelled: string) =>
   new Promise<void>((resolve, reject) => {
     const timer = setTimeout(resolve, ms)
     signal.addEventListener(
       'abort',
       () => {
         clearTimeout(timer)
-        reject(new DOMException('The upload was cancelled.', 'AbortError'))
+        reject(new DOMException(cancelled, 'AbortError'))
       },
       { once: true },
     )
@@ -31,6 +32,7 @@ const identity = (files: Record<string, File>) =>
 
 /** Send backup files in chunks. A failed chunk resumes from the bytes the server has. */
 export const useBackupUpload = (siteName: () => string) => {
+  const { t } = useI18n()
   const progress = ref<Record<string, number>>({})
   const isUploading = ref(false)
   let uploadId = ''
@@ -63,7 +65,7 @@ export const useBackupUpload = (siteName: () => string) => {
         if (signal.aborted || !isRetryable(error)) throw error
         failedSince ||= Date.now()
         if (Date.now() - failedSince > RETRY_WINDOW_MS) throw error
-        await pause(delay, signal)
+        await pause(delay, signal, t('restore.uploadCancelled'))
         delay = Math.min(delay * 2, MAX_RETRY_DELAY_MS)
         offset = await received(part).catch(() => start)
       }
@@ -94,7 +96,7 @@ export const useBackupUpload = (siteName: () => string) => {
       // Closed while starting, before cancel knew the id.
       if (controller.signal.aborted) {
         discard()
-        throw new DOMException('The upload was cancelled.', 'AbortError')
+        throw new DOMException(t('restore.uploadCancelled'), 'AbortError')
       }
       for (const [part, file] of Object.entries(files))
         await sendFile(part, file, controller.signal)

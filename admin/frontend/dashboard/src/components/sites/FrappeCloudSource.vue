@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Button, Radio, RadioGroup, TextInput } from 'frappe-ui'
 import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { sitesApi } from '@/api/sites'
 import type { FrappeCloudBackup, FrappeCloudConnection } from '@/types/siteBackups'
 import { errorMessage } from '@/utils/error'
@@ -13,6 +14,7 @@ const MAX_BACKUP_CHECK_FAILURES = 5
 const PAGE_LENGTH = 5
 
 const props = defineProps<{ siteName: string }>()
+const { t, locale } = useI18n()
 const backup = defineModel<string>('backup', { default: '' })
 const error = defineModel<string>('error', { default: '' })
 const isAuthorized = defineModel<boolean>('authorized', { default: false })
@@ -54,7 +56,7 @@ const loadMoreBackups = () => {
     const list = await sitesApi.frappeCloud.backups(props.siteName, backups.value?.length ?? 0)
     backups.value = [...(backups.value ?? []), ...list.backups]
     hasMoreBackups.value = list.backups.length === PAGE_LENGTH
-  }, 'Could not load more backups.').finally(() => (loadingMore.value = false))
+  }, t('restore.loadMoreFailed')).finally(() => (loadingMore.value = false))
 }
 
 const follow = async (current: FrappeCloudConnection) => {
@@ -68,7 +70,7 @@ const follow = async (current: FrappeCloudConnection) => {
     () =>
       run(
         async () => follow(await sitesApi.frappeCloud.connection(props.siteName)),
-        'Could not check the request.',
+        t('restore.checkRequestFailed'),
       ),
     POLL_MS,
   )
@@ -78,11 +80,11 @@ const connect = () => {
   connecting.value = true
   return run(async () => {
     await follow(await sitesApi.frappeCloud.connect(props.siteName, domain.value.trim()))
-  }, 'Could not reach Frappe Cloud.').finally(() => (connecting.value = false))
+  }, t('restore.connectFailed')).finally(() => (connecting.value = false))
 }
 
 const checkBackupLater = () => {
-  timer = setTimeout(() => run(followBackup, 'Could not check the backup.'), POLL_MS)
+  timer = setTimeout(() => run(followBackup, t('restore.checkBackupFailed')), POLL_MS)
 }
 
 const stopFollowingBackup = () => {
@@ -105,7 +107,7 @@ const followBackup = async () => {
   backupJobUrl.value = result.job_url ?? ''
   if (result.status === 'Pending' || result.status === 'Running') return checkBackupLater()
   stopFollowingBackup()
-  if (result.status !== 'Success') throw new Error('Frappe Cloud could not take the backup.')
+  if (result.status !== 'Success') throw new Error(t('restore.cloudBackupFailed'))
   await loadBackups()
 }
 
@@ -113,7 +115,7 @@ const takeBackup = () =>
   run(async () => {
     pendingBackup.value = (await sitesApi.frappeCloud.takeBackup(props.siteName)).name
     await followBackup()
-  }, 'Could not take a backup.')
+  }, t('restore.takeBackupFailed'))
 
 const openApproval = () => window.open(connection.value?.approval_url, '_blank', 'noopener')
 const openBackupJob = () => window.open(backupJobUrl.value, '_blank', 'noopener')
@@ -130,7 +132,7 @@ const cancel = () =>
   run(async () => {
     await sitesApi.frappeCloud.disconnect(props.siteName)
     reset()
-  }, 'Could not cancel the request.')
+  }, t('restore.cancelRequestFailed'))
 
 onMounted(async () => {
   try {
@@ -145,34 +147,34 @@ onBeforeUnmount(() => clearTimeout(timer))
 <template>
   <div v-if="!connection || !['Pending', 'Approved'].includes(connection.status)" class="space-y-3">
     <p v-if="connection" class="text-p-sm text-ink-gray-6">
-      The request for {{ connection.remote_site }} is {{ connection.status.toLowerCase() }}. Connect
-      again.
+      {{ t('restore.requestStatus', { site: connection.remote_site, status: connection.status.toLowerCase() }) }}
     </p>
-    <TextInput v-model="domain" label="Site on Frappe Cloud" placeholder="erp.example.com" />
-    <Button :loading="connecting" :disabled="!domain.trim()" @click="connect">Connect</Button>
+    <TextInput v-model="domain" :label="t('restore.cloudSite')" placeholder="erp.example.com" />
+    <Button :loading="connecting" :disabled="!domain.trim()" @click="connect">{{ t('restore.connect') }}</Button>
   </div>
 
   <div v-else-if="connection.status === 'Pending'" class="space-y-3">
-    <p class="text-p-base text-ink-gray-7">
-      Open Frappe Cloud and enter this pass code to allow access to the backups of
-      <b>{{ connection.remote_site }}</b>.
-    </p>
+    <i18n-t keypath="restore.approval" tag="p" class="text-p-base text-ink-gray-7">
+      <template #site><b>{{ connection.remote_site }}</b></template>
+    </i18n-t>
     <p class="font-mono text-2xl tracking-[0.3em] text-ink-gray-9 select-all">
       {{ connection.code }}
     </p>
     <div class="flex items-center gap-2">
       <Button variant="solid" icon-right="lucide-external-link" @click="openApproval">
-        Open Frappe Cloud
+        {{ t('restore.openCloud') }}
       </Button>
-      <Button variant="subtle" @click="cancel">Cancel</Button>
+      <Button variant="subtle" @click="cancel">{{ t('sites.cancel') }}</Button>
     </div>
-    <p class="text-p-sm text-ink-gray-5">Waiting for approval…</p>
+    <p class="text-p-sm text-ink-gray-5">{{ t('restore.waiting') }}</p>
   </div>
 
   <div v-else class="space-y-3">
     <div class="flex items-center justify-between">
-      <p class="text-p-base text-ink-gray-7">Backups of <b>{{ connection.remote_site }}</b></p>
-      <Button size="sm" variant="ghost" @click="cancel">Change site</Button>
+      <i18n-t keypath="restore.backupsOf" tag="p" class="text-p-base text-ink-gray-7">
+        <template #site><b>{{ connection.remote_site }}</b></template>
+      </i18n-t>
+      <Button size="sm" variant="ghost" @click="cancel">{{ t('restore.changeSite') }}</Button>
     </div>
     <RadioGroup
       v-model="backup"
@@ -183,16 +185,16 @@ onBeforeUnmount(() => clearTimeout(timer))
         :key="item.name"
         class="flex items-center gap-3 border-t border-outline-gray-1 px-3 py-2.5 first:border-t-0"
       >
-        <Radio :value="item.name" :label="fmtDateTime(item.created_at)" class="flex-1" />
+        <Radio :value="item.name" :label="fmtDateTime(item.created_at, locale)" class="flex-1" />
         <span class="text-sm text-ink-gray-5">{{ formatBytes(item.size_bytes) }}</span>
       </div>
       <p v-if="backups && !backups.length" class="px-3 py-2.5 text-p-sm text-ink-gray-5">
-        No backups yet. Take a new backup.
+        {{ t('restore.noCloudBackups') }}
       </p>
     </RadioGroup>
     <div class="flex items-center gap-2">
       <Button :loading="Boolean(pendingBackup)" @click="takeBackup">
-        {{ pendingBackup ? 'Backing up' : 'Take new backup' }}
+        {{ t(pendingBackup ? 'restore.backingUp' : 'restore.takeBackup') }}
       </Button>
       <Button
         v-if="backupJobUrl"
@@ -200,7 +202,7 @@ onBeforeUnmount(() => clearTimeout(timer))
         icon-right="lucide-external-link"
         @click="openBackupJob"
       >
-        View job
+        {{ t('restore.viewJob') }}
       </Button>
       <Button
         v-if="hasMoreBackups"
@@ -209,7 +211,7 @@ onBeforeUnmount(() => clearTimeout(timer))
         :loading="loadingMore"
         @click="loadMoreBackups"
       >
-        Load more
+        {{ t('restore.loadMore') }}
       </Button>
     </div>
   </div>

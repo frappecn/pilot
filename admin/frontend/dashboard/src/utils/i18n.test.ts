@@ -162,3 +162,16 @@ test('site settings retain destructive warnings, backup retention and domain tex
   assert.equal(i18n.global.t('siteSettings.keepOld', { site: 'demo.example.com' }), '同时保留 demo.example.com 的访问')
   i18n.global.locale.value = 'en'
 })
+
+test('restore workflow preserves file extensions, progress, identifiers and authorization scope', () => {
+  assert.deepEqual(Object.keys(messages.en.restore), Object.keys(messages['zh-CN'].restore))
+  i18n.global.locale.value = 'zh-CN'
+  assert.equal(i18n.global.t('restore.uploading', { percent: 42 }), '正在上传 42%')
+  assert.equal(i18n.global.t('restore.uploaded', { file: 'backup.sql.gz' }), 'backup.sql.gz · 已上传')
+  assert.match(i18n.global.t('restore.databaseHint'), /\.sql\.gz.*\.sql/)
+  assert.match(i18n.global.t('restore.configHint'), /-site_config_backup\.json/)
+  assert.match(i18n.global.t('restore.approval', { site: 'demo.example.com' }), /验证码.*demo\.example\.com.*备份/)
+  assert.equal(i18n.global.t('restore.skipPatches'), '跳过执行失败的补丁')
+  i18n.global.locale.value = 'en'
+  assert.equal(i18n.global.t('restore.restoreParts', { count: 3 }), 'Restore 3 parts')
+})

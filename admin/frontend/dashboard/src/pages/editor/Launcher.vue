@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { LoadingText } from 'frappe-ui'
+import { useI18n } from 'vue-i18n'
 
 import AppIcon from '@/components/apps/AppIcon.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
@@ -11,19 +12,20 @@ import { useAppRegistry } from '@/composables/apps/useAppRegistry'
 import { useSession } from '@/composables/auth/useSession'
 import type { AppInfo } from '@/types/apps'
 
+const { t } = useI18n()
 const { session } = useSession()
 const { titleMap, logoMap, load: loadRegistry } = useAppRegistry()
 
 const installed = ref<AppInfo[]>([])
 const loading = ref(true)
 
-const columns = [
-  { key: 'app', label: 'App', class: 'w-[22%]' },
-  { key: 'branch', label: 'Branch', class: 'w-[18%]' },
-  { key: 'commit', label: 'Last commit' },
-  { key: 'version', label: 'Version', class: 'w-[10%]' },
-  { key: 'status', label: 'Status', class: 'w-[12%]' },
-]
+const columns = computed(() => [
+  { key: 'app', label: t('editorLauncher.app'), class: 'w-[22%]' },
+  { key: 'branch', label: t('editorLauncher.branch'), class: 'w-[18%]' },
+  { key: 'commit', label: t('editorLauncher.commit') },
+  { key: 'version', label: t('editorLauncher.version'), class: 'w-[10%]' },
+  { key: 'status', label: t('editorLauncher.status'), class: 'w-[12%]' },
+])
 
 const rows = computed(() =>
   installed.value.map((app) => ({
@@ -54,8 +56,8 @@ onMounted(async () => {
     <EmptyState
       v-if="!session.codeEditor"
       icon="lucide-code"
-      title="The code editor is off"
-      description="Turn it on in Settings to browse and edit app files."
+      :title="t('editorLauncher.off')"
+      :description="t('editorLauncher.offDesc')"
     />
 
     <LoadingText v-else-if="loading" class="justify-center mt-16" />
@@ -63,8 +65,8 @@ onMounted(async () => {
     <EmptyState
       v-else-if="!rows.length"
       icon="lucide-package"
-      title="No apps on this bench"
-      description="Install an app from the Marketplace to edit its files."
+      :title="t('editorLauncher.empty')"
+      :description="t('editorLauncher.emptyDesc')"
     />
 
     <Table v-else :columns="columns" :rows="rows" :row-height="44">
@@ -107,10 +109,10 @@ onMounted(async () => {
       <template #status="{ row }">
         <span v-if="row.has_local_changes" class="flex items-center gap-1.5 text-ink-amber-6">
           <span class="bg-surface-amber-5 rounded-full size-1.5" />
-          Uncommitted
+          {{ t('editorLauncher.uncommitted') }}
         </span>
 
-        <span v-else class="text-ink-gray-5">Clean</span>
+        <span v-else class="text-ink-gray-5">{{ t('editorLauncher.clean') }}</span>
       </template>
     </Table>
   </div>

@@ -1,4 +1,5 @@
 import { ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import { notificationsApi } from '@/api/notifications'
 import type { Notification, NotificationPage } from '@/types/notification'
@@ -22,6 +23,7 @@ const searchParams = (filters: NotificationFilters, forCursor?: string | null) =
 }
 
 export const useNotifications = () => {
+  const { t } = useI18n()
   const notifications = ref<Notification[]>([])
   const unread = ref(0)
   const loading = ref(false)
@@ -52,7 +54,7 @@ export const useNotifications = () => {
     } catch (caught) {
       if (request !== newestRequest) return
 
-      error.value = errorMessage(caught, 'Failed to load notifications')
+      error.value = errorMessage(caught, t('notificationFeed.fetchFailed'))
       notifications.value = []
     } finally {
       if (request === newestRequest) loading.value = false
@@ -78,7 +80,7 @@ export const useNotifications = () => {
     } catch (caught) {
       if (request !== newestRequest) return
 
-      error.value = errorMessage(caught, 'Failed to load more notifications')
+      error.value = errorMessage(caught, t('notificationFeed.fetchMoreFailed'))
     } finally {
       loadingMore.value = false
     }

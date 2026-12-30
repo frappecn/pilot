@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+
+const { t } = useI18n()
 
 /** Editor card with a footer and a drag handle on its bottom border. The chosen height is kept per `storageKey` in this browser. */
 const props = defineProps<{ storageKey: string; quiet?: boolean; compact?: boolean }>()
@@ -66,9 +69,9 @@ const nudge = (direction: number) => setHeight((area.value?.offsetHeight ?? MIN_
     <div
       role="separator"
       aria-orientation="horizontal"
-      aria-label="Resize editor"
+      :aria-label="t('editorLauncher.resize')"
       tabindex="0"
-      title="Drag to resize. Double-click to reset."
+      :title="t('editorLauncher.resizeHint')"
       class="group -bottom-1.5 z-10 absolute inset-x-0 flex justify-center items-center h-3 cursor-row-resize touch-none select-none focus-visible:outline-none"
       @pointerdown.prevent="startDrag"
       @dblclick="setHeight(null)"

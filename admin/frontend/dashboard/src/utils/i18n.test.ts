@@ -9,6 +9,7 @@ import { translateMessage, zhCN } from '../../../in-app-embed/src/cloud-settings
 import { localeStorageKey } from '../../../src/locale.ts'
 import { navigationLabel } from '../i18n/navigation.ts'
 import { relativeTime } from './time.ts'
+import { notificationTitle, notificationMessage } from './notificationText.ts'
 import { activityLabel } from './activity.ts'
 import { cronToLabel, formatTime, weekdayLabel } from './backup.ts'
 import { picksToCron } from './cron.ts'
@@ -107,6 +108,18 @@ test('onboarding and update dialogs preserve repo scope, selected counts and ben
   assert.equal(i18n.global.t('onboardingChecklist.progress', { done: 2, total: 3 }), '已完成 2/3 项')
   assert.match(i18n.global.t('updateAppsDialog.allSites'), /所有站点/)
   assert.equal(i18n.global.t('updateAppsDialog.selected', { count: 2, total: 5 }), '已选择 2/5 个')
+  i18n.global.locale.value = 'en'
+})
+
+test('notification display preserves event data, site names, and unknown alert text', () => {
+  const item = { event: 'task_failed', title: 'Restore site failed', site: 'site.test', message: 'site.test: see the task log for the failure.' }
+  i18n.global.locale.value = 'zh-CN'
+  assert.match(notificationTitle(item, 'zh-CN', i18n.global.t), /恢复站点.*失败/)
+  assert.match(notificationMessage(item, 'zh-CN', i18n.global.t), /site\.test.*任务日志/)
+  assert.equal(notificationTitle({ ...item, title: 'Custom alert' }, 'zh-CN', i18n.global.t), 'Custom alert')
+  assert.equal(notificationMessage({ ...item, message: 'raw stack trace' }, 'zh-CN', i18n.global.t), 'raw stack trace')
+  assert.equal(notificationTitle(item, 'en', i18n.global.t), item.title)
+  assert.match(notificationMessage({ event: 'backups_failing', title: '', message: '5 backup attempts failed since the last successful backup.' }, 'zh-CN', i18n.global.t), /5/)
   i18n.global.locale.value = 'en'
 })
 

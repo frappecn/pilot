@@ -11,6 +11,7 @@ import {
 } from 'frappe-ui'
 import { computed, onUnmounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 
 import EmptyState from '@/components/common/EmptyState.vue'
 import Scrollbar from '@/components/common/Scrollbar.vue'
@@ -18,6 +19,7 @@ import Scrollbar from '@/components/common/Scrollbar.vue'
 import { useNotifications } from '@/composables/notifications/useNotifications'
 import type { Notification } from '@/types/notification'
 import { relativeTime } from '@/utils/time'
+import { notificationTitle, notificationMessage } from '@/utils/notificationText'
 
 interface SeverityLook {
   icon: string
@@ -33,20 +35,21 @@ withDefaults(defineProps<Props>(), {
   mobile: false,
 })
 
+const { t, locale } = useI18n()
 const badgePollMs = 60000
 
-const tabs = [
-  { label: 'All', value: 'all' },
-  { label: 'Unread', value: 'unread' },
-]
+const tabs = computed(() => [
+  { label: t('notificationFeed.all'), value: 'all' },
+  { label: t('notificationFeed.unread'), value: 'unread' },
+])
 
-const categories = [
-  { label: 'All categories', value: '', icon: 'lucide-layers' },
-  { label: 'Sites', value: 'Sites', icon: 'lucide-globe' },
-  { label: 'Tasks', value: 'Tasks', icon: 'lucide-list-checks' },
-  { label: 'Server', value: 'Server', icon: 'lucide-server' },
-  { label: 'Updates', value: 'Updates', icon: 'lucide-git-pull-request-arrow' },
-]
+const categories = computed(() => [
+  { label: t('notificationFeed.allCategories'), value: '', icon: 'lucide-layers' },
+  { label: t('notificationFeed.sites'), value: 'Sites', icon: 'lucide-globe' },
+  { label: t('notificationFeed.tasks'), value: 'Tasks', icon: 'lucide-list-checks' },
+  { label: t('notificationFeed.server'), value: 'Server', icon: 'lucide-server' },
+  { label: t('notificationFeed.updates'), value: 'Updates', icon: 'lucide-git-pull-request-arrow' },
+])
 
 const severityLook: Record<string, SeverityLook> = {
   Error: { icon: 'lucide-circle-alert', text: 'text-ink-red-8', bg: 'bg-surface-red-1' },
@@ -114,7 +117,7 @@ onUnmounted(() => clearInterval(badgeTimer))
     :collision-padding="0"
   >
     <template #trigger>
-      <MobileNavItem v-if="mobile" label="Notifications">
+      <MobileNavItem v-if="mobile" :label="t('notificationFeed.title')">
         <span class="relative block size-6">
           <span class="lucide-bell block size-6 text-ink-gray-5" />
           <span
@@ -124,7 +127,7 @@ onUnmounted(() => clearInterval(badgeTimer))
         </span>
       </MobileNavItem>
 
-      <SidebarItem v-else label="Notifications" :suffix="badge" class="mb-3 text-sm">
+      <SidebarItem v-else :label="t('notificationFeed.title')" :suffix="badge" class="mb-3 text-sm">
         <template #prefix>
           <span class="relative block size-4">
             <span class="lucide-bell block size-4" />
@@ -141,18 +144,18 @@ onUnmounted(() => clearInterval(badgeTimer))
       class="flex flex-col bg-surface-base md:border-r border-outline-gray-1 w-screen md:w-[430px] h-[calc(100dvh-3.5rem)] md:h-screen"
     >
       <header class="flex items-center gap-1 py-2 pr-2 pl-4 border-outline-gray-1 border-b">
-        <span class="mr-auto font-medium">Notifications</span>
+        <span class="mr-auto font-medium">{{ t('notificationFeed.title') }}</span>
         <Button
           v-if="unread > 0"
           variant="ghost"
           icon="lucide-check-check"
-          aria-label="Mark all as read"
+          :aria-label="t('notificationFeed.markAll')"
           @click="markAllAsRead"
         />
         <Button
           variant="ghost"
           icon="lucide-x"
-          aria-label="Close notifications"
+          :aria-label="t('notificationFeed.close')"
           @click="isOpen = false"
         />
       </header>
@@ -166,7 +169,7 @@ onUnmounted(() => clearInterval(badgeTimer))
         v-if="error"
         class="border border-outline-gray-2"
         theme="red"
-        title="Couldn't load notifications"
+        :title="t('notificationFeed.loadFailed')"
         :dismissible="false"
       >
         <template #description>{{ error }}</template>
@@ -195,11 +198,11 @@ onUnmounted(() => clearInterval(badgeTimer))
           <span class="flex-1 min-w-0">
             <span class="flex items-start gap-2">
               <span class="flex-1 min-w-0 font-medium [overflow-wrap:anywhere]">
-                {{ item.title }}
+                {{ notificationTitle(item, locale, t) }}
               </span>
 
               <span class="text-ink-gray-5 text-xs whitespace-nowrap shrink-0">
-                {{ relativeTime(item.created_at) }}
+                {{ relativeTime(item.created_at, locale) }}
               </span>
             </span>
 
@@ -207,7 +210,7 @@ onUnmounted(() => clearInterval(badgeTimer))
               v-if="item.message"
               class="block mt-0.5 text-ink-gray-6 text-p-sm [overflow-wrap:anywhere]"
             >
-              {{ item.message }}
+              {{ notificationMessage(item, locale, t) }}
             </span>
           </span>
         </button>
@@ -220,17 +223,17 @@ onUnmounted(() => clearInterval(badgeTimer))
       <div v-else class="flex-1 px-4 pb-3 min-h-0">
         <EmptyState
           :icon="activeTab === 'unread' ? 'lucide-check-check' : 'lucide-bell-off'"
-          :title="activeTab === 'unread' ? `You're all caught up` : 'Nothing here yet'"
+          :title="activeTab === 'unread' ? t('notificationFeed.caughtUp') : t('notificationFeed.nothing')"
           :description="
             activeTab === 'unread'
-              ? 'Every notification on this bench has been read.'
-              : 'Failed tasks and resource alerts for this bench show up here.'
+              ? t('notificationFeed.readAll')
+              : t('notificationFeed.emptyDesc')
           "
         />
       </div>
 
       <footer v-if="hasMore" class="flex justify-end mt-auto p-2 border-outline-gray-1 border-t">
-        <Button label="Load more" :loading="loadingMore" @click="loadMore(filters)" />
+        <Button :label="t('notificationFeed.loadMore')" :loading="loadingMore" @click="loadMore(filters)" />
       </footer>
     </aside>
   </Popover>

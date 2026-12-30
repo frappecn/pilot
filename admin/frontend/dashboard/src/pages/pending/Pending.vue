@@ -2,6 +2,7 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { Spinner } from 'frappe-ui'
+import { useI18n } from 'vue-i18n'
 
 import PilotLogo from '@/components/icons/Pilot.vue'
 
@@ -10,6 +11,7 @@ import { useSession } from '@/composables/auth/useSession'
 
 const POLL_MS = 5000
 
+const { t } = useI18n()
 const router = useRouter()
 const { loadSession } = useSession()
 const unreachable = ref(false)
@@ -45,17 +47,16 @@ onBeforeUnmount(() => {
       <PilotLogo class="size-8" />
 
       <div class="flex flex-col gap-1">
-        <h1 class="font-semibold text-ink-gray-9 text-lg">Waiting for configuration</h1>
+        <h1 class="font-semibold text-ink-gray-9 text-lg">{{ t('pending.title') }}</h1>
         <p class="text-ink-gray-5 text-p-base">
-          This machine has not been handed its settings yet. Pilot picks them up on its own and
-          starts as soon as they arrive.
+          {{ t('pending.body') }}
         </p>
       </div>
 
       <div class="flex items-center gap-2 text-ink-gray-5 text-p-sm">
         <Spinner class="size-4" />
-        <span v-if="unreachable">Reconnecting to the server...</span>
-        <span v-else>Checking every few seconds</span>
+        <span v-if="unreachable">{{ t('pending.reconnect') }}</span>
+        <span v-else>{{ t('pending.checking') }}</span>
       </div>
     </div>
   </div>

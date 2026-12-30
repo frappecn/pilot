@@ -40,7 +40,7 @@ Pilot makes it simple to run Frappe on your own servers. Use the Admin UI to man
 Run the installer as your normal user:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/frappe/pilot/develop/install.sh | bash
+curl -fsSL https://cnb.cool/frappe/pilot/-/git/raw/devcn/install.sh | bash
 ```
 
 On a root-only VPS, run it as root; the installer creates a non-root bench user.
@@ -49,7 +49,7 @@ This installs the latest release (prebuilt admin UI, no build step). Contributor
 who want a source checkout that compiles the admin UI locally can pass `--dev`:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/frappe/pilot/develop/install.sh | bash -s -- --dev
+curl -fsSL https://cnb.cool/frappe/pilot/-/git/raw/devcn/install.sh | bash -s -- --dev
 ```
 
 ## Basic Usage
@@ -94,8 +94,8 @@ python = "3.11"
 
 [[apps]]
 name = "frappe"
-repo = "https://github.com/frappe/frappe"
-branch = "version-16"
+repo = "https://cnb.cool/frappe/frappe"
+branch = "devcn"
 
 [mariadb]
 host = "localhost"
@@ -169,7 +169,7 @@ See [Admin UI](docs/admin-ui.md) and [Admin API](docs/admin-api.md).
 Use a source checkout when working on Pilot:
 
 ```bash
-git clone https://github.com/frappe/pilot ~/pilot
+git clone https://cnb.cool/frappe/pilot ~/pilot
 cd ~/pilot
 export PATH="$PWD/bin:$PATH"
 ```

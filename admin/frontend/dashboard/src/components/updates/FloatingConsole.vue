@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Button, Select } from 'frappe-ui'
 import { computed, onMounted, reactive, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import PythonConsole from '@/components/console/PythonConsole.vue'
 
@@ -8,6 +9,7 @@ import { databaseApi } from '@/api/database'
 
 const props = defineProps<{ site: string }>()
 const emit = defineEmits<{ close: [] }>()
+const { t } = useI18n()
 
 const consoleSite = ref(props.site)
 const isSmall = ref(false)
@@ -63,10 +65,10 @@ const grab = (event: PointerEvent) => {
           @pointerdown="grab"
         >
           <span class="size-4 text-ink-gray-5 lucide-square-terminal shrink-0" aria-hidden="true" />
-          <h2 class="text-ink-gray-8 text-base-medium">Console</h2>
+          <h2 class="text-ink-gray-8 text-base-medium">{{ t('updateDetail.console') }}</h2>
           <Select v-model="consoleSite" class="ml-auto w-44" :options="siteOptions" @pointerdown.stop />
-          <Button class="-ml-1" variant="ghost" icon="lucide-minus" label="Minimize" @pointerdown.stop @click="isSmall = true" />
-          <Button class="-ml-1" variant="ghost" icon="lucide-x" label="Close console" @pointerdown.stop @click="emit('close')" />
+          <Button class="-ml-1" variant="ghost" icon="lucide-minus" :label="t('updateDetail.minimize')" @pointerdown.stop @click="isSmall = true" />
+          <Button class="-ml-1" variant="ghost" icon="lucide-x" :label="t('updateDetail.closeConsole')" @pointerdown.stop @click="emit('close')" />
         </header>
 
         <div class="flex-1 min-h-0">
@@ -81,7 +83,7 @@ const grab = (event: PointerEvent) => {
         @click="isSmall = false"
       >
         <span class="size-4 text-ink-gray-5 lucide-square-terminal" aria-hidden="true" />
-        <span class="text-ink-gray-8 text-base-medium">Console</span>
+        <span class="text-ink-gray-8 text-base-medium">{{ t('updateDetail.console') }}</span>
         <span class="text-ink-gray-5 text-sm">{{ consoleSite }}</span>
       </button>
     </Transition>

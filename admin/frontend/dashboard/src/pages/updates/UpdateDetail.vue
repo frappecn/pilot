@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Alert, Badge, Button, Dialog, ErrorMessage, Skeleton, Spinner, Tooltip } from 'frappe-ui'
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { isActive, isResolved, needsAttention, updatesApi } from '@/api/updates'
 import AppIcon from '@/components/apps/AppIcon.vue'
@@ -23,6 +24,7 @@ interface Props {
 
 const props = defineProps<Props>()
 const router = useRouter()
+const { t, locale } = useI18n()
 const { setBreadcrumbs } = useBreadcrumbs()
 
 const op = ref<MigrationSummary | null>(null)
@@ -36,10 +38,13 @@ const confirmDismiss = ref(false)
 const confirmStop = ref(false)
 let timer: ReturnType<typeof setTimeout> | undefined
 
-const title = computed(() => opTitle(op.value))
+const title = computed(() => opTitle(op.value, t, locale.value))
+watch(locale, () => {
+  if (op.value) setBreadcrumbs([{ label: 'Updates', route: { name: 'Updates' } }, { label: title.value }])
+})
 const isAttention = computed(() => needsAttention(op.value))
 const pending = computed(() => op.value?.pending_action || null)
-const pendingLabel = computed(() => pendingActionLabel(pending.value))
+const pendingLabel = computed(() => pendingActionLabel(pending.value, t))
 const patchAlreadySkipped = computed(() => patchSkipped(op.value))
 const skipped = computed(() => skippedPatches(op.value))
 
@@ -64,16 +69,16 @@ const durationSeconds = computed(() => {
 })
 
 const alertTitle = computed(() => {
-  if (op.value?.state === 'revert_failed') return 'Restore failed'
+  if (op.value?.state === 'revert_failed') return t('updates.revert_failed')
 
   const phase = op.value?.diagnosis?.phase
 
-  if (phase === 'backing_up') return 'Backup failed'
-  if (phase === 'update') return 'Updating apps failed'
+  if (phase === 'backing_up') return t('updateDetail.backupFailed')
+  if (phase === 'update') return t('updateDetail.updateFailed')
   if (phase === 'migrate' && op.value?.failed_site)
-    return `Migration failed on ${op.value.failed_site}`
+    return t('updateDetail.migrationFailed', { site: op.value.failed_site })
 
-  return 'This update needs attention'
+  return t('updateDetail.attention')
 })
 
 const showsFailure = computed(
@@ -107,18 +112,18 @@ const facts = computed(() => {
   const sites = op.value?.sites || []
 
   return [
-    { label: 'Started', icon: 'lucide-calendar', value: startedAt.value, note: '' },
+    { label: t('taskDetail.started'), icon: 'lucide-calendar', value: startedAt.value, note: '' },
     {
-      label: 'Duration',
+      label: t('tasks.duration'),
       icon: 'lucide-timer',
       value: duration.value || '-',
       note: '',
     },
-    { label: 'Sites', icon: 'lucide-globe', value: String(sites.length), note: '' },
+    { label: t('tasks.sites'), icon: 'lucide-globe', value: String(sites.length), note: '' },
     {
-      label: 'Backups',
+      label: t('tasks.backups'),
       icon: 'lucide-database-backup',
-      value: op.value?.safeguards_disabled ? 'Off' : `${backupsTaken.value} of ${sites.length}`,
+      value: op.value?.safeguards_disabled ? t('updateDetail.off') : t('updateDetail.backupsTaken', { taken: backupsTaken.value, total: sites.length }),
       note: '',
     },
   ]
@@ -128,7 +133,7 @@ const backupsTaken = computed(
   () => (op.value?.sites || []).filter((site) => site.backup_status === 'backed_up').length,
 )
 
-const startedAt = computed(() => (op.value?.started_at ? fmtDateTime(op.value.started_at) : ''))
+const startedAt = computed(() => (op.value?.started_at ? fmtDateTime(op.value.started_at, locale.value) : ''))
 
 const duration = computed(() => fmtDuration(durationSeconds.value))
 
@@ -141,7 +146,7 @@ const load = async () => {
     error.value = ''
     setBreadcrumbs([{ label: 'Updates', route: { name: 'Updates' } }, { label: title.value }])
   } catch (caught) {
-    error.value = errorMessage(caught, 'Could not load this update.')
+    error.value = errorMessage(caught, t('updateDetail.loadFailed'))
   } finally {
     schedule()
   }
@@ -172,7 +177,7 @@ const runAction = async (action: () => Promise<MigrationAccepted>) => {
     op.value = (await action()).operation || op.value
     await load()
   } catch (caught) {
-    error.value = errorMessage(caught, 'Action failed.')
+    error.value = errorMessage(caught, t('updateDetail.actionFailed'))
   } finally {
     acting.value = false
   }
@@ -245,7 +250,7 @@ onUnmounted(() => clearTimeout(timer))
           :loading="acting"
           @click="confirmStop = true"
         >
-          Stop update
+          {{ t('updateDetail.stopUpdate') }}
         </Button>
 
         <Button
@@ -253,13 +258,13 @@ onUnmounted(() => clearTimeout(timer))
           icon-left="lucide-square-terminal"
           @click="isConsoleOpen = !isConsoleOpen"
         >
-          Console
+          {{ t('updateDetail.console') }}
         </Button>
 
         <Button
           icon="lucide-refresh-cw"
-          label="Refresh"
-          tooltip="Refresh"
+          :label="t('tasks.refresh')"
+          :tooltip="t('tasks.refresh')"
           :loading="refreshing"
           @click="refresh"
         />
@@ -284,7 +289,7 @@ onUnmounted(() => clearTimeout(timer))
           <div v-if="op.apps.length" class="flex flex-col grow gap-1.5">
             <dt class="flex items-center gap-1.5 text-ink-gray-5 text-sm">
               <span class="size-3.5 text-ink-gray-4 lucide-package shrink-0" aria-hidden="true" />
-              Apps
+              {{ t('tasks.apps') }}
             </dt>
             <dd class="flex flex-wrap items-center gap-1 h-4">
               <Tooltip v-for="app in shownApps" :key="app.name" :text="titleMap[app.name] || app.name">
@@ -295,7 +300,7 @@ onUnmounted(() => clearTimeout(timer))
                 v-if="op.apps.length > 8"
                 size="xs"
                 variant="ghost"
-                :label="showAllApps ? 'Show less' : `${op.apps.length - 8} more`"
+                :label="showAllApps ? t('updateDetail.showLess') : t('updateDetail.more', { count: op.apps.length - 8 })"
                 @click="showAllApps = !showAllApps"
               />
             </dd>
@@ -311,7 +316,7 @@ onUnmounted(() => clearTimeout(timer))
         />
 
         <section>
-          <h2 class="mb-4 text-ink-gray-8 text-base-medium">Stages</h2>
+          <h2 class="mb-4 text-ink-gray-8 text-base-medium">{{ t('updateDetail.stages') }}</h2>
 
           <UpdateFlow :op="op">
             <template #failure>
@@ -327,7 +332,7 @@ onUnmounted(() => clearTimeout(timer))
                 <p v-if="failureMessage">{{ failureMessage }}</p>
 
                 <p v-if="op.diagnosis?.patch" class="mt-1 font-mono text-xs">
-                  {{ op.diagnosis.patch }}{{ patchAlreadySkipped ? ' · skipped' : '' }}
+                  {{ op.diagnosis.patch }}{{ patchAlreadySkipped ? t('updateDetail.skipped') : '' }}
                 </p>
 
                 <template v-if="op.diagnosis?.output_excerpt">
@@ -338,7 +343,7 @@ onUnmounted(() => clearTimeout(timer))
                     :icon-right="showOutput ? 'lucide-chevron-up' : 'lucide-chevron-down'"
                     @click="showOutput = !showOutput"
                   >
-                    {{ showOutput ? 'Hide error output' : 'Show error output' }}
+                    {{ t(showOutput ? 'updateDetail.hideOutput' : 'updateDetail.showOutput') }}
                   </Button>
 
                   <LogView v-if="showOutput" class="bg-transparent mt-2 border border-outline-gray-2" :lines="outputLines" wrap dense />
@@ -366,7 +371,7 @@ onUnmounted(() => clearTimeout(timer))
                       :loading="acting"
                       @click="doRetry"
                     >
-                      Retry
+                      {{ t('updates.retry') }}
                     </Button>
 
                     <Button
@@ -377,7 +382,7 @@ onUnmounted(() => clearTimeout(timer))
                       :loading="acting"
                       @click="confirmSkip = true"
                     >
-                      Skip patch
+                      {{ t('updates.bypass_patch') }}
                     </Button>
 
                     <Button
@@ -386,7 +391,7 @@ onUnmounted(() => clearTimeout(timer))
                       icon-left="lucide-square-terminal"
                       @click="isConsoleOpen = true"
                     >
-                      Open console
+                      {{ t('updateDetail.openConsole') }}
                     </Button>
 
                     <Button
@@ -397,7 +402,7 @@ onUnmounted(() => clearTimeout(timer))
                       :loading="acting"
                       @click="confirmRestore = true"
                     >
-                      Restore backup
+                      {{ t('updateDetail.restoreBackup') }}
                     </Button>
 
                     <Button
@@ -407,7 +412,7 @@ onUnmounted(() => clearTimeout(timer))
                       :loading="acting"
                       @click="confirmDismiss = true"
                     >
-                      Dismiss update
+                      {{ t('updateDetail.dismissUpdate') }}
                     </Button>
                   </template>
                 </div>
@@ -419,7 +424,7 @@ onUnmounted(() => clearTimeout(timer))
 
         <section v-if="skipped.length">
           <h2 class="flex items-center gap-2 mb-4 text-ink-gray-8 text-base-medium">
-            Skipped patches
+            {{ t('updateDetail.skippedPatches') }}
             <span class="tabular-nums text-ink-gray-5 text-sm">{{ skipped.length }}</span>
           </h2>
 
@@ -441,30 +446,30 @@ onUnmounted(() => clearTimeout(timer))
 
       <Dialog
         v-model="confirmSkip"
-        title="Skip this patch?"
-        :message="`${op.diagnosis?.patch} is marked as done on ${op.failed_site} without running. This can't be undone.`"
-        :actions="[{ label: 'Skip patch', variant: 'solid', theme: 'red', onClick: doSkip }]"
+        :title="t('updateDetail.skipQuestion')"
+        :message="t('updateDetail.skipWarning', { patch: op.diagnosis?.patch, site: op.failed_site })"
+        :actions="[{ label: t('updates.bypass_patch'), variant: 'solid', theme: 'red', onClick: doSkip }]"
       />
 
       <Dialog
         v-model="confirmRestore"
-        title="Restore backup?"
-        message="Apps go back to their old versions, and migrated sites get their data back from the backup."
-        :actions="[{ label: 'Restore backup', variant: 'solid', theme: 'red', onClick: doRestore }]"
+        :title="t('updateDetail.restoreQuestion')"
+        :message="t('updateDetail.restoreWarning')"
+        :actions="[{ label: t('updateDetail.restoreBackup'), variant: 'solid', theme: 'red', onClick: doRestore }]"
       />
 
       <Dialog
         v-model="confirmDismiss"
-        title="Dismiss this update?"
-        message="Pilot restarts services and deletes the backup. Sites stay as they are now."
-        :actions="[{ label: 'Dismiss', variant: 'solid', theme: 'red', onClick: doDismiss }]"
+        :title="t('updateDetail.dismissQuestion')"
+        :message="t('updateDetail.dismissWarning')"
+        :actions="[{ label: t('updates.dismiss'), variant: 'solid', theme: 'red', onClick: doDismiss }]"
       />
 
       <Dialog
         v-model="confirmStop"
-        title="Stop this update?"
-        message="No app or site changed yet. Pilot stops the backup, deletes the backups of this update and takes the sites out of maintenance mode."
-        :actions="[{ label: 'Stop update', variant: 'solid', theme: 'red', onClick: doStop }]"
+        :title="t('updateDetail.stopQuestion')"
+        :message="t('updateDetail.stopWarning')"
+        :actions="[{ label: t('updateDetail.stopUpdate'), variant: 'solid', theme: 'red', onClick: doStop }]"
       />
     </template>
   </div>

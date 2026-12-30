@@ -61,6 +61,18 @@ test('update labels translate states and actions without changing filtering or I
   assert.equal(opTitle({ kind: 'update', apps_filter: ['a', 'b', 'c'] }, i18n.global.t), 'Update 3 apps')
 })
 
+test('update confirmations retain irreversibility and backup-loss scope', () => {
+  assert.deepEqual(Object.keys(messages.en.updateDetail), Object.keys(messages['zh-CN'].updateDetail))
+  i18n.global.locale.value = 'zh-CN'
+  const warning = i18n.global.t('updateDetail.skipWarning', { patch: 'app.patches.fix', site: 'demo.local' })
+  assert.match(warning, /demo\.local.*app\.patches\.fix.*不会执行.*无法撤销/)
+  assert.match(i18n.global.t('updateDetail.restoreWarning'), /旧版本.*恢复数据/)
+  assert.match(i18n.global.t('updateDetail.dismissWarning'), /删除备份.*当前状态/)
+  assert.match(i18n.global.t('updateDetail.stopWarning'), /尚未更改.*删除.*备份.*维护模式/)
+  i18n.global.locale.value = 'en'
+  assert.match(i18n.global.t('updateDetail.skipWarning', { patch: 'app.patches.fix', site: 'demo.local' }), /without running.*can't be undone/)
+})
+
 test('patchSkipped detects a matching bypass_patch decision for the current diagnosis', () => {
   const op = {
     failed_site: 'site1.localhost',

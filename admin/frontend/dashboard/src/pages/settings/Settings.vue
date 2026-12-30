@@ -6,8 +6,10 @@ import { Button, TabButtons, useColorScheme } from 'frappe-ui'
 import { useAppMenu } from '@/components/navigation/useAppMenu'
 import LanguageSelector from '@/components/common/LanguageSelector.vue'
 import { useSession } from '@/composables/auth/useSession'
+import { useNavigationLabels } from '@/i18n/navigation'
 
 const router = useRouter()
+const navLabel = useNavigationLabels()
 const { showBenches, logout, session } = useAppMenu()
 const { colorScheme, setColorScheme } = useColorScheme()
 const { centralServerUrl } = useSession()
@@ -20,26 +22,26 @@ const themeModel = computed({
 const menuRows = computed(() => [
   {
     icon: 'lucide-settings-2',
-    label: 'Server settings',
+    label: navLabel('Server settings'),
     onClick: () => router.push({ name: 'Settings' }),
   },
   session.allowBenchManagement && {
     icon: 'lucide-layers',
-    label: 'Manage benches',
+    label: navLabel('Manage benches'),
     onClick: () => (showBenches.value = true),
   },
   {
     icon: 'lucide-history',
-    label: 'Activity',
+    label: navLabel('Activity'),
     onClick: () => router.push({ name: 'Activity' }),
   },
 ].filter((row) => row !== false))
 
-const themeOptions = [
-  { value: 'system', label: 'System', icon: 'lucide-monitor' },
-  { value: 'light', label: 'Light', icon: 'lucide-sun' },
-  { value: 'dark', label: 'Dark', icon: 'lucide-moon' },
-]
+const themeOptions = computed(() => [
+  { value: 'system', label: navLabel('System'), icon: 'lucide-monitor' },
+  { value: 'light', label: navLabel('Light'), icon: 'lucide-sun' },
+  { value: 'dark', label: navLabel('Dark'), icon: 'lucide-moon' },
+])
 </script>
 
 <template>
@@ -56,7 +58,7 @@ const themeOptions = [
         class="flex items-center gap-3 px-3 py-2.5 text-ink-gray-8 hover:bg-surface-gray-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-gray-3"
       >
         <span class="size-4 text-ink-gray-6 lucide-cloud" aria-hidden="true" />
-        Dashboard
+        {{ navLabel('Dashboard') }}
         <span class="ml-auto size-4 text-ink-gray-5 lucide-external-link" aria-hidden="true" />
       </a>
 
@@ -78,7 +80,7 @@ const themeOptions = [
       <div class="flex items-center justify-between gap-3 px-3 py-2.5">
         <span class="flex items-center gap-3 text-ink-gray-8">
           <span class="size-4 text-ink-gray-6 lucide-sun-moon" />
-          Theme
+          {{ navLabel('Theme') }}
         </span>
 
         <TabButtons v-model="themeModel" :options="themeOptions" />
@@ -87,7 +89,7 @@ const themeOptions = [
       <Button variant="ghost" class="w-full !h-auto !justify-between !px-3 !py-2.5" @click="logout">
         <span class="flex items-center gap-3">
           <span class="size-4 text-ink-gray-6 lucide-log-out" />
-          Logout
+          {{ navLabel('Logout') }}
         </span>
 
         <template #suffix><span class="size-4 text-ink-gray-5 lucide-chevron-right" /></template>

@@ -27,10 +27,12 @@ import { useSession } from '@/composables/auth/useSession'
 import { loadSwitchBenches, useAppMenu } from '@/components/navigation/useAppMenu'
 import { openSearch, searchOpen, useSearchShortcut } from '@/composables/common/useSearch'
 import { openTaskDetailPage } from '@/utils/taskRoute'
+import { useNavigationLabels } from '@/i18n/navigation'
 
 const route = useRoute()
 const router = useRouter()
 const isMobile = useIsMobile()
+const navLabel = useNavigationLabels()
 
 const { session } = useSession()
 const { showBenches, showNewBench, cloneBenchSource, showCloneBench } = useAppMenu()
@@ -84,7 +86,7 @@ const breadcrumbs = computed(() => {
 // The group is only a sidebar section heading - it has no route of its own, so
 // rendering it as a crumb gives a dead link that leads nowhere.
 const breadcrumbsFromRouteMeta = ({ title = '' }) => {
-  return title ? [{ label: title }] : []
+  return title ? [{ label: navLabel(title) }] : []
 }
 </script>
 
@@ -96,7 +98,7 @@ const breadcrumbsFromRouteMeta = ({ title = '' }) => {
       <div class="flex items-center justify-between">
         <div v-if="route.name == 'Home'" class="flex items-center gap-2">
           <PilotLogo class="size-6 rounded-1" />
-          <span>Home</span>
+          <span>{{ navLabel('Home') }}</span>
         </div>
 
         <button
@@ -123,17 +125,17 @@ const breadcrumbsFromRouteMeta = ({ title = '' }) => {
     <template #nav>
       <MobileNav class="!bg-surface-base">
         <MobileNavItem
-          label="Home"
+          :label="navLabel('Home')"
           icon="lucide-house"
           route="/home"
           :active="route.name == 'Home'"
         />
 
-        <MobileNavItem label="Search" icon="lucide-search" @click="openSearch" />
+        <MobileNavItem :label="navLabel('Search')" icon="lucide-search" @click="openSearch" />
         <NotificationsPanel mobile />
 
         <MobileNavItem
-          label="Settings"
+          :label="navLabel('Settings')"
           icon="lucide-settings"
           route="/mobile/settings"
           :active="route.name == 'MobileSettings'"

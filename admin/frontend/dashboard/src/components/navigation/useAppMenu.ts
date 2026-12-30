@@ -7,6 +7,7 @@ import { benchesApi } from '@/api/benches'
 import { useSession } from '@/composables/auth/useSession'
 import type { BenchResource } from '@/types/benches'
 import { canOpenBench, isCurrentBench, openBench } from '@/utils/benchLinks'
+import { useNavigationLabels } from '@/i18n/navigation'
 
 // dialogs
 const showBenches = ref(false)
@@ -22,6 +23,7 @@ export const loadSwitchBenches = async () => {
 
 // shared by mobile settings page & desktop sidebar
 export const useAppMenu = () => {
+  const navLabel = useNavigationLabels()
   const router = useRouter()
   const { setColorScheme } = useColorScheme()
   const { session, centralServerUrl } = useSession()
@@ -48,19 +50,19 @@ export const useAppMenu = () => {
     ...(session.centralUrl
       ? [
           {
-            label: 'Dashboard',
+            label: navLabel('Dashboard'),
             icon: 'lucide-cloud',
             onClick: () => window.open(centralServerUrl(), '_blank', 'noopener'),
           },
         ]
       : []),
     {
-      label: 'Settings',
+      label: navLabel('Settings'),
       icon: 'lucide-cog',
       onClick: () => router.push({ name: 'Settings' }),
     },
     {
-      label: 'Activity',
+      label: navLabel('Activity'),
       icon: 'lucide-history',
       onClick: () => router.push({ name: 'Activity' }),
     },
@@ -69,7 +71,7 @@ export const useAppMenu = () => {
     ...(session.allowBenchManagement
       ? [
           {
-            label: 'Switch bench',
+            label: navLabel('Switch bench'),
             icon: 'lucide-arrow-left-right',
             submenu: [
               { group: 'Benches', hideLabel: true, options: benches.value.map(benchOption) },
@@ -78,12 +80,12 @@ export const useAppMenu = () => {
                 hideLabel: true,
                 options: [
                   {
-                    label: 'New bench',
+                    label: navLabel('New bench'),
                     icon: 'lucide-plus',
                     onClick: () => (showNewBench.value = true),
                   },
                   {
-                    label: 'Manage benches',
+                    label: navLabel('Manage benches'),
                     icon: 'lucide-layers',
                     onClick: () => (showBenches.value = true),
                   },
@@ -94,15 +96,15 @@ export const useAppMenu = () => {
         ]
       : []),
     {
-      label: 'Theme',
+      label: navLabel('Theme'),
       icon: 'lucide-sun-moon',
       submenu: [
-        { label: 'Light', icon: 'lucide-sun', onClick: () => setColorScheme('light') },
-        { label: 'Dark', icon: 'lucide-moon', onClick: () => setColorScheme('dark') },
-        { label: 'System', icon: 'lucide-monitor', onClick: () => setColorScheme('system') },
+        { label: navLabel('Light'), icon: 'lucide-sun', onClick: () => setColorScheme('light') },
+        { label: navLabel('Dark'), icon: 'lucide-moon', onClick: () => setColorScheme('dark') },
+        { label: navLabel('System'), icon: 'lucide-monitor', onClick: () => setColorScheme('system') },
       ],
     },
-    { label: 'Logout', icon: 'lucide-log-out', onClick: logout },
+    { label: navLabel('Logout'), icon: 'lucide-log-out', onClick: logout },
   ])
 
   return {

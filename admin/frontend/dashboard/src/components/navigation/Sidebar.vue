@@ -18,6 +18,7 @@ import SetupChecklist from '@/components/navigation/SetupChecklist.vue'
 import { useAppMenu } from '@/components/navigation/useAppMenu'
 import NotificationsPanel from '@/components/notifications/NotificationsPanel.vue'
 import { openSearch } from '@/composables/common/useSearch'
+import { useNavigationLabels } from '@/i18n/navigation'
 
 interface Props {
   isMobile?: boolean
@@ -28,6 +29,7 @@ const props = withDefaults(defineProps<Props>(), {
 })
 
 const route = useRoute()
+const navLabel = useNavigationLabels()
 const { menuItems, session } = useAppMenu()
 
 const visibleSections = computed(() =>
@@ -64,7 +66,7 @@ const isActive = (to: string) => route.path === to || route.path.startsWith(`${t
 
     <nav class="flex-1 overflow-y-auto px-2 pt-2">
       <SidebarItem v-if="!isMobile" icon="lucide-search" class="mb-0.5 text-sm" @click="openSearch">
-        Search
+        {{ navLabel('Search') }}
 
         <template #suffix>
           <KeyboardShortcut combo="Mod+K" class="mr-2" />
@@ -82,7 +84,7 @@ const isActive = (to: string) => route.path === to || route.path.startsWith(`${t
               :aria-expanded="opened"
               @click="toggle"
             >
-              {{ section.label }}
+              {{ navLabel(section.label) }}
 
               <span
                 v-if="!isSidebarCollapsed"
@@ -100,7 +102,7 @@ const isActive = (to: string) => route.path === to || route.path.startsWith(`${t
             :active="isActive(item.to)"
             class="mb-0.5 text-sm"
           >
-            {{ item.label }}
+            {{ navLabel(item.label) }}
 
             <span
               v-if="isMobile"
@@ -118,7 +120,7 @@ const isActive = (to: string) => route.path === to || route.path.startsWith(`${t
             :active="isActive(item.to)"
             class="mb-0.5 text-sm"
           >
-            {{ item.label }}
+            {{ navLabel(item.label) }}
 
             <span
               v-if="isMobile"

@@ -7,7 +7,7 @@ from typing import Literal, TypedDict
 from quart import Blueprint, jsonify
 
 from admin.backend.api.requests import ApiRequest
-from admin.backend.api.responses import error_response
+from admin.backend.api.responses import error_response, localized_error_response
 from admin.backend.api.v1.sites.shared import malformed_body
 from pilot.core.bench import Bench
 from pilot.core.site.console.python_completer import PythonCompleter
@@ -46,7 +46,7 @@ def get_python_docstring():
     if response:
         return response
     if not isinstance(data.get("name"), str):
-        return error_response("invalid_fields", "Send the completion `name`.", 422)
+        return localized_error_response("invalid_fields", "Send the completion `name`.", 422)
     return jsonify(PythonDocstring(docstring=_get_completer().get_docstring(*cursor, data["name"])))
 
 
@@ -62,7 +62,7 @@ def _parse_cursor_request(data):
         return None, malformed_body()
     cursor = (data.get("code"), data.get("line"), data.get("column"), data.get("controllers", {}))
     if not all(isinstance(value, kind) for value, kind in zip(cursor, (str, int, int, dict), strict=True)):
-        return None, error_response(
+        return None, localized_error_response(
             "invalid_fields", "Send `code`, `line`, `column`, and `controllers`.", 422
         )
     return cursor, None

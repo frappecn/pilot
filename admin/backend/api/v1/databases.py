@@ -8,7 +8,7 @@ from quart import Blueprint, jsonify, request
 from quart.typing import ResponseReturnValue
 
 from admin.backend.api.requests import ApiRequest
-from admin.backend.api.responses import accepted_task_response, error_response
+from admin.backend.api.responses import accepted_task_response, error_response, localized_error_response
 from pilot.core.bench import Bench
 from pilot.core.database.configurations import (
     DatabaseConfigurationChange,
@@ -110,15 +110,15 @@ def get_schema() -> ResponseReturnValue:
     bench_root: Path = ApiRequest.get_bench_root()
     site = request.args.get("site", "")
     if not site:
-        return error_response("invalid_site", "Site is required.", 422)
+        return localized_error_response("invalid_site", "Site is required.", 422)
     try:
         from pilot.core.database import make_site_database
 
         return jsonify(make_site_database(bench_root, site).get_schema())
     except FileNotFoundError:
-        return error_response("site_not_found", "Site was not found.", 404)
+        return localized_error_response("site_not_found", "Site was not found.", 404)
     except Exception:
-        return error_response("schema_unavailable", "Could not read database schema.", 500)
+        return localized_error_response("schema_unavailable", "Could not read database schema.", 500)
 
 
 @database_bp.post("/queries")
@@ -147,9 +147,9 @@ def execute_query() -> ResponseReturnValue:
             }
         )
     except FileNotFoundError:
-        return error_response("site_not_found", "Site was not found.", 404)
+        return localized_error_response("site_not_found", "Site was not found.", 404)
     except Exception:
-        return error_response("query_failed", "Could not execute query.", 500)
+        return localized_error_response("query_failed", "Could not execute query.", 500)
 
 
 def _provider():
@@ -167,7 +167,7 @@ def get_diagnostics():
     except DatabaseError as exc:
         return error_response("diagnostics_unavailable", str(exc), 422)
     except Exception:
-        return error_response("diagnostics_unavailable", "Could not read database diagnostics.", 500)
+        return localized_error_response("diagnostics_unavailable", "Could not read database diagnostics.", 500)
 
 
 @database_bp.get("/quick-actions")
@@ -178,7 +178,7 @@ def get_quick_actions():
     except DatabaseError as exc:
         return error_response("quick_actions_unavailable", str(exc), 422)
     except Exception:
-        return error_response("quick_actions_unavailable", "Could not read quick actions.", 500)
+        return localized_error_response("quick_actions_unavailable", "Could not read quick actions.", 500)
 
 
 @database_bp.get("/configurations")
@@ -189,7 +189,7 @@ def get_database_configurations():
     except DatabaseError as exc:
         return error_response("database_configurations_unavailable", str(exc), 422)
     except Exception:
-        return error_response(
+        return localized_error_response(
             "database_configurations_unavailable",
             "Could not read database configurations.",
             500,
@@ -201,7 +201,7 @@ def set_database_configuration(variable: str):
     """Queue a database variable change."""
     data = ApiRequest.read_json()
     if not isinstance(data, dict) or set(data) != {"value"}:
-        return error_response(
+        return localized_error_response(
             "invalid_database_configuration",
             "The request must contain exactly one value field.",
             422,
@@ -228,7 +228,7 @@ def set_database_configuration(variable: str):
     except (DatabaseError, TaskConflictError) as exc:
         return error_response("database_configuration_unavailable", str(exc), 409)
     except Exception:
-        return error_response(
+        return localized_error_response(
             "database_configuration_failed",
             "Could not queue the database configuration change.",
             500,
@@ -247,7 +247,7 @@ def restart_database():
     except ValueError as exc:
         return error_response("invalid_database_action", str(exc), 422)
     except Exception:
-        return error_response("database_action_failed", "Could not queue the database restart.", 500)
+        return localized_error_response("database_action_failed", "Could not queue the database restart.", 500)
 
 
 @database_bp.post("/quick-actions/performance-schema")
@@ -256,7 +256,7 @@ def set_performance_schema():
     data = ApiRequest.read_json()
     enabled = data.get("enabled") if isinstance(data, dict) else None
     if type(enabled) is not bool:
-        return error_response("invalid_enabled", "enabled must be a boolean.", 422)
+        return localized_error_response("invalid_enabled", "enabled must be a boolean.", 422)
 
     try:
         actions = _quick_actions()
@@ -279,7 +279,7 @@ def set_performance_schema():
     except ValueError as exc:
         return error_response("invalid_database_action", str(exc), 422)
     except Exception:
-        return error_response(
+        return localized_error_response(
             "database_action_failed",
             "Could not queue the Performance Schema change.",
             500,
@@ -292,7 +292,7 @@ def set_innodb_buffer_pool_size():
     data = ApiRequest.read_json()
     size_mb = data.get("size_mb") if isinstance(data, dict) else None
     if type(size_mb) is not int:
-        return error_response("invalid_size_mb", "size_mb must be a whole number.", 422)
+        return localized_error_response("invalid_size_mb", "size_mb must be a whole number.", 422)
 
     try:
         actions = _quick_actions()
@@ -310,7 +310,7 @@ def set_innodb_buffer_pool_size():
     except ValueError as exc:
         return error_response("invalid_size_mb", str(exc), 422)
     except Exception:
-        return error_response(
+        return localized_error_response(
             "database_action_failed",
             "Could not queue the InnoDB Buffer Pool size change.",
             500,
@@ -323,7 +323,7 @@ def set_max_connections():
     data = ApiRequest.read_json()
     max_connections = data.get("max_connections") if isinstance(data, dict) else None
     if type(max_connections) is not int:
-        return error_response(
+        return localized_error_response(
             "invalid_max_connections",
             "max_connections must be a whole number.",
             422,
@@ -349,7 +349,7 @@ def set_max_connections():
     except ValueError as exc:
         return error_response("invalid_max_connections", str(exc), 422)
     except Exception:
-        return error_response(
+        return localized_error_response(
             "database_action_failed",
             "Could not queue the Max DB Connections change.",
             500,
@@ -362,7 +362,7 @@ def set_memory_share():
     data = ApiRequest.read_json()
     memory_share = data.get("memory_share") if isinstance(data, dict) else None
     if type(memory_share) not in (int, float):
-        return error_response("invalid_memory_share", "memory_share must be a number.", 422)
+        return localized_error_response("invalid_memory_share", "memory_share must be a number.", 422)
 
     try:
         actions = _quick_actions()
@@ -378,7 +378,7 @@ def set_memory_share():
     except ValueError as exc:
         return error_response("invalid_memory_share", str(exc), 422)
     except Exception:
-        return error_response("database_action_failed", "Could not queue the memory split change.", 500)
+        return localized_error_response("database_action_failed", "Could not queue the memory split change.", 500)
 
 
 @database_bp.get("/processlist")
@@ -389,7 +389,7 @@ def get_process_list():
     except DatabaseError as exc:
         return error_response("processlist_unavailable", str(exc), 422)
     except Exception:
-        return error_response("processlist_unavailable", "Could not read the database process list.", 500)
+        return localized_error_response("processlist_unavailable", "Could not read the database process list.", 500)
 
 
 @database_bp.post("/processlist/kill")
@@ -398,14 +398,14 @@ def kill_process():
     data = ApiRequest.read_json()
     process_id = data.get("process_id") if isinstance(data, dict) else None
     if not isinstance(process_id, int) or isinstance(process_id, bool) or process_id <= 0:
-        return error_response("invalid_process_id", "process_id must be a positive integer.", 422)
+        return localized_error_response("invalid_process_id", "process_id must be a positive integer.", 422)
     try:
         _provider().kill_process(process_id)
         return jsonify({"status": "ok"})
     except DatabaseError as exc:
         return error_response("kill_failed", str(exc), 422)
     except Exception:
-        return error_response("kill_failed", "Could not kill the database process.", 500)
+        return localized_error_response("kill_failed", "Could not kill the database process.", 500)
 
 
 @database_bp.get("/lockwaits")
@@ -416,7 +416,7 @@ def get_lock_wait_rows():
     except DatabaseError as exc:
         return error_response("lockwaits_unavailable", str(exc), 422)
     except Exception:
-        return error_response("lockwaits_unavailable", "Could not read database lock waits.", 500)
+        return localized_error_response("lockwaits_unavailable", "Could not read database lock waits.", 500)
 
 
 @database_bp.get("/deadlocks")
@@ -431,7 +431,7 @@ def get_deadlocks():
     except DatabaseError as exc:
         return error_response("deadlocks_unavailable", str(exc), 422)
     except Exception:
-        return error_response("deadlocks_unavailable", "Could not read database deadlocks.", 500)
+        return localized_error_response("deadlocks_unavailable", "Could not read database deadlocks.", 500)
 
 
 def _moment_arg(name: str) -> datetime | None:
@@ -453,7 +453,7 @@ def get_slow_queries():
     except DatabaseError as exc:
         return error_response("slow_queries_unavailable", str(exc), 422)
     except Exception:
-        return error_response("slow_queries_unavailable", "Could not read the slow query log.", 500)
+        return localized_error_response("slow_queries_unavailable", "Could not read the slow query log.", 500)
 
 
 @database_bp.get("/performance-report")
@@ -473,13 +473,13 @@ def get_performance_report() -> ResponseReturnValue:
         limit = max(1, min(int(request.args.get("limit", 20)), 200))
         offset = max(0, int(request.args.get("offset", 0)))
     except ValueError:
-        return error_response("invalid_page", "limit and offset must be whole numbers.", 422)
+        return localized_error_response("invalid_page", "limit and offset must be whole numbers.", 422)
     try:
         return jsonify(section(request.args.get("site", ""), limit, offset))
     except DatabaseError as exc:
         return error_response("performance_report_unavailable", str(exc), 422)
     except Exception:
-        return error_response(
+        return localized_error_response(
             "performance_report_unavailable",
             "Could not read the database performance report.",
             500,
@@ -494,7 +494,7 @@ def get_database_size():
     except DatabaseError as exc:
         return error_response("size_unavailable", str(exc), 422)
     except Exception:
-        return error_response("size_unavailable", "Could not read the database size.", 500)
+        return localized_error_response("size_unavailable", "Could not read the database size.", 500)
 
 
 @database_bp.get("/table-sizes")
@@ -505,7 +505,7 @@ def get_table_sizes():
     except DatabaseError as exc:
         return error_response("table_sizes_unavailable", str(exc), 422)
     except Exception:
-        return error_response("table_sizes_unavailable", "Could not read table sizes.", 500)
+        return localized_error_response("table_sizes_unavailable", "Could not read table sizes.", 500)
 
 
 @database_bp.get("/binlogs")
@@ -516,7 +516,7 @@ def get_binlogs():
     except DatabaseError as exc:
         return error_response("binlogs_unavailable", str(exc), 422)
     except Exception:
-        return error_response("binlogs_unavailable", "Could not list binary logs.", 500)
+        return localized_error_response("binlogs_unavailable", "Could not list binary logs.", 500)
 
 
 @database_bp.post("/binlogs/purge")
@@ -525,37 +525,37 @@ def purge_binlogs():
     data = ApiRequest.read_json()
     up_to = data.get("up_to", "") if isinstance(data, dict) else ""
     if not isinstance(up_to, str) or not up_to.strip():
-        return error_response("invalid_up_to", "up_to is required.", 422)
+        return localized_error_response("invalid_up_to", "up_to is required.", 422)
     try:
         _provider().purge_binlogs(up_to.strip())
         return jsonify({"status": "ok"})
     except DatabaseError as exc:
         return error_response("purge_failed", str(exc), 422)
     except Exception:
-        return error_response("purge_failed", "Could not purge binary logs.", 500)
+        return localized_error_response("purge_failed", "Could not purge binary logs.", 500)
 
 
 def _query_request(data):
     """The query fields, or an error response."""
     if not isinstance(data, dict):
-        return {}, error_response("malformed_request", "Expected a JSON object.", 400)
+        return {}, localized_error_response("malformed_request", "Expected a JSON object.", 400)
 
     site = data.get("site", "")
     query = data.get("query", "")
     read_only = data.get("read_only", True)
 
     if not isinstance(site, str):
-        return {}, error_response("invalid_site", "Site must be a string.", 422)
+        return {}, localized_error_response("invalid_site", "Site must be a string.", 422)
     if not isinstance(query, str):
-        return {}, error_response("invalid_query", "Query must be a string.", 422)
+        return {}, localized_error_response("invalid_query", "Query must be a string.", 422)
     if not isinstance(read_only, bool):
-        return {}, error_response("invalid_read_only", "read_only must be a boolean.", 422)
+        return {}, localized_error_response("invalid_read_only", "read_only must be a boolean.", 422)
 
     site = site.strip()
     query = query.strip()
     if not site:
-        return {}, error_response("invalid_site", "Site is required.", 422)
+        return {}, localized_error_response("invalid_site", "Site is required.", 422)
     if not query:
-        return {}, error_response("invalid_query", "Query is required.", 422)
+        return {}, localized_error_response("invalid_query", "Query is required.", 422)
 
     return {"site": site, "query": query, "read_only": read_only}, None

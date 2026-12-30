@@ -9,7 +9,7 @@ import psutil
 from quart import Blueprint, jsonify, request
 
 from admin.backend.api.requests import ApiRequest
-from admin.backend.api.responses import accepted_task_response, error_response
+from admin.backend.api.responses import accepted_task_response, localized_error_response
 from pilot.config import BenchConfig
 
 stats_bp = Blueprint("stats", __name__)
@@ -103,7 +103,7 @@ def get_monitor_status():
             ]
         )
     except Exception:
-        return error_response(
+        return localized_error_response(
             "monitor_status_unavailable",
             "Could not read monitor status.",
             500,
@@ -120,7 +120,7 @@ def get_monitor_history():
     try:
         return jsonify(SystemMonitoringProvider(bench_root, window).get_history())
     except Exception:
-        return error_response(
+        return localized_error_response(
             "monitor_history_unavailable",
             "Could not read monitor history.",
             500,
@@ -137,7 +137,7 @@ def get_db_history():
     try:
         return jsonify(DatabaseMonitoringProvider(bench_root, window).get_history())
     except Exception:
-        return error_response(
+        return localized_error_response(
             "db_history_unavailable",
             "Could not read database history.",
             500,
@@ -154,7 +154,7 @@ def get_waf_analytics():
     try:
         return jsonify(WafProvider(bench_root, window).get_analytics())
     except Exception:
-        return error_response("waf_analytics_unavailable", "Could not read WAF analytics.", 500)
+        return localized_error_response("waf_analytics_unavailable", "Could not read WAF analytics.", 500)
 
 
 @stats_bp.get("/system")
@@ -218,7 +218,7 @@ def storage_breakdown():
             disk.total, disk.used, refresh_if_stale=request.args.get("refresh_if_stale") == "1"
         )
     except Exception:
-        return error_response("storage_unavailable", "Could not read storage breakdown.", 500)
+        return localized_error_response("storage_unavailable", "Could not read storage breakdown.", 500)
     return jsonify(asdict(breakdown))
 
 
@@ -231,5 +231,5 @@ def refresh_storage_breakdown():
     try:
         task_id = StorageProvider(bench_root).refresh_bench()
     except Exception:
-        return error_response("storage_unavailable", "Could not start the storage measure.", 500)
+        return localized_error_response("storage_unavailable", "Could not start the storage measure.", 500)
     return accepted_task_response(bench_root, task_id)

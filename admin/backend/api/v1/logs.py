@@ -6,7 +6,7 @@ from typing import TypedDict
 from quart import Blueprint, Response, jsonify, request
 
 from admin.backend.api.requests import ApiRequest
-from admin.backend.api.responses import error_response
+from admin.backend.api.responses import localized_error_response
 from admin.backend.api.streams import event_stream
 from admin.backend.draining import is_draining
 from admin.backend.providers.server.logs import LogProvider
@@ -47,7 +47,7 @@ def index():
     try:
         log_files = LogProvider(bench_root).get_all()
     except Exception:
-        return error_response("logs_unavailable", "Could not read logs.", 500)
+        return localized_error_response("logs_unavailable", "Could not read logs.", 500)
 
     return jsonify(
         [
@@ -83,9 +83,9 @@ def viewer(filename: str):
             search_lower = search.lower()
             lines = [line for line in lines if search_lower in line.lower()]
     except ValueError:
-        return error_response("invalid_log", "Invalid log filename.", 422)
+        return localized_error_response("invalid_log", "Invalid log filename.", 422)
     except Exception:
-        return error_response("log_unavailable", "Could not read the log.", 500)
+        return localized_error_response("log_unavailable", "Could not read the log.", 500)
 
     return jsonify(
         {
@@ -105,9 +105,9 @@ def download_log(filename: str):
         with LogProvider(bench_root).open_file(filename) as handle:
             data = handle.read()
     except ValueError:
-        return error_response("invalid_log", "Invalid log filename.", 422)
+        return localized_error_response("invalid_log", "Invalid log filename.", 422)
     except FileNotFoundError:
-        return error_response("log_not_found", "Log file was not found.", 404)
+        return localized_error_response("log_not_found", "Log file was not found.", 404)
 
     return Response(
         data,

@@ -54,6 +54,14 @@ class TranslationTests(unittest.TestCase):
         self.assertEqual(translate("git fetch origin: permission denied", "zh-CN"), "git fetch origin: permission denied")
 
 
+    def test_database_log_errors_preserve_fields_and_actions(self):
+        self.assertIn("process_id", translate("process_id must be a positive integer.", "zh-CN"))
+        self.assertIn("read_only", translate("read_only must be a boolean.", "zh-CN"))
+        self.assertIn("InnoDB", translate("Could not queue the InnoDB Buffer Pool size change.", "zh-CN"))
+        self.assertEqual(translate("Could not purge binary logs.", "zh-CN"), "无法清理二进制日志。")
+        self.assertEqual(translate("SELECT * FROM tabSite", "zh-CN"), "SELECT * FROM tabSite")
+
+
     def test_explicit_static_api_messages_have_catalog_entries(self):
         backend = Path(__file__).resolve().parents[3] / "admin" / "backend"
         for path in backend.rglob("*.py"):

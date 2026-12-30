@@ -9,6 +9,7 @@ from admin.backend.api.requests import ApiRequest
 from admin.backend.api.responses import (
     PageMeta,
     error_response,
+    localized_error_response,
     no_content_response,
     paginated_response,
     parse_pagination,
@@ -56,7 +57,7 @@ def list_notifications():
 
         return paginated_response(fetch_newest, limit, offset, {"unread": store.unread_count})
     except Exception:
-        return error_response("notifications_unavailable", "Could not read notifications.", 500)
+        return localized_error_response("notifications_unavailable", "Could not read notifications.", 500)
 
 
 @notifications_bp.post("/notifications/<name>/read")
@@ -65,7 +66,7 @@ def mark_notification_read(name: str):
     try:
         _store().mark_read(name)
     except Exception:
-        return error_response("notification_update_failed", "Could not mark the notification read.", 500)
+        return localized_error_response("notification_update_failed", "Could not mark the notification read.", 500)
     return no_content_response()
 
 
@@ -75,7 +76,7 @@ def mark_all_notifications_read():
     try:
         _store().mark_all_read()
     except Exception:
-        return error_response("notification_update_failed", "Could not mark notifications read.", 500)
+        return localized_error_response("notification_update_failed", "Could not mark notifications read.", 500)
     return no_content_response()
 
 
@@ -88,7 +89,7 @@ def test_webhook():
     bench = ApiRequest.get_bench()
     endpoints = ConfigPatcher.get_webhook_endpoints([entry], bench.config.webhook_endpoints)
     if not endpoints:
-        return error_response("invalid_fields", "Enter a webhook URL.", 422)
+        return localized_error_response("invalid_fields", "Enter a webhook URL.", 422)
     try:
         endpoints[0].validate()
         delivery = ping_webhook(bench, endpoints[0])

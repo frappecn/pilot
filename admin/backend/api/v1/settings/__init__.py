@@ -5,7 +5,7 @@ from pathlib import Path
 from quart import Blueprint, Response, jsonify, request
 
 from admin.backend.api.requests import ApiRequest
-from admin.backend.api.responses import error_response
+from admin.backend.api.responses import error_response, localized_error_response
 from admin.backend.api.v1.settings.config import ConfigPatcher
 from admin.backend.middleware import client_ip
 from pilot.config import (
@@ -219,7 +219,7 @@ def get_settings():
     try:
         config = BenchConfig.read(bench_root)
     except Exception:
-        return error_response("settings_unavailable", "Could not read settings.", 500)
+        return localized_error_response("settings_unavailable", "Could not read settings.", 500)
     return jsonify(build_settings_response(config, bench_root))
 
 
@@ -280,7 +280,7 @@ def audit_log():
 
         return paginated_response(fetch_newest, limit, offset)
     except Exception:
-        return error_response("audit_unavailable", "Could not read audit events.", 500)
+        return localized_error_response("audit_unavailable", "Could not read audit events.", 500)
 
 
 @audit_bp.get("/audit-events/export")
@@ -303,7 +303,7 @@ def export_audit_log():
     try:
         body = AuditLog(Bench(bench_root)).get_csv(**filters)
     except Exception:
-        return error_response("audit_unavailable", "Could not read audit events.", 500)
+        return localized_error_response("audit_unavailable", "Could not read audit events.", 500)
     return Response(
         body,
         mimetype="text/csv",
@@ -332,14 +332,14 @@ def change_admin_domain():
 
     domain = data.get("domain")
     if not isinstance(domain, str):
-        return error_response("invalid_settings", "admin domain must be a string.", 422)
+        return localized_error_response("invalid_settings", "admin domain must be a string.", 422)
     domain = domain.strip().lower()
     if error := validate_hostname(domain, "Admin domain"):
         return error_response("invalid_settings", error, 422)
 
     tls = data.get("tls")
     if tls is not None and not isinstance(tls, bool):
-        return error_response("invalid_settings", "tls must be true or false.", 422)
+        return localized_error_response("invalid_settings", "tls must be true or false.", 422)
 
     try:
         task_id = ChangeAdminDomainTask.queue(
@@ -359,9 +359,9 @@ def update_settings():
     try:
         update = _save_settings_update(bench_root, data)
     except _SettingsUpdateRejected as error:
-        return error_response("invalid_settings", str(error), 422)
+        return localized_error_response("invalid_settings", str(error), 422)
     except Exception:
-        return error_response("settings_update_failed", "Could not update settings.", 500)
+        return localized_error_response("settings_update_failed", "Could not update settings.", 500)
 
     try:
         restarted, waf_warning = apply_post_save_changes(
@@ -374,7 +374,7 @@ def update_settings():
             update["old_proxy"],
         )
     except SettingsApplyFailed as error:
-        return error_response(error.code, error.message, 500, {"saved": True})
+        return localized_error_response(error.code, error.message, 500, {"saved": True})
 
     return jsonify(_settings_update_result(restarted, waf_warning))
 

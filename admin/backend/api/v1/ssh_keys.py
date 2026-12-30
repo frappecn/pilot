@@ -5,7 +5,7 @@ from typing import TypedDict
 from quart import Blueprint, jsonify
 
 from admin.backend.api.requests import ApiRequest
-from admin.backend.api.responses import created_response, error_response, no_content_response
+from admin.backend.api.responses import created_response, localized_error_response, no_content_response
 from pilot.core.server import (
     InvalidSSHKeyError,
     LastSSHKeyError,
@@ -46,16 +46,16 @@ def add_key():
     data = ApiRequest.get_json_body()
     public_key = data.get("public_key", "")
     if not isinstance(public_key, str):
-        return error_response("invalid_ssh_key", "Public key must be a string.", 422)
+        return localized_error_response("invalid_ssh_key", "Public key must be a string.", 422)
     public_key = public_key.strip()
     if not public_key:
-        return error_response("invalid_ssh_key", "A public key is required.", 422)
+        return localized_error_response("invalid_ssh_key", "A public key is required.", 422)
     try:
         key = Server().ssh_keys.add(public_key)
     except SSHKeyAlreadyExistsError:
-        return error_response("ssh_key_already_exists", "That key is already authorized.", 409)
+        return localized_error_response("ssh_key_already_exists", "That key is already authorized.", 409)
     except InvalidSSHKeyError as error:
-        return error_response("invalid_ssh_key", str(error), 422)
+        return localized_error_response("invalid_ssh_key", str(error), 422)
     ApiRequest.get_bench().audit_action("ssh_key", {"event": "added", "fingerprint": key.fingerprint})
     return created_response(_serialize(key), f"/api/v1/ssh-keys/{key.fingerprint}")
 
@@ -66,8 +66,8 @@ def remove_key(fingerprint: str):
     try:
         Server().ssh_keys.remove(fingerprint)
     except SSHKeyNotFoundError:
-        return error_response("ssh_key_not_found", "SSH key was not found.", 404)
+        return localized_error_response("ssh_key_not_found", "SSH key was not found.", 404)
     except LastSSHKeyError as error:
-        return error_response("ssh_key_removal_rejected", str(error), 409)
+        return localized_error_response("ssh_key_removal_rejected", str(error), 409)
     ApiRequest.get_bench().audit_action("ssh_key", {"event": "removed", "fingerprint": fingerprint})
     return no_content_response()

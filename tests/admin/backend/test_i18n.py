@@ -62,6 +62,14 @@ class TranslationTests(unittest.TestCase):
         self.assertEqual(translate("SELECT * FROM tabSite", "zh-CN"), "SELECT * FROM tabSite")
 
 
+    def test_security_errors_preserve_risk_and_saved_state(self):
+        self.assertIn("最后一个", translate("Refusing to remove the last authorized key.", "zh-CN"))
+        self.assertIn("失去", translate("Connect to the VPN first. If not, you would lose access to Pilot now.", "zh-CN"))
+        self.assertIn("设置已保存", translate("Settings were saved, but nginx could not apply them.", "zh-CN"))
+        self.assertIn("s3.secret_key", translate("s3.access_key, s3.secret_key, s3.bucket, s3.provider, and s3.region are all required.", "zh-CN"))
+        self.assertEqual(translate("Could not reach the mail server: raw traceback", "zh-CN"), "Could not reach the mail server: raw traceback")
+
+
     def test_explicit_static_api_messages_have_catalog_entries(self):
         backend = Path(__file__).resolve().parents[3] / "admin" / "backend"
         for path in backend.rglob("*.py"):

@@ -6,7 +6,7 @@ from typing import Literal, TypedDict
 from quart import Blueprint, jsonify
 
 from admin.backend.api.requests import ApiRequest
-from admin.backend.api.responses import error_response
+from admin.backend.api.responses import error_response, localized_error_response
 from pilot.core.bench import Bench
 from pilot.core.server import Server
 from pilot.exceptions import CronError, TaskConflictError
@@ -58,7 +58,7 @@ def get_app_updates():
     try:
         return jsonify({"apps": _app_updates(fetch=False)})
     except Exception:
-        return error_response("app_updates_unavailable", "Could not read app updates.", 500)
+        return localized_error_response("app_updates_unavailable", "Could not read app updates.", 500)
 
 
 @updates_bp.post("/app-update-checks")
@@ -67,7 +67,7 @@ def check_app_updates():
     try:
         return jsonify({"apps": _app_updates(fetch=True)})
     except Exception:
-        return error_response("app_update_check_failed", "Could not check for app updates.", 500)
+        return localized_error_response("app_update_check_failed", "Could not check for app updates.", 500)
 
 
 def _app_updates(*, fetch: bool) -> list[dict]:
@@ -107,7 +107,7 @@ def get_cli_update():
     try:
         return jsonify(_cli_update(fetch=False))
     except Exception:
-        return error_response("cli_update_unavailable", "Could not read CLI update status.", 500)
+        return localized_error_response("cli_update_unavailable", "Could not read CLI update status.", 500)
 
 
 @updates_bp.post("/cli-updates/actions/install")
@@ -126,7 +126,7 @@ def check_cli_update():
         return jsonify(_cli_update(fetch=True))
     except Exception:
         logging.exception("Could not check for a CLI update")
-        return error_response("cli_update_check_failed", "Could not check for a CLI update.", 500)
+        return localized_error_response("cli_update_check_failed", "Could not check for a CLI update.", 500)
 
 
 @updates_bp.patch("/cli-auto-update")
@@ -136,9 +136,9 @@ def set_cli_auto_update():
 
     data = ApiRequest.read_json()
     if not isinstance(data, dict) or not isinstance(data.get("enabled"), bool):
-        return error_response("malformed_request", "Expected an enabled boolean.", 400)
+        return localized_error_response("malformed_request", "Expected an enabled boolean.", 400)
     if pilot.is_dev_build:
-        return error_response(
+        return localized_error_response(
             "auto_update_unavailable", "Automatic updates are unavailable for source installs.", 409
         )
     auto_update = Server().auto_update

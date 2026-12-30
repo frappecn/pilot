@@ -3,7 +3,7 @@ from __future__ import annotations
 from quart import jsonify
 
 from admin.backend.api.requests import ApiRequest
-from admin.backend.api.responses import error_response
+from admin.backend.api.responses import localized_error_response
 from admin.backend.api.v1.sites import sites_bp
 from admin.backend.api.v1.sites.shared import (
     internal_error,
@@ -48,7 +48,7 @@ def update_configuration(name: str):
     try:
         public = Bench(bench_root).site(name).config_file.update_public(data)
     except BenchError as error:
-        return error_response("protected_configuration", str(error), 422)
+        return localized_error_response("protected_configuration", str(error), 422)
     except Exception:
         return internal_error("Could not update site configuration.")
     return jsonify(public)

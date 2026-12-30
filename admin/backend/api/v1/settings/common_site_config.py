@@ -3,7 +3,7 @@ from __future__ import annotations
 from quart import jsonify
 
 from admin.backend.api.requests import ApiRequest
-from admin.backend.api.responses import error_response
+from admin.backend.api.responses import error_response, localized_error_response
 from admin.backend.api.v1.settings import settings_bp
 from pilot.core.bench.config_files import MANAGED_COMMON_SITE_CONFIG_KEYS
 from pilot.exceptions import BenchError, MalformedSiteConfig
@@ -35,4 +35,4 @@ def update_common_site_config():
     except MalformedSiteConfig as error:
         return error_response("malformed_common_site_config", str(error), 422)
     except BenchError as error:
-        return error_response("protected_configuration", str(error), 422)
+        return localized_error_response("protected_configuration", str(error), 422)

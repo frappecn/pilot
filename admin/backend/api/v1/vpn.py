@@ -3,7 +3,7 @@ from __future__ import annotations
 from quart import Blueprint, jsonify
 
 from admin.backend.api.requests import ApiRequest
-from admin.backend.api.responses import error_response
+from admin.backend.api.responses import error_response, localized_error_response
 from admin.backend.middleware import client_ip, is_on_vpn
 from pilot.core.server import Server
 from pilot.exceptions import BenchError, VpnInUseError
@@ -35,9 +35,9 @@ def set_pilot_access():
     """Open Pilot only on the VPN, or to everyone."""
     is_vpn_only = ApiRequest.get_json_body().get("is_vpn_only")
     if not isinstance(is_vpn_only, bool):
-        return error_response("invalid_fields", "is_vpn_only must be true or false.", 422)
+        return localized_error_response("invalid_fields", "is_vpn_only must be true or false.", 422)
     if is_vpn_only and not is_on_vpn():
-        return error_response(
+        return localized_error_response(
             "not_on_vpn", "Connect to the VPN first. If not, you would lose access to Pilot now.", 409
         )
     bench = ApiRequest.get_bench()

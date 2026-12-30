@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { Badge, Button, Dialog, Tooltip } from 'frappe-ui'
+import { useI18n } from 'vue-i18n'
 
 import AppIcon from '@/components/apps/AppIcon.vue'
 
@@ -23,12 +24,13 @@ interface Props {
 }
 
 const props = defineProps<Props>()
+const { t } = useI18n()
 defineEmits(['install'])
 
 const showIncompatible = ref(false)
 
 const requirementLabel = computed(() =>
-  props.app.needs ? `Needs Frappe ${props.app.needs}` : 'Needs a newer Frappe version',
+  props.app.needs ? t('marketplace.needsFrappe', { version: props.app.needs }) : t('marketplace.needsNewer'),
 )
 </script>
 
@@ -41,7 +43,7 @@ const requirementLabel = computed(() =>
         <div class="flex items-center gap-1.5">
           <span class="font-medium text-ink-gray-8 truncate">{{ app.title }}</span>
           <span v-if="app.label" class="text-ink-gray-5 text-xs shrink-0">{{ app.label }}</span>
-          <Badge v-if="app.nightly" label="Nightly" size="sm" />
+          <Badge v-if="app.nightly" :label="t('marketplace.nightly')" size="sm" />
           <Badge v-if="app.badge" :label="app.badge" size="sm">
             <template #prefix><span class="size-3 lucide-git-commit-horizontal" /></template>
           </Badge>
@@ -53,8 +55,8 @@ const requirementLabel = computed(() =>
       </div>
 
       <slot name="actions">
-        <Tooltip v-if="app.installed" text="Installed">
-          <span class="place-items-center grid size-7 shrink-0" role="img" aria-label="Installed">
+        <Tooltip v-if="app.installed" :text="t('marketplace.installed')">
+          <span class="place-items-center grid size-7 shrink-0" role="img" :aria-label="t('marketplace.installed')">
             <span class="size-4 lucide-check" />
           </span>
         </Tooltip>
@@ -62,7 +64,7 @@ const requirementLabel = computed(() =>
         <Tooltip v-else-if="!app.compatible" :text="requirementLabel">
           <Button
             variant="ghost"
-            label="Install"
+            :label="t('marketplace.install')"
             class="!text-ink-gray-4"
             @click="showIncompatible = true"
           >
@@ -70,8 +72,8 @@ const requirementLabel = computed(() =>
           </Button>
         </Tooltip>
 
-        <Tooltip v-else :text="`Install ${app.title}`">
-          <Button variant="ghost" label="Install" class="group" @click="$emit('install', app)">
+        <Tooltip v-else :text="t('marketplace.installApp', { app: app.title })">
+          <Button variant="ghost" :label="t('marketplace.install')" class="group" @click="$emit('install', app)">
             <template #icon>
               <span class="size-4 transition-transform duration-150 ease-[var(--ease-out)] group-active:scale-95 group-active:duration-100 lucide-download" />
             </template>
@@ -80,18 +82,18 @@ const requirementLabel = computed(() =>
       </slot>
     </div>
 
-    <Dialog v-model="showIncompatible" title="Incompatible app" size="sm">
+    <Dialog v-model="showIncompatible" :title="t('marketplace.incompatible')" size="sm">
       <ul class="flex flex-col gap-3">
         <li class="flex items-center gap-3">
           <AppIcon :name="app.name" :label="app.title" :logo="app.logo_url || ''" size="lg" />
 
           <div class="flex min-w-0 flex-1 flex-col">
             <span class="truncate text-base-medium text-ink-gray-8">{{ app.title }}</span>
-            <span class="truncate text-sm text-ink-gray-5">Required Frappe version</span>
+            <span class="truncate text-sm text-ink-gray-5">{{ t('marketplace.requiredVersion') }}</span>
           </div>
 
           <span class="shrink-0 text-sm tabular-nums text-ink-gray-7">
-            {{ app.needs || 'Not specified' }}
+            {{ app.needs || t('marketplace.notSpecified') }}
           </span>
         </li>
 
@@ -101,12 +103,12 @@ const requirementLabel = computed(() =>
           </span>
 
           <div class="flex min-w-0 flex-1 flex-col">
-            <span class="truncate text-base-medium text-ink-gray-6">This bench</span>
-            <span class="truncate text-sm text-ink-gray-5">Current Frappe version</span>
+            <span class="truncate text-base-medium text-ink-gray-6">{{ t('marketplace.thisBench') }}</span>
+            <span class="truncate text-sm text-ink-gray-5">{{ t('marketplace.currentVersion') }}</span>
           </div>
 
           <span class="shrink-0 text-sm tabular-nums text-ink-gray-5">
-            {{ app.frappe_version || 'Unknown' }}
+            {{ app.frappe_version || t('marketplace.unknown') }}
           </span>
         </li>
       </ul>

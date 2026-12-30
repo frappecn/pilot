@@ -9,6 +9,7 @@ import { cronToLabel, formatTime, weekdayLabel } from './backup.ts'
 import { picksToCron } from './cron.ts'
 import { castConfigValue, type ConfigKey } from './siteConfig.ts'
 import { filterIndex } from '../components/search/utils.ts'
+import { marketplaceCategoryLabel, matchesPill, PILLS } from './marketplaceCategories.ts'
 
 test('honors explicit language and defaults to browser preference or English', () => {
   assert.equal(resolveLocale('en', 'zh-Hans'), 'en')
@@ -185,4 +186,21 @@ test('VPN management retains the public-access and rescue instructions', () => {
   assert.match(i18n.global.t('vpn.centralWarning'), /Frappe Cloud.*仍然.*管理/)
   assert.match(i18n.global.t('vpn.removeWarning', { name: 'Office VPN' }), /Office VPN.*所有人开放/)
   i18n.global.locale.value = 'en'
+})
+
+test('marketplace categories and install messages keep the registry identifiers', () => {
+  assert.deepEqual(Object.keys(messages.en.marketplace), Object.keys(messages['zh-CN'].marketplace))
+  assert.deepEqual(Object.keys(messages.en.marketplaceCategory), Object.keys(messages['zh-CN'].marketplaceCategory))
+  const app = { category: 'CRM Integration' }
+  i18n.global.locale.value = 'zh-CN'
+  assert.equal(marketplaceCategoryLabel(app.category, i18n.global.t), 'CRM 集成')
+  assert.equal(matchesPill(app, 'Integrations'), true)
+  assert.equal(matchesPill(app, '集成'), false)
+  assert.equal(marketplaceCategoryLabel('External category', i18n.global.t), 'External category')
+  assert.equal(i18n.global.t('marketplace.siteInstalled', { count: '3 个应用', app: 'ERPNext' }), '3 个应用 · 已安装 ERPNext')
+  assert.match(i18n.global.t('marketplace.needsFrappe', { version: 'v16' }), /Frappe v16/)
+  i18n.global.locale.value = 'en'
+  for (const pill of PILLS) assert.equal(marketplaceCategoryLabel(pill, i18n.global.t), pill)
+  assert.equal(i18n.global.t('marketplace.appCount', { count: 1 }), '1 app')
+  assert.equal(i18n.global.t('marketplace.appCount', { count: 3 }), '3 apps')
 })

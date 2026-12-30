@@ -1,4 +1,5 @@
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import { appsApi } from '@/api/apps'
 import { settingsApi } from '@/api/settings'
@@ -50,6 +51,7 @@ const sortApps = (a: MarketplaceListing, b: MarketplaceListing) => {
 }
 
 export const useMarketplace = (initialSiteName = '') => {
+  const { t } = useI18n()
   const registry = ref<MarketplaceApp[]>([])
   const benchName = ref('')
   const benchVersion = ref<number | null>(null)
@@ -93,7 +95,7 @@ export const useMarketplace = (initialSiteName = '') => {
           sites.value.find((site) => site.name === initialSiteName)?.name || ''
       }
     } catch (caught) {
-      error.value = (caught instanceof Error && caught.message) || 'Failed to load marketplace'
+      error.value = (caught instanceof Error && caught.message) || t('marketplace.loadFailed')
     } finally {
       loading.value = false
     }

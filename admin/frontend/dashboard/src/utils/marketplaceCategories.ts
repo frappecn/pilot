@@ -56,6 +56,11 @@ const PILL_BY_CATEGORY: Record<string, string> = {
   Website: 'Dev Tools',
 }
 
+export const marketplaceCategoryLabel = (category: string, t: (key: string) => string) =>
+  PILLS.includes(category) || Object.hasOwn(PILL_BY_CATEGORY, category) || category === 'Featured'
+    ? t(`marketplaceCategory.${category.replace(/[^a-zA-Z]+/g, '')}`)
+    : category
+
 // 'Featured' is a meta-tag; unknown values default to Utility.
 const pillsFor = (app: CategorizedApp) => {
   const categories = app.categories?.length ? app.categories : app.category ? [app.category] : []

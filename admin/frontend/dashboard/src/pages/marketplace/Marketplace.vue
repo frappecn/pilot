@@ -2,6 +2,7 @@
 import { Button, ErrorMessage, Select, Skeleton, TabButtons, TextInput } from 'frappe-ui'
 import { computed, h, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 
 import AddAppFromGithubDialog from '@/components/apps/AddAppFromGithubDialog.vue'
 import AppIcon from '@/components/apps/AppIcon.vue'
@@ -12,8 +13,9 @@ import GithubMark from '@/components/icons/GithubMark.vue'
 import MarketplaceAppTile from '@/components/marketplace/MarketplaceAppTile.vue'
 import type { MarketplaceListing } from '@/composables/apps/useMarketplace'
 import { useMarketplace } from '@/composables/apps/useMarketplace'
-import { PILLS, pillIcons } from '@/utils/marketplaceCategories'
+import { marketplaceCategoryLabel, PILLS, pillIcons } from '@/utils/marketplaceCategories'
 
+const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const siteQuery = route.query.site
@@ -36,7 +38,7 @@ const {
   otherBenchApps,
 } = useMarketplace(initialSiteName)
 
-const pillOptions = PILLS.map((pill) => ({ label: pill, value: pill, iconLeft: pillIcons[pill] }))
+const pillOptions = computed(() => PILLS.map((pill) => ({ label: marketplaceCategoryLabel(pill, t), value: pill, iconLeft: pillIcons[pill] })))
 
 const isBrowsing = computed(() => !isFiltered.value && !search.value.trim())
 
@@ -44,10 +46,10 @@ const privateApps = computed(() => (isFiltered.value ? [] : otherBenchApps.value
 
 const sortBy = ref('stars')
 
-const sortOptions = [
-  { label: 'Most stars', value: 'stars' },
-  { label: 'Name', value: 'name' },
-]
+const sortOptions = computed(() => [
+  { label: t('marketplace.sortStars'), value: 'stars' },
+  { label: t('marketplace.name'), value: 'name' },
+])
 
 const apps = computed(() => {
   const listed = isBrowsing.value
@@ -60,7 +62,7 @@ const apps = computed(() => {
 })
 
 const worksWithSelectOptions = computed(() => [
-  { label: 'Any app', value: '', icon: 'lucide-blocks' },
+  { label: t('marketplace.anyApp'), value: '', icon: 'lucide-blocks' },
   ...worksWithOptions.value.map((option) => ({
     label: option.title,
     value: option.name,
@@ -107,14 +109,14 @@ onMounted(load)
 
 <template>
   <Teleport defer to="#header-actions">
-    <Button aria-label="Import app" @click="showAddFromGithub = true">
+    <Button :aria-label="t('marketplace.importApp')" @click="showAddFromGithub = true">
       <template #prefix><GithubMark class="size-4" /></template>
-      <span class="hidden lg:inline">Import app</span>
+      <span class="hidden lg:inline">{{ t('marketplace.importApp') }}</span>
     </Button>
 
-    <Button variant="solid" aria-label="New app" @click="showNewApp = true">
+    <Button variant="solid" :aria-label="t('marketplace.newApp')" @click="showNewApp = true">
       <template #prefix><span class="size-4 lucide-plus" /></template>
-      <span class="hidden lg:inline">New app</span>
+      <span class="hidden lg:inline">{{ t('marketplace.newApp') }}</span>
     </Button>
   </Teleport>
 
@@ -123,7 +125,7 @@ onMounted(load)
       <TextInput
         v-model="search"
         class="flex-1 basis-full md:basis-0 md:min-w-64"
-        placeholder="Search apps"
+        :placeholder="t('marketplace.search')"
       >
         <template #prefix><span class="size-4 text-ink-gray-5 lucide-search" /></template>
       </TextInput>
@@ -162,20 +164,20 @@ onMounted(load)
       <span class="size-6 text-ink-gray-4 lucide-package-search" />
 
       <div>
-        <p class="text-base-medium text-ink-gray-8">No apps match</p>
+        <p class="text-base-medium text-ink-gray-8">{{ t('marketplace.noMatch') }}</p>
 
         <p class="mt-1 text-ink-gray-5 text-p-sm">
-          Try another search, or import the app from GitHub.
+          {{ t('marketplace.tryOther') }}
         </p>
       </div>
 
-      <Button label="Clear filters" @click="clearFilters" />
+      <Button :label="t('marketplace.clear')" @click="clearFilters" />
     </div>
 
     <template v-else>
       <section v-if="privateApps.length" class="mb-4">
         <h2 class="flex items-baseline gap-2 mb-3 text-base-medium text-ink-gray-8">
-          Private apps
+          {{ t('marketplace.privateApps') }}
           <span class="text-ink-gray-5 text-sm">{{ privateApps.length }}</span>
         </h2>
 
@@ -194,7 +196,7 @@ onMounted(load)
 
       <section v-if="apps.length">
         <h2 class="flex items-baseline gap-2 mb-3 text-base-medium text-ink-gray-8">
-          {{ selectedPill === 'All' ? 'All apps' : selectedPill }}
+          {{ selectedPill === 'All' ? t('marketplace.allApps') : marketplaceCategoryLabel(selectedPill, t) }}
           <span class="text-ink-gray-5 text-sm">{{ apps.length }}</span>
         </h2>
 

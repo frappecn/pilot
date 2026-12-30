@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { Badge, Button, Popover, Tooltip } from 'frappe-ui'
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import AppIcon from '@/components/apps/AppIcon.vue'
 import GithubMark from '@/components/icons/GithubMark.vue'
+import { marketplaceCategoryLabel } from '@/utils/marketplaceCategories'
 
 interface TileApp {
   name: string
@@ -29,25 +31,27 @@ interface Props {
 }
 
 const props = defineProps<Props>()
+const { t, locale } = useI18n()
 
 defineEmits(['install', 'uninstall'])
 
-const compactNumber = new Intl.NumberFormat('en', { notation: 'compact' })
+const compactNumber = computed(() => new Intl.NumberFormat(locale.value, { notation: 'compact' }))
 const isOpen = ref(false)
 
 const hasMeta = computed(() => props.app.stars || props.app.label || props.app.requires?.length)
 
 const categories = computed(() =>
   (props.app.categories?.length ? props.app.categories : [props.app.category])
-    .filter(Boolean)
+    .filter((category): category is string => Boolean(category))
+    .map((category) => marketplaceCategoryLabel(category, t))
     .join(', '),
 )
 
 const status = computed(() => {
-  if (props.app.installed) return 'Installed'
-  if (props.app.compatible === false) return 'Needs newer Frappe'
+  if (props.app.installed) return t('marketplace.installed')
+  if (props.app.compatible === false) return t('marketplace.needsNewerShort')
 
-  return 'Ready to install'
+  return t('marketplace.ready')
 })
 
 const statusTheme = computed(() => {
@@ -84,16 +88,16 @@ const statusTheme = computed(() => {
             theme="red"
             class="-mr-1"
             icon="lucide-trash-2"
-            :tooltip="`Uninstall ${app.title}`"
-            :aria-label="`Uninstall ${app.title}`"
+            :tooltip="t('marketplace.uninstallApp', { app: app.title })"
+            :aria-label="t('marketplace.uninstallApp', { app: app.title })"
             @click.stop="$emit('uninstall', app)"
           />
 
-          <Tooltip v-else-if="app.compatible === false" text="Needs a newer Frappe version">
+          <Tooltip v-else-if="app.compatible === false" :text="t('marketplace.needsNewer')">
             <span
               class="size-4 text-ink-amber-6 lucide-triangle-alert"
               role="img"
-              aria-label="Needs a newer Frappe version"
+              :aria-label="t('marketplace.needsNewer')"
             />
           </Tooltip>
 
@@ -102,15 +106,15 @@ const statusTheme = computed(() => {
             size="xs"
             variant="ghost"
             icon="lucide-download"
-            :tooltip="`Install ${app.title}`"
-            :aria-label="`Install ${app.title}`"
+            :tooltip="t('marketplace.installApp', { app: app.title })"
+            :aria-label="t('marketplace.installApp', { app: app.title })"
             class="-mr-1"
             @click.stop="$emit('install', app)"
           />
         </div>
 
         <p class="mt-3 text-ink-gray-6 text-sm truncate">
-          {{ app.description || 'No description yet.' }}
+          {{ app.description || t('marketplace.noDescription') }}
         </p>
 
         <div
@@ -127,7 +131,7 @@ const statusTheme = computed(() => {
           <Tooltip
             v-for="dependency in app.requires"
             :key="dependency.name"
-            :text="`Needs ${dependency.title}`"
+            :text="t('marketplace.needs', { app: dependency.title })"
           >
             <Badge :label="dependency.title" size="sm" />
           </Tooltip>
@@ -139,13 +143,13 @@ const statusTheme = computed(() => {
       <div class="flex flex-col gap-3 p-4 w-80 sm:w-96">
         <div class="flex items-center gap-2">
           <p class="min-w-0 text-base-semibold text-ink-gray-8 truncate">{{ app.title }}</p>
-          <Badge v-if="app.nightly" label="Nightly" variant="outline" size="sm" class="shrink-0" />
+          <Badge v-if="app.nightly" :label="t('marketplace.nightly')" variant="outline" size="sm" class="shrink-0" />
 
           <Badge :label="status" :theme="statusTheme" size="sm" class="ml-auto shrink-0" />
         </div>
 
         <p class="-mt-1.5 text-p-sm text-ink-gray-6">
-          {{ app.description || 'No description yet.' }}
+          {{ app.description || t('marketplace.noDescription') }}
         </p>
 
         <dl class="gap-x-4 gap-y-3 grid grid-cols-2 pt-3 border-t border-outline-gray-2">
@@ -157,7 +161,7 @@ const statusTheme = computed(() => {
             </span>
 
             <div class="flex flex-col gap-1 min-w-0">
-              <dt class="text-xs text-ink-gray-5">Category</dt>
+              <dt class="text-xs text-ink-gray-5">{{ t('marketplace.category') }}</dt>
               <dd class="text-sm text-ink-gray-8 truncate">{{ categories }}</dd>
             </div>
           </div>
@@ -170,7 +174,7 @@ const statusTheme = computed(() => {
             </span>
 
             <div class="flex flex-col gap-1 min-w-0">
-              <dt class="text-xs text-ink-gray-5">Stars</dt>
+              <dt class="text-xs text-ink-gray-5">{{ t('marketplace.stars') }}</dt>
               <dd class="text-sm text-ink-gray-8 truncate">
                 {{ compactNumber.format(app.stars) }}
               </dd>
@@ -185,7 +189,7 @@ const statusTheme = computed(() => {
             </span>
 
             <div class="flex flex-col gap-1 min-w-0">
-              <dt class="text-xs text-ink-gray-5">Version</dt>
+              <dt class="text-xs text-ink-gray-5">{{ t('marketplace.version') }}</dt>
               <dd class="text-sm text-ink-gray-8 truncate">{{ app.label }}</dd>
             </div>
           </div>
@@ -211,7 +215,7 @@ const statusTheme = computed(() => {
             </span>
 
             <div class="flex flex-col gap-1 min-w-0">
-              <dt class="text-xs text-ink-gray-5">Dependencies</dt>
+              <dt class="text-xs text-ink-gray-5">{{ t('marketplace.dependencies') }}</dt>
 
               <dd class="flex flex-wrap gap-1">
                 <Badge
@@ -234,7 +238,7 @@ const statusTheme = computed(() => {
             :href="app.documentation || app.website"
             class="flex-1"
             icon-left="lucide-external-link"
-            label="Docs"
+            :label="t('marketplace.docs')"
           />
         </div>
       </div>

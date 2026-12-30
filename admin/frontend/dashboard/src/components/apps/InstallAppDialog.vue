@@ -2,6 +2,7 @@
 import { Radio, RadioGroup, ScrollArea } from 'frappe-ui'
 import { computed, ref, watch } from 'vue'
 import { type Router, useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 
 import ActionDialog from '@/components/common/ActionDialog.vue'
 
@@ -34,6 +35,7 @@ const props = withDefaults(defineProps<Props>(), {
 })
 const open = defineModel<boolean>('open')
 const router = useRouter()
+const { t } = useI18n()
 
 const selection = ref('')
 const installing = ref(false)
@@ -75,7 +77,7 @@ const isInstalled = (site: SiteResource) => {
 const siteMeta = (site: SiteResource) => {
   const count = site.active_apps?.length || 0
 
-  return `${count} app${count === 1 ? '' : 's'}`
+  return t('marketplace.appCount', { count })
 }
 
 const siteOptions = computed(() => {
@@ -83,7 +85,7 @@ const siteOptions = computed(() => {
     label: site.name,
     value: site.name,
     description: isInstalled(site)
-      ? `${siteMeta(site)} · ${appLabel.value} installed`
+      ? t('marketplace.siteInstalled', { count: siteMeta(site), app: appLabel.value })
       : siteMeta(site),
     disabled: isInstalled(site),
   }))
@@ -92,9 +94,9 @@ const siteOptions = computed(() => {
 
   return [
     {
-      label: 'All sites',
+      label: t('marketplace.allSites'),
       value: 'all',
-      description: `${installableSites.value.length} sites without ${appLabel.value}`,
+      description: t('marketplace.sitesWithout', { count: installableSites.value.length, app: appLabel.value }),
       disabled: false,
     },
     ...sites,
@@ -108,7 +110,7 @@ const startInstall = async (site: SiteResource) => {
   })
   if ('enabled' in result) return ''
   if (!result.task_id)
-    throw new Error(apiErrorMessage(result, `Could not install on ${site.name}.`))
+    throw new Error(apiErrorMessage(result, t('marketplace.installFailed', { site: site.name })))
   return result.task_id
 }
 
@@ -140,7 +142,7 @@ const confirmInstall = async () => {
     if (selection.value === 'all') await installOnAllSites()
     else await installOnSite(selection.value)
   } catch (caught) {
-    error.value = errorMessage(caught, 'Could not start install.')
+    error.value = errorMessage(caught, t('marketplace.startFailed'))
   } finally {
     installing.value = false
   }
@@ -150,15 +152,15 @@ const confirmInstall = async () => {
 <template>
   <ActionDialog
     v-model:open="open"
-    :title="`Install ${appLabel}`"
+    :title="t('marketplace.installApp', { app: appLabel })"
     :error="error"
-    confirm-label="Install"
+    :confirm-label="t('marketplace.install')"
     :loading="installing"
     :disabled="!selection || selectedInstalled"
     @confirm="confirmInstall"
   >
     <ScrollArea v-if="sites.length" type="always" class="-mx-3" viewport-class="max-h-56">
-      <RadioGroup v-model="selection" aria-label="Site" padded size="md" :disabled="installing">
+      <RadioGroup v-model="selection" :aria-label="t('marketplace.site')" padded size="md" :disabled="installing">
         <Radio
           v-for="option in siteOptions"
           :key="option.value"
@@ -170,6 +172,6 @@ const confirmInstall = async () => {
       </RadioGroup>
     </ScrollArea>
 
-    <p v-else class="text-ink-gray-5 text-sm">No sites on this bench</p>
+    <p v-else class="text-ink-gray-5 text-sm">{{ t('marketplace.noSites') }}</p>
   </ActionDialog>
 </template>

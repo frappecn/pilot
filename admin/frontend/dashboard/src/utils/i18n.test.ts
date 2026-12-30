@@ -227,3 +227,14 @@ test('log viewer messages preserve raw error text, counts and shortcuts', () => 
   assert.equal(i18n.global.t('logs.matches', { count: 1 }), '1 match')
   assert.equal(i18n.global.t('logs.matches', { count: 2 }), '2 matches')
 })
+
+test('Python console translations keep write confirmation and exit code meaning', () => {
+  assert.deepEqual(Object.keys(messages.en.console), Object.keys(messages['zh-CN'].console))
+  i18n.global.locale.value = 'zh-CN'
+  assert.equal(i18n.global.t('console.exitCode', { code: 17 }), '退出码 17')
+  assert.match(i18n.global.t('console.writeWarning'), /更改.*保存到数据库/)
+  assert.match(i18n.global.t('console.lastBackup', { time: '2 小时前' }), /2 小时前/)
+  assert.match(i18n.global.t('console.shortcut'), /Ctrl Enter/)
+  i18n.global.locale.value = 'en'
+  assert.equal(i18n.global.t('console.writeWarning'), 'Changes this script makes will be saved to the database.')
+})

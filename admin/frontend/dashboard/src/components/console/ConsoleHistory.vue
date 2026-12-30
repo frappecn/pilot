@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Button, Skeleton, TextInput } from 'frappe-ui'
 import { computed, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import { auditApi } from '@/api/audit'
 import type { AuditEntry } from '@/types/audit'
@@ -9,6 +10,7 @@ import { errorMessage } from '@/utils/error'
 type Run = { entry: AuditEntry; count: number; title: string }
 
 defineProps<{ site: string }>()
+const { t, locale } = useI18n()
 const emit = defineEmits<{ pick: [entry: AuditEntry]; close: [] }>()
 
 const entries = ref<AuditEntry[]>([])
@@ -17,21 +19,21 @@ const error = ref('')
 const picked = ref('')
 const search = ref('')
 
-const dayFormat = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short' })
-const timeFormat = new Intl.DateTimeFormat(undefined, {
+const dayFormat = computed(() => new Intl.DateTimeFormat(locale.value, { day: 'numeric', month: 'short' }))
+const timeFormat = computed(() => new Intl.DateTimeFormat(locale.value, {
   hour: '2-digit',
   minute: '2-digit',
   hourCycle: 'h23',
-})
+}))
 
 const dayLabel = (value: string) => {
   const today = new Date().setHours(0, 0, 0, 0)
   const days = Math.round((today - new Date(value).setHours(0, 0, 0, 0)) / 86400000)
 
-  if (days === 0) return 'Today'
-  if (days === 1) return 'Yesterday'
+  if (days === 0) return t('console.today')
+  if (days === 1) return t('console.yesterday')
 
-  return dayFormat.format(new Date(value))
+  return dayFormat.value.format(new Date(value))
 }
 
 const toRun = (entry: AuditEntry): Run => {
@@ -95,7 +97,7 @@ const load = async () => {
   try {
     entries.value = (await auditApi.list({ type: 'console_script', limit: 50 })).data
   } catch (caught) {
-    error.value = errorMessage(caught, 'Could not load history.')
+    error.value = errorMessage(caught, t('console.historyFailed'))
   } finally {
     isLoading.value = false
   }
@@ -111,17 +113,17 @@ defineExpose({ load })
     class="flex flex-col bg-surface-base border-l border-outline-gray-2 w-full sm:w-[360px] shrink-0"
   >
     <header class="flex items-center gap-2 pr-2 pl-4 h-11 shrink-0">
-      <h2 class="text-ink-gray-8 text-base-medium">History</h2>
+      <h2 class="text-ink-gray-8 text-base-medium">{{ t('console.history') }}</h2>
       <Button
         class="ml-auto"
         variant="ghost"
         icon="lucide-x"
-        label="Close history"
+        :label="t('console.closeHistory')"
         @click="emit('close')"
       />
     </header>
 
-    <TextInput v-model="search" class="mx-3 mb-2 shrink-0" placeholder="Search runs">
+    <TextInput v-model="search" class="mx-3 mb-2 shrink-0" :placeholder="t('console.searchRuns')">
       <template #prefix>
         <span class="size-4 text-ink-gray-4 lucide-search" aria-hidden="true" />
       </template>
@@ -138,10 +140,10 @@ defineExpose({ load })
       <p v-else-if="error" class="px-2 py-4 text-ink-gray-6 text-sm">{{ error }}</p>
 
       <p v-else-if="!entries.length" class="px-2 py-4 text-ink-gray-5 text-sm">
-        No scripts run yet
+        {{ t('console.noRuns') }}
       </p>
 
-      <p v-else-if="!runs.length" class="px-2 py-4 text-ink-gray-5 text-sm">No scripts match</p>
+      <p v-else-if="!runs.length" class="px-2 py-4 text-ink-gray-5 text-sm">{{ t('console.noMatches') }}</p>
 
       <section v-for="day in days" :key="day.label" class="[&:not(:first-child)]:mt-2">
         <h3 class="flex items-center px-2 h-8 text-ink-gray-6 text-sm-medium">{{ day.label }}</h3>
@@ -167,7 +169,7 @@ defineExpose({ load })
           <span
             v-if="run.entry.commit"
             class="bg-surface-amber-5 rounded-full size-1.5 shrink-0"
-            title="Read/Write"
+            :title="t('console.readWrite')"
           />
         </button>
       </section>

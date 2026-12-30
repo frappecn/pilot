@@ -2,6 +2,7 @@
 import { computed, KeepAlive, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Button, Select, TabButtons } from 'frappe-ui'
+import { useI18n } from 'vue-i18n'
 
 import EmptyState from '@/components/common/EmptyState.vue'
 import PythonConsole from '@/components/console/PythonConsole.vue'
@@ -12,6 +13,7 @@ import type { DatabaseSite } from '@/types/database'
 
 const route = useRoute()
 const router = useRouter()
+const { t } = useI18n()
 
 const sites = ref<DatabaseSite[]>([])
 const selectedSite = ref(typeof route.query.site === 'string' ? route.query.site : '')
@@ -24,7 +26,7 @@ const languageOptions = [
 ]
 
 const siteOptions = computed(() => [
-  { label: 'Select site', value: '' },
+  { label: t('console.selectSite'), value: '' },
   ...sites.value.map((site) => ({ label: site.name, value: site.name })),
 ])
 
@@ -57,7 +59,7 @@ onMounted(async () => {
         icon-left="lucide-history"
         @click="isHistoryOpen = !isHistoryOpen"
       >
-        History
+        {{ t('console.history') }}
       </Button>
 
       <TabButtons v-model="language" :options="languageOptions" />
@@ -75,8 +77,8 @@ onMounted(async () => {
     v-if="!selectedSite"
     class="justify-center h-[calc(100dvh-6.5rem)] md:h-[calc(100dvh-3rem)]"
     icon="lucide-square-terminal"
-    title="Select a site to get started"
-    description="Python and SQL run against that site."
+    :title="t('console.selectPrompt')"
+    :description="t('console.siteScope')"
     :bordered="false"
   >
     <Select side="bottom" v-model="selectedSite" :options="siteOptions" class="w-56" />

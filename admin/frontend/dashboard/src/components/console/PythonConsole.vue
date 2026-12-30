@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Badge, Button, Checkbox, Dialog, KeyboardShortcut } from 'frappe-ui'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { apiErrorMessage } from '@/api/client'
 import { sitesApi } from '@/api/sites'
 import ConsoleHistory from '@/components/console/ConsoleHistory.vue'
@@ -17,10 +18,12 @@ import { readEventStream } from '@/utils/eventStream'
 
 type RunState = {
   label: string
+  code?: number
   theme: 'gray' | 'blue' | 'green' | 'red' | 'amber'
 }
 
 defineProps<{ compact?: boolean }>()
+const { t } = useI18n()
 
 const site = defineModel<string>('site', { required: true })
 const isHistoryOpen = defineModel<boolean>('history', { default: false })
@@ -65,7 +68,7 @@ const confirmRun = () => {
 }
 
 const runScript = async () => {
-  runState.value = { label: 'Running', theme: 'blue' }
+  runState.value = { label: 'tasks.running', theme: 'blue' }
   output.value = ''
   notice.value = ''
   duration.value = ''
@@ -86,10 +89,10 @@ const runScript = async () => {
     history.value?.load()
 
     if (isRunning.value)
-      finish('Disconnected', 'amber', 'The connection closed before the script finished.')
+      finish('console.disconnected', 'amber', t('console.disconnectedDesc'))
   } catch (caught) {
-    if (controller?.signal.aborted) finish('Stopped', 'amber')
-    else finish('Failed', 'red', errorMessage(caught, 'Could not run the script.'))
+    if (controller?.signal.aborted) finish('console.stopped', 'amber')
+    else finish('tasks.failed', 'red', errorMessage(caught, t('console.runFailed')))
   } finally {
     controller = null
   }
@@ -99,10 +102,10 @@ const onEvent = (payload: unknown) => {
   const event = payload as ConsoleOutputEvent | ConsoleErrorEvent | ConsoleExitEvent
 
   if ('output' in event) write(event.output)
-  else if ('error' in event) finish('Failed', 'red', event.error)
-  else if (event.timed_out) finish('Timed out', 'red', 'The script ran too long and was stopped.')
-  else if (event.exit_code === 0) finish('Executed', 'green')
-  else finish(`Exit code ${event.exit_code}`, 'red')
+  else if ('error' in event) finish('tasks.failed', 'red', event.error)
+  else if (event.timed_out) finish('console.timeout', 'red', t('console.timeoutDesc'))
+  else if (event.exit_code === 0) finish('console.executed', 'green')
+  else finish('console.exitCode', 'red', '', event.exit_code)
 }
 
 // Keeps following the end while the reader is already there.
@@ -117,8 +120,8 @@ const write = async (text: string) => {
     outputElement.value.scrollTop = outputElement.value.scrollHeight
 }
 
-const finish = (label: string, theme: RunState['theme'], message = '') => {
-  runState.value = { label, theme }
+const finish = (label: string, theme: RunState['theme'], message = '', code?: number) => {
+  runState.value = { label, theme, code }
   duration.value = formatDuration(performance.now() - startedAt)
 
   if (message) notice.value = message
@@ -179,7 +182,7 @@ onBeforeUnmount(stopScript)
 
         <template #footer>
           <footer class="flex flex-wrap items-center gap-2 bg-surface-gray-1 px-4 py-1.5">
-            <Checkbox v-model="isReadWrite" size="xs" label="Read/Write" class="mr-auto" />
+            <Checkbox v-model="isReadWrite" size="xs" :label="t('console.readWrite')" class="mr-auto" />
 
             <KeyboardShortcut
               v-if="!isRunning"
@@ -194,7 +197,7 @@ onBeforeUnmount(stopScript)
               icon-left="lucide-square"
               @click="stopScript"
             >
-              Stop
+              {{ t('console.stop') }}
             </Button>
 
             <Button
@@ -205,7 +208,7 @@ onBeforeUnmount(stopScript)
               :disabled="!code.trim()"
               @click="requestRun"
             >
-              Execute
+              {{ t('console.execute') }}
             </Button>
           </footer>
         </template>
@@ -213,8 +216,8 @@ onBeforeUnmount(stopScript)
 
       <section class="flex flex-col flex-1 min-h-0">
         <header class="flex items-center gap-3 px-4 pt-1 h-11 shrink-0">
-          <h2 class="text-ink-gray-8 text-base-medium">Output</h2>
-          <Badge v-if="runState" :label="runState.label" :theme="runState.theme" />
+          <h2 class="text-ink-gray-8 text-base-medium">{{ t('console.output') }}</h2>
+          <Badge v-if="runState" :label="t(runState.label, { code: runState.code })" :theme="runState.theme" />
 
           <span v-if="duration && !isRunning" class="tabular-nums text-ink-gray-5 text-sm">
             {{ duration }}
@@ -227,7 +230,7 @@ onBeforeUnmount(stopScript)
             :disabled="!runState"
             @click="copyOutput"
           >
-            {{ isCopied ? 'Copied' : 'Copy' }}
+            {{ t(isCopied ? 'console.copied' : 'console.copy') }}
           </Button>
 
           <Button
@@ -237,7 +240,7 @@ onBeforeUnmount(stopScript)
             :disabled="!runState || isRunning"
             @click="runState = null"
           >
-            Clear
+            {{ t('console.clear') }}
           </Button>
         </header>
 
@@ -245,15 +248,15 @@ onBeforeUnmount(stopScript)
           v-if="!runState"
           class="flex flex-col flex-1 justify-center items-center gap-1.5 pb-10 text-center"
         >
-          <p class="text-ink-gray-7 text-base-medium">Nothing run yet</p>
-          <p class="text-ink-gray-5 text-sm">Ctrl Enter runs the script</p>
+          <p class="text-ink-gray-7 text-base-medium">{{ t('console.nothingRun') }}</p>
+          <p class="text-ink-gray-5 text-sm">{{ t('console.shortcut') }}</p>
         </div>
 
         <pre
           v-else
           ref="outputElement"
           class="flex-1 px-4 pt-1 pb-6 min-h-0 overflow-auto font-mono text-ink-gray-8 text-sm leading-relaxed whitespace-pre-wrap break-words"
-        ><template v-for="(line, index) in outputLines" :key="index"><span v-for="(part, partIndex) in line" :key="partIndex" :class="part.tone && TONES[part.tone]">{{ part.text }}</span>{{ index < outputLines.length - 1 ? '\n' : '' }}</template><span v-if="notice" class="text-ink-gray-5">{{ output ? '\n' : '' }}{{ notice }}</span><span v-else-if="!output && !isRunning" class="text-ink-gray-5 italic">No output</span></pre>
+        ><template v-for="(line, index) in outputLines" :key="index"><span v-for="(part, partIndex) in line" :key="partIndex" :class="part.tone && TONES[part.tone]">{{ part.text }}</span>{{ index < outputLines.length - 1 ? '\n' : '' }}</template><span v-if="notice" class="text-ink-gray-5">{{ output ? '\n' : '' }}{{ notice }}</span><span v-else-if="!output && !isRunning" class="text-ink-gray-5 italic">{{ t('console.noOutput') }}</span></pre>
       </section>
     </main>
 
@@ -274,7 +277,7 @@ onBeforeUnmount(stopScript)
     </Transition>
   </div>
 
-  <Dialog v-model="showConfirm" title="Run in Read/Write mode" size="sm">
+  <Dialog v-model="showConfirm" :title="t('console.readWriteTitle')" size="sm">
     <div class="flex flex-col gap-3">
       <div class="flex items-center gap-3">
         <span class="grid size-8 shrink-0 place-items-center rounded-4 bg-surface-gray-2">
@@ -288,14 +291,14 @@ onBeforeUnmount(stopScript)
       </div>
 
       <p class="text-p-sm text-ink-gray-6">
-        Changes this script makes will be saved to the database.
+        {{ t('console.writeWarning') }}
       </p>
     </div>
 
     <template #actions>
       <div class="flex justify-end gap-2">
-        <Button variant="subtle" @click="showConfirm = false">Cancel</Button>
-        <Button variant="solid" @click="confirmRun">Execute</Button>
+        <Button variant="subtle" @click="showConfirm = false">{{ t('sites.cancel') }}</Button>
+        <Button variant="solid" @click="confirmRun">{{ t('console.execute') }}</Button>
       </div>
     </template>
   </Dialog>

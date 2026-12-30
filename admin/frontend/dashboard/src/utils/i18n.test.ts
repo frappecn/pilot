@@ -304,3 +304,21 @@ test('object storage translations retain S3 endpoint and backup-disconnect seman
   assert.equal(i18n.global.t('objectStorage.accessKeySummary', { key: 'TEST-ACCESS-ID' }), '访问密钥 TEST-ACCESS-ID')
   i18n.global.locale.value = 'en'
 })
+
+test('mail and notification translations preserve event IDs, headers and validation bounds', () => {
+  for (const section of ['mailSettings', 'notifications', 'webhookEvents'] as const) {
+    assert.deepEqual(Object.keys(messages.en[section]), Object.keys(messages['zh-CN'][section]))
+  }
+  const backend = readFileSync(new URL('../../../../../pilot/config/webhook.py', import.meta.url), 'utf8')
+  const eventBlock = backend.match(/WEBHOOK_EVENTS = \{([\s\S]*?)\}/)?.[1] ?? ''
+  const pairs = [...eventBlock.matchAll(/"([a-z_]+)": "([^"]+)"/g)].map(([, key, label]) => [key, label])
+  assert.deepEqual(Object.fromEntries(pairs), messages.en.webhookEvents)
+  i18n.global.locale.value = 'zh-CN'
+  assert.match(i18n.global.t('mailSettings.portInvalid'), /1.*65535/)
+  assert.match(i18n.global.t('mailSettings.ssl'), /SSL.*STARTTLS/)
+  assert.match(i18n.global.t('notifications.limitInvalid'), /1.*100/)
+  assert.match(i18n.global.t('notifications.endpointsDesc', { authorization: 'Authorization', signature: 'X-Pilot-Signature-256' }), /JSON POST.*Authorization.*X-Pilot-Signature-256/)
+  assert.equal(i18n.global.t('notifications.testStatusBody', { status: 503, body: 'Service unavailable' }), '端点响应状态为 503：Service unavailable')
+  assert.equal(i18n.global.t('webhookEvents.site_restored'), '站点已恢复')
+  i18n.global.locale.value = 'en'
+})

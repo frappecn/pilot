@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { Button, Checkbox, ErrorMessage, FormControl, Spinner, toast } from 'frappe-ui'
 import { computed, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import { settingsApi } from '@/api/settings'
 import { errorMessage } from '@/utils/error'
 
+const { t } = useI18n()
 const ADDRESS_RE = /^[^@\s]+@[^@\s]+$/
 
 const loading = ref(true)
@@ -39,12 +41,12 @@ const portError = computed(() => {
   if (!port.value) return ''
   const value = Number(port.value)
   if (!Number.isInteger(value) || value < 1 || value > 65535)
-    return 'Port must be a number between 1 and 65535.'
+    return t('mailSettings.portInvalid')
   return ''
 })
 
 const emailError = computed(() => {
-  if (email.value.trim() && !ADDRESS_RE.test(email.value.trim())) return 'Must be an email address.'
+  if (email.value.trim() && !ADDRESS_RE.test(email.value.trim())) return t('mailSettings.emailInvalid')
   return ''
 })
 
@@ -68,9 +70,9 @@ const save = async () => {
     passwordSet.value = passwordSet.value || Boolean(password.value)
     password.value = ''
     savedPayload.value = JSON.stringify(buildPayload())
-    toast.success('Mail settings saved')
+    toast.success(t('mailSettings.saved'))
   } catch (e) {
-    error.value = errorMessage(e, 'Failed to save.')
+    error.value = errorMessage(e, t('workers.failed'))
   } finally {
     saving.value = false
   }
@@ -89,7 +91,7 @@ onMounted(async () => {
     passwordSet.value = Boolean(saved.password_set)
     savedPayload.value = JSON.stringify(buildPayload())
   } catch (e) {
-    error.value = errorMessage(e, 'Could not load settings.')
+    error.value = errorMessage(e, t('settingsBench.loadFailed'))
   } finally {
     loading.value = false
   }
@@ -103,11 +105,11 @@ onMounted(async () => {
 
   <div v-else class="flex flex-col gap-6">
     <section class="space-y-6">
-      <p class="text-ink-gray-6 text-p-sm">The account alerts and your sites send email from.</p>
+      <p class="text-ink-gray-6 text-p-sm">{{ t('mailSettings.mailDesc') }}</p>
 
       <div class="space-y-4">
         <FormControl
-          label="Email address"
+          :label="t('mailSettings.email')"
           required
           type="text"
           v-model="email"
@@ -117,7 +119,7 @@ onMounted(async () => {
 
         <div class="gap-4 grid sm:grid-cols-[1fr_8rem]">
           <FormControl
-            label="Outgoing server"
+            :label="t('mailSettings.server')"
             required
             type="text"
             v-model="server"
@@ -125,7 +127,7 @@ onMounted(async () => {
           />
 
           <FormControl
-            label="Port"
+            :label="t('mailSettings.port')"
             type="text"
             v-model="port"
             :placeholder="String(defaultPort)"
@@ -135,25 +137,25 @@ onMounted(async () => {
 
         <!-- Checkbox is inline-flex by default, so the column has to come from here. -->
         <div class="flex flex-col items-start gap-3">
-          <Checkbox v-model="useSsl" label="Use SSL instead of STARTTLS" />
-          <Checkbox v-model="loginIsDifferent" label="Use a different login name" />
+          <Checkbox v-model="useSsl" :label="t('mailSettings.ssl')" />
+          <Checkbox v-model="loginIsDifferent" :label="t('mailSettings.differentLogin')" />
         </div>
 
         <FormControl
           v-if="loginIsDifferent"
-          label="Login name"
+          :label="t('mailSettings.login')"
           type="text"
           v-model="login"
           placeholder="alerts"
         />
 
         <FormControl
-          label="Password"
+          :label="t('mailSettings.password')"
           :required="!passwordSet"
           type="password"
           autocomplete="new-password"
           v-model="password"
-          :placeholder="passwordSet ? 'Unchanged' : 'SMTP password'"
+          :placeholder="t(passwordSet ? 'mailSettings.unchanged' : 'mailSettings.smtpPassword')"
         />
       </div>
     </section>
@@ -167,7 +169,7 @@ onMounted(async () => {
       :disabled="!dirty || !canSave"
       @click="save"
     >
-      Save changes
+      {{ t('accessRules.saveChanges') }}
     </Button>
   </div>
 </template>

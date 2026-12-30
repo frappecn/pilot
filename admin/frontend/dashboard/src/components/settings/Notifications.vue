@@ -2,6 +2,7 @@
 import { Button, ErrorMessage, MultiSelect, Spinner, Switch, TextInput, toast } from 'frappe-ui'
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import { notificationsApi } from '@/api/notifications'
 import { settingsApi } from '@/api/settings'
 import EmptyState from '@/components/common/EmptyState.vue'
@@ -22,25 +23,26 @@ interface WebhookForm {
 }
 
 const { session, centralServerUrl } = useSession()
+const { t, te } = useI18n()
 
 const RESOURCE_ALERTS = [
   {
     key: 'cpu_usage_limit',
-    label: 'CPU usage',
-    metric: 'processor use',
-    description: 'Alert when processor use on this host crosses the limit.',
+    label: 'notifications.cpu',
+    metric: 'notifications.cpuMetric',
+    description: 'notifications.cpuDesc',
   },
   {
     key: 'memory_usage_limit',
-    label: 'Memory usage',
-    metric: 'memory use',
-    description: 'Alert when memory use on this host crosses the limit.',
+    label: 'notifications.memory',
+    metric: 'notifications.memoryMetric',
+    description: 'notifications.memoryDesc',
   },
   {
     key: 'disk_space_limit',
-    label: 'Disk usage',
-    metric: 'disk use',
-    description: 'Alert when disk use on this host crosses the limit.',
+    label: 'notifications.disk',
+    metric: 'notifications.diskMetric',
+    description: 'notifications.diskDesc',
   },
 ]
 
@@ -53,6 +55,10 @@ const limits = ref(Object.fromEntries(RESOURCE_ALERTS.map((alert) => [alert.key,
 const siteUptime = ref(true)
 const webhooks = ref<WebhookForm[]>([])
 const webhookEvents = ref<WebhookEventOption[]>([])
+const webhookOptions = computed(() => webhookEvents.value.map((event) => ({
+  ...event,
+  label: te(`webhookEvents.${event.value}`) ? t(`webhookEvents.${event.value}`) : event.label,
+})))
 const recipients = ref<string[]>([])
 const mailConfigured = ref(false)
 const mailRoute = { name: 'Settings', params: { section: 'mail' } }
@@ -107,7 +113,7 @@ const removeWebhook = (index: number) => {
 const webhookError = (webhook: WebhookForm) => {
   const url = webhook.url.trim()
   if (url && (!URL.canParse(url) || !/^https?:\/\//.test(url)))
-    return 'Endpoint must be an http:// or https:// URL.'
+    return t('notifications.urlInvalid')
   return ''
 }
 
@@ -117,23 +123,23 @@ const testWebhook = async (webhook: WebhookForm) => {
   try {
     webhook.test = testOutcome(await notificationsApi.testWebhook(webhookEntry(webhook)))
   } catch (e) {
-    webhook.test = { ok: false, message: errorMessage(e, 'Could not send the test event.') }
+    webhook.test = { ok: false, message: errorMessage(e, t('notifications.testFailed')) }
   } finally {
     webhook.testing = false
   }
 }
 
 const testOutcome = (result: WebhookTestResult) => {
-  if (result.is_success) return { ok: true, message: `Test event delivered. The endpoint answered ${result.status}.` }
+  if (result.is_success) return { ok: true, message: t('notifications.testDelivered', { status: result.status }) }
   const body = result.body.trim().slice(0, 200)
-  return { ok: false, message: `The endpoint answered ${result.status}${body ? `: ${body}` : '.'}` }
+  return { ok: false, message: body ? t('notifications.testStatusBody', { status: result.status, body }) : t('notifications.testStatus', { status: result.status }) }
 }
 
 const limitError = (key: string) => {
   if (!enabled.value[key]) return ''
   const limit = Number(limits.value[key])
   if (!Number.isInteger(limit) || limit < 1 || limit > 100)
-    return 'Limit must be a whole percentage between 1 and 100.'
+    return t('notifications.limitInvalid')
   return ''
 }
 
@@ -158,9 +164,9 @@ const save = async () => {
       webhook.original_url = webhook.url.trim()
     }
     savedPayload.value = JSON.stringify(buildPayload())
-    toast.success('Notification settings saved')
+    toast.success(t('notifications.saved'))
   } catch (e) {
-    error.value = errorMessage(e, 'Failed to save.')
+    error.value = errorMessage(e, t('workers.failed'))
   } finally {
     saving.value = false
   }
@@ -190,7 +196,7 @@ onMounted(async () => {
     mailConfigured.value = Boolean(data.mail?.server)
     savedPayload.value = JSON.stringify(buildPayload())
   } catch (e) {
-    error.value = errorMessage(e, 'Could not load settings.')
+    error.value = errorMessage(e, t('settingsBench.loadFailed'))
   } finally {
     loading.value = false
   }
@@ -203,19 +209,20 @@ onMounted(async () => {
   </div>
 
   <div v-else class="space-y-8">
-    <p v-if="session.centralEnabled" class="text-ink-gray-6 text-p-sm">
-      This server is managed by
-      <a
-        v-if="session.centralUrl"
-        :href="centralServerUrl()"
-        target="_blank"
-        rel="noopener"
-        class="inline-flex items-center gap-0.5 text-p-base-medium text-ink-gray-8 hover:text-ink-gray-9"
-      >
-        <span>the dashboard</span>
-        <span class="size-3 lucide-arrow-up-right" aria-hidden="true" />
-      </a><template v-else>the dashboard</template>, so alerts also show there.
-    </p>
+    <i18n-t v-if="session.centralEnabled" keypath="notifications.managed" tag="p" class="text-ink-gray-6 text-p-sm">
+      <template #dashboard>
+        <a
+          v-if="session.centralUrl"
+          :href="centralServerUrl()"
+          target="_blank"
+          rel="noopener"
+          class="inline-flex items-center gap-0.5 text-p-base-medium text-ink-gray-8 hover:text-ink-gray-9"
+        >
+          <span>{{ t('notifications.dashboard') }}</span>
+          <span class="size-3 lucide-arrow-up-right" aria-hidden="true" />
+        </a><template v-else>{{ t('notifications.dashboard') }}</template>
+      </template>
+    </i18n-t>
 
     <div class="-mx-3 -mt-3.5 inset-dividers">
       <div
@@ -223,10 +230,10 @@ onMounted(async () => {
         @click="siteUptime = !siteUptime"
       >
         <div class="flex flex-col gap-1">
-          <p class="text-base-medium text-ink-gray-8">Site uptime</p>
+          <p class="text-base-medium text-ink-gray-8">{{ t('notifications.uptime') }}</p>
 
           <p class="text-ink-gray-6 text-p-sm">
-            Alert when a site stops responding to its uptime check.
+            {{ t('notifications.uptimeDesc') }}
           </p>
         </div>
 
@@ -240,24 +247,25 @@ onMounted(async () => {
         @click="setEnabled(alert.key, !enabled[alert.key])"
       >
         <div class="flex flex-col gap-1">
-          <p class="text-base-medium text-ink-gray-8">{{ alert.label }}</p>
+          <p class="text-base-medium text-ink-gray-8">{{ t(alert.label) }}</p>
 
-          <p v-if="enabled[alert.key]" class="flex items-center gap-1.5 text-ink-gray-6 text-p-sm">
-            Alert when {{ alert.metric }} goes above
-            <TextInput
-              v-model="limits[alert.key]"
-              type="number"
-              min="1"
-              max="100"
-              size="xs"
-              class="-my-0.5 w-14"
-              :aria-label="`${alert.label} limit`"
-              @click.stop
-            />
-            %
-          </p>
+          <i18n-t v-if="enabled[alert.key]" keypath="notifications.threshold" tag="p" class="flex flex-wrap items-center gap-1.5 text-ink-gray-6 text-p-sm">
+            <template #metric>{{ t(alert.metric) }}</template>
+            <template #limit>
+              <TextInput
+                v-model="limits[alert.key]"
+                type="number"
+                min="1"
+                max="100"
+                size="xs"
+                class="-my-0.5 w-14"
+                :aria-label="t('notifications.limitLabel', { label: t(alert.label) })"
+                @click.stop
+              />
+            </template>
+          </i18n-t>
 
-          <p v-else class="text-ink-gray-6 text-p-sm">{{ alert.description }}</p>
+          <p v-else class="text-ink-gray-6 text-p-sm">{{ t(alert.description) }}</p>
         </div>
 
         <Switch
@@ -269,40 +277,35 @@ onMounted(async () => {
     </div>
 
     <div class="space-y-2">
-      <h4 class="text-base-medium text-ink-gray-8">Email recipients</h4>
+      <h4 class="text-base-medium text-ink-gray-8">{{ t('notifications.recipients') }}</h4>
 
-      <p class="text-ink-gray-6 text-p-sm">
-        Alerts are emailed to these addresses from the
-        <RouterLink :to="mailRoute" class="mail-link">mailbox</RouterLink>
-        in Mail settings.
-      </p>
+      <i18n-t keypath="notifications.recipientDesc" tag="p" class="text-ink-gray-6 text-p-sm">
+        <template #mailbox><RouterLink :to="mailRoute" class="mail-link">{{ t('notifications.mailbox') }}</RouterLink></template>
+      </i18n-t>
 
       <TagsInput
         v-model="recipients"
         variant="outline"
-        placeholder="Add an email"
+        :placeholder="t('notifications.addEmail')"
         :is-invalid="(address) => !isAddress(address)"
       />
 
       <p v-if="invalidRecipient" class="text-ink-red-5 text-p-sm">
-        {{ invalidRecipient }}
-        is not an email address.
+        {{ t('notifications.invalidRecipient', { address: invalidRecipient }) }}
       </p>
 
       <p v-else-if="recipients.length && !mailConfigured" class="text-ink-amber-6 text-p-sm">
-        Set up a mailbox before these addresses receive anything.
+        {{ t('notifications.setupMailbox') }}
       </p>
     </div>
 
     <div class="space-y-2">
-      <h4 class="text-base-medium text-ink-gray-8">Webhook endpoints</h4>
+      <h4 class="text-base-medium text-ink-gray-8">{{ t('notifications.endpoints') }}</h4>
 
-      <p class="text-ink-gray-6 text-p-sm">
-        Each endpoint gets a JSON POST for the events it chose. A token is sent in the
-        <code>Authorization</code>
-        header and signs the body in
-        <code>X-Pilot-Signature-256</code>.
-      </p>
+      <i18n-t keypath="notifications.endpointsDesc" tag="p" class="text-ink-gray-6 text-p-sm">
+        <template #authorization><code>Authorization</code></template>
+        <template #signature><code>X-Pilot-Signature-256</code></template>
+      </i18n-t>
 
       <div
         class="dark:bg-surface-gray-1 border border-outline-gray-1 dark:border-transparent rounded-7 overflow-hidden"
@@ -311,8 +314,8 @@ onMounted(async () => {
           compact
           v-if="!webhooks.length"
           :bordered="false"
-          title="No webhook endpoints"
-          description="Add one to send alerts to your own service."
+          :title="t('notifications.noEndpoints')"
+          :description="t('notifications.noEndpointsDesc')"
           class="py-8"
         >
           <template #illustration>
@@ -324,9 +327,9 @@ onMounted(async () => {
           v-else
           class="items-center gap-x-3 gap-y-2 grid grid-cols-[1fr_8rem_9rem_4.5rem] sm:grid-cols-[1fr_10rem_11rem_4.5rem] p-4"
         >
-          <span class="text-ink-gray-5 text-sm">Endpoint URL</span>
-          <span class="text-ink-gray-5 text-sm">Token</span>
-          <span class="text-ink-gray-5 text-sm">Events</span>
+          <span class="text-ink-gray-5 text-sm">{{ t('notifications.endpointUrl') }}</span>
+          <span class="text-ink-gray-5 text-sm">{{ t('notifications.token') }}</span>
+          <span class="text-ink-gray-5 text-sm">{{ t('notifications.events') }}</span>
           <span />
 
           <template v-for="(webhook, index) in webhooks" :key="index">
@@ -336,15 +339,15 @@ onMounted(async () => {
               v-model="webhook.token"
               type="password"
               autocomplete="new-password"
-              :placeholder="webhook.token_set ? 'Unchanged' : 'Optional'"
+              :placeholder="t(webhook.token_set ? 'mailSettings.unchanged' : 'notifications.optional')"
             />
 
             <MultiSelect
               v-model="webhook.events"
-              :options="webhookEvents"
-              placeholder="All events"
+              :options="webhookOptions"
+              :placeholder="t('notifications.allEvents')"
               :filterable="false"
-              aria-label="Events"
+              :aria-label="t('notifications.events')"
               class="w-full"
             />
 
@@ -352,8 +355,8 @@ onMounted(async () => {
               <Button
                 icon="lucide-send"
                 variant="ghost"
-                label="Send a test event"
-                tooltip="Send a test event"
+                :label="t('notifications.sendTest')"
+                :tooltip="t('notifications.sendTest')"
                 :loading="webhook.testing"
                 :disabled="!webhook.url.trim() || Boolean(webhookError(webhook))"
                 @click="testWebhook(webhook)"
@@ -362,8 +365,8 @@ onMounted(async () => {
               <Button
                 icon="lucide-x"
                 variant="ghost"
-                label="Remove endpoint"
-                tooltip="Remove endpoint"
+                :label="t('notifications.removeEndpoint')"
+                :tooltip="t('notifications.removeEndpoint')"
                 @click="removeWebhook(index)"
               />
             </div>
@@ -386,11 +389,11 @@ onMounted(async () => {
           <Button
             variant="ghost"
             icon-left="lucide-plus"
-            label="Add endpoint"
+            :label="t('notifications.addEndpoint')"
             @click="addWebhook"
           />
           <Button v-if="dirty" variant="solid" :loading="saving" :disabled="!canSave" @click="save">
-            Save changes
+            {{ t('accessRules.saveChanges') }}
           </Button>
         </footer>
       </div>

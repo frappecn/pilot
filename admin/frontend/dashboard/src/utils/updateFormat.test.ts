@@ -16,6 +16,8 @@ import {
   UPDATE_FILTERS,
 } from './updateFormat.ts'
 import { fmtDateTime } from './taskFormat.ts'
+import { i18n } from '../i18n/index.ts'
+import { messages } from '../i18n/messages.ts'
 
 test('opTitle names the operation', () => {
   assert.equal(opTitle({ kind: 'update', apps_filter: ['erpnext'] }), 'Update erpnext')
@@ -42,6 +44,21 @@ test('stateTone and stateLabel format operation states', () => {
   assert.equal(stateTone('completed'), 'green')
   assert.equal(stateTone('needs_attention'), 'red')
   assert.equal(stateLabel('needs_attention'), 'Needs attention')
+})
+
+test('update labels translate states and actions without changing filtering or IDs', () => {
+  assert.deepEqual(Object.keys(messages.en.updates), Object.keys(messages['zh-CN'].updates))
+  const op = { kind: 'update', state: 'needs_attention', apps_filter: ['erpnext', 'hrms'] }
+  i18n.global.locale.value = 'zh-CN'
+  assert.equal(opTitle(op, i18n.global.t), '更新 erpnext, hrms')
+  assert.equal(stateLabel(op.state, i18n.global.t), '需要关注')
+  assert.equal(stateTone(op.state), 'red')
+  assert.equal(matchesUpdateFilter(op, 'attention'), true)
+  assert.equal(pendingActionLabel({ role: 'bypass_patch', status: 'running' }, i18n.global.t), '正在跳过补丁')
+  assert.equal(stateLabel('unknown', i18n.global.t), 'unknown')
+  i18n.global.locale.value = 'en'
+  assert.equal(opTitle(op, i18n.global.t), opTitle(op))
+  assert.equal(opTitle({ kind: 'update', apps_filter: ['a', 'b', 'c'] }, i18n.global.t), 'Update 3 apps')
 })
 
 test('patchSkipped detects a matching bypass_patch decision for the current diagnosis', () => {

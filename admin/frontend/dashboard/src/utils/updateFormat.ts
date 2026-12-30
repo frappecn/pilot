@@ -25,6 +25,7 @@ export type OperationSite = Partial<Omit<MigrationSite, 'backup_status'>> & {
 }
 
 export type StateTone = 'green' | 'blue' | 'red' | 'amber' | 'gray'
+type Translate = (key: string, values?: Record<string, string | number>) => string
 
 export type SiteStatus = {
   label: string
@@ -69,14 +70,17 @@ export const matchesUpdateFilter = (operation: UpdateOperation | null, filter: s
   return (FILTER_STATES[filter] || []).includes(operation?.state)
 }
 
-export const opTitle = (op: UpdateOperation | null) => {
-  if (op?.kind === 'site_migrate') return `Migrate ${op.sites?.[0]?.name || 'site'}`
+export const opTitle = (op: UpdateOperation | null, t?: Translate, locale?: string) => {
+  if (op?.kind === 'site_migrate') {
+    const site = op.sites?.[0]?.name || (t?.('updates.siteFallback') ?? 'site')
+    return t?.('updates.migrate', { site }) ?? `Migrate ${site}`
+  }
   // Operations store no name; two picked apps read fine by name, more become a count.
   const picked = op?.apps_filter || []
-  if (picked.length && picked.length <= 2) return `Update ${picked.join(', ')}`
+  if (picked.length && picked.length <= 2) return t?.('updates.updateApps', { apps: picked.join(', ') }) ?? `Update ${picked.join(', ')}`
   const count = picked.length || op?.apps?.length || 0
-  if (count) return `Update ${count} app${count === 1 ? '' : 's'}`
-  return fmtDateTime(op?.started_at || op?.created_at)
+  if (count) return t?.('updates.updateCount', { count }) ?? `Update ${count} app${count === 1 ? '' : 's'}`
+  return fmtDateTime(op?.started_at || op?.created_at, locale)
 }
 
 /**
@@ -84,11 +88,11 @@ export const opTitle = (op: UpdateOperation | null) => {
  * they collapse to a count and `siteNames` carries the full list into the cell's
  * tooltip. An operation touching no site is bench-level work.
  */
-export const sitesLabel = (op: UpdateOperation | null) => {
+export const sitesLabel = (op: UpdateOperation | null, t?: Translate) => {
   const sites = op?.sites || []
-  if (!sites.length) return SERVER_SCOPE
+  if (!sites.length) return t?.('tasks.server') ?? SERVER_SCOPE
   if (sites.length === 1) return sites[0].name
-  return `${sites.length} sites`
+  return t?.('updates.siteCount', { count: sites.length }) ?? `${sites.length} sites`
 }
 
 export const siteNames = (op: UpdateOperation | null) => {
@@ -116,9 +120,11 @@ const ACTION_LABEL: Record<string, string> = {
 
 export const pendingActionLabel = (
   pending: Pick<MigrationPendingAction, 'role' | 'status'> | null | undefined,
+  t?: Translate,
 ) => {
   if (!pending) return ''
-  const action = ACTION_LABEL[pending.role] || 'Action'
+  const action = t ? t(Object.hasOwn(ACTION_LABEL, pending.role) ? `updates.${pending.role}` : 'updates.action') : ACTION_LABEL[pending.role] || 'Action'
+  if (t) return t(pending.status === 'running' ? 'updates.actionProgress' : 'updates.actionQueued', { action })
   return pending.status === 'running' ? `${action} in progress` : `${action} queued`
 }
 
@@ -160,8 +166,8 @@ export const stateTone = (state: string): StateTone => {
   return STATE_TONE[state] || 'gray'
 }
 
-export const stateLabel = (state: string) => {
-  return STATE_LABEL[state] || state
+export const stateLabel = (state: string, t?: Translate) => {
+  return t && Object.hasOwn(STATE_LABEL, state) ? t(`updates.${state}`) : STATE_LABEL[state] || state
 }
 
 // Per-site lifecycle: pending -> backing up -> running -> success / failed / recovered

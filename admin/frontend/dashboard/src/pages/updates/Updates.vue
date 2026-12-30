@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Badge, Button, ErrorMessage, TabButtons, Tooltip } from 'frappe-ui'
+import { useI18n } from 'vue-i18n'
 
 import EmptyState from '@/components/common/EmptyState.vue'
 import ListSkeleton from '@/components/common/ListSkeleton.vue'
@@ -28,6 +29,7 @@ import type { MigrationSummary } from '@/types/migrations'
 
 const route = useRoute()
 const router = useRouter()
+const { t, locale } = useI18n()
 const isMobile = useIsMobile()
 
 const operations = ref<MigrationSummary[]>([])
@@ -35,6 +37,7 @@ const loading = ref(false)
 const error = ref('')
 
 const FILTER_VALUES = UPDATE_FILTERS.map((option) => option.value)
+const filterOptions = computed(() => UPDATE_FILTERS.map((option) => ({ ...option, label: t(`updates.filter_${option.value}`) })))
 
 // In the URL like the tasks list, so a filtered view survives a reload and can
 // be pasted to someone else.
@@ -58,28 +61,28 @@ const onFilterChange = (value: string | number) => {
 }
 
 const badge = (op: MigrationSummary): { label: string; theme: StateTone } => {
-  if (op.pending_action) return { label: pendingActionLabel(op.pending_action), theme: 'amber' }
-  return { label: stateLabel(op.state), theme: stateTone(op.state) }
+  if (op.pending_action) return { label: pendingActionLabel(op.pending_action, t), theme: 'amber' }
+  return { label: stateLabel(op.state, t), theme: stateTone(op.state) }
 }
 
-const columns = [
-  { label: 'Update', key: 'title', class: 'w-1/3' },
-  { label: 'Site', key: 'site' },
-  { label: 'Status', key: 'badge' },
-  { label: 'Duration', key: 'duration' },
-  { label: 'Last run', key: 'timing' },
-]
+const columns = computed(() => [
+  { label: t('updates.update'), key: 'title', class: 'w-1/3' },
+  { label: t('tasks.site'), key: 'site' },
+  { label: t('tasks.status'), key: 'badge' },
+  { label: t('tasks.duration'), key: 'duration' },
+  { label: t('tasks.lastRun'), key: 'timing' },
+])
 
 const rows = computed(() =>
   visibleOperations.value.map((op) => ({
     id: op.id,
-    title: opTitle(op),
-    site: sitesLabel(op),
+    title: opTitle(op, t, locale.value),
+    site: sitesLabel(op, t),
     siteNames: siteNames(op),
     badge: badge(op),
     duration: duration(op),
-    timing: relativeTime(op.started_at || op.created_at),
-    timingAt: fmtDateTime(op.started_at || op.created_at),
+    timing: relativeTime(op.started_at || op.created_at, locale.value),
+    timingAt: fmtDateTime(op.started_at || op.created_at, locale.value),
   })),
 )
 
@@ -105,7 +108,7 @@ const load = async () => {
     // Pin the active/unresolved operation at the top (it is also in history).
     operations.value = current ? [current, ...past.filter((op) => op.id !== current.id)] : past
   } catch (caught) {
-    error.value = errorMessage(caught, 'Could not load updates.')
+    error.value = errorMessage(caught, t('updates.loadFailed'))
   } finally {
     loading.value = false
   }
@@ -120,8 +123,8 @@ onMounted(load)
       <Button
         :loading="loading"
         icon="lucide-refresh-cw"
-        label="Refresh"
-        tooltip="Refresh"
+        :label="t('tasks.refresh')"
+        :tooltip="t('tasks.refresh')"
         @click="load"
       />
     </Teleport>
@@ -129,7 +132,7 @@ onMounted(load)
     <StickyToolbar :class="isMobile ? '' : 'flex items-center gap-2'">
       <TabButtons
         :size="isMobile ? 'md' : 'sm'"
-        :options="UPDATE_FILTERS"
+        :options="filterOptions"
         :modelValue="statusFilter"
         @update:modelValue="onFilterChange"
       />
@@ -138,8 +141,8 @@ onMounted(load)
         class="ml-auto"
         :loading="loading"
         icon="lucide-refresh-cw"
-        label="Refresh"
-        tooltip="Refresh"
+        :label="t('tasks.refresh')"
+        :tooltip="t('tasks.refresh')"
         @click="load"
       />
     </StickyToolbar>
@@ -171,12 +174,8 @@ onMounted(load)
     <EmptyState
       v-else
       icon="lucide-git-pull-request-arrow"
-      :title="isFiltered ? 'No matching updates' : 'No updates yet'"
-      :description="
-        isFiltered
-          ? 'No updates are in this state right now.'
-          : 'App updates across your sites appear here, with backup and recovery.'
-      "
+      :title="t(isFiltered ? 'updates.noMatch' : 'updates.noUpdates')"
+      :description="t(isFiltered ? 'updates.noMatchDesc' : 'updates.noUpdatesDesc')"
     />
   </div>
 </template>

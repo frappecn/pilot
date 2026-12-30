@@ -99,6 +99,17 @@ test('cloud catalog covers static translation messages and retains numbered plac
   }
 })
 
+test('onboarding and update dialogs preserve repo scope, selected counts and bench-wide warnings', () => {
+  assert.deepEqual(Object.keys(messages.en.onboardingChecklist), Object.keys(messages['zh-CN'].onboardingChecklist))
+  assert.deepEqual(Object.keys(messages.en.updateAppsDialog), Object.keys(messages['zh-CN'].updateAppsDialog))
+  i18n.global.locale.value = 'zh-CN'
+  assert.match(i18n.global.t('onboardingChecklist.scopeHint', { scope: 'repo' }), /repo/)
+  assert.equal(i18n.global.t('onboardingChecklist.progress', { done: 2, total: 3 }), '已完成 2/3 项')
+  assert.match(i18n.global.t('updateAppsDialog.allSites'), /所有站点/)
+  assert.equal(i18n.global.t('updateAppsDialog.selected', { count: 2, total: 5 }), '已选择 2/5 个')
+  i18n.global.locale.value = 'en'
+})
+
 test('login translations have matching keys and switch without reloading', () => {
   assert.deepEqual(Object.keys(messages.en.login), Object.keys(messages['zh-CN'].login))
   i18n.global.locale.value = 'zh-CN'

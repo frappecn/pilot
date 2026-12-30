@@ -12,6 +12,7 @@ import {
 } from 'frappe-ui'
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 
 import AppIcon from '@/components/apps/AppIcon.vue'
 import CircularProgress from '@/components/common/CircularProgress.vue'
@@ -25,6 +26,7 @@ import { useSites } from '@/composables/sites/useSites'
 import { errorMessage } from '@/utils/error'
 import { openTaskDetailPage } from '@/utils/taskRoute'
 
+const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const { sites, load: loadSites } = useSites()
@@ -53,35 +55,35 @@ const githubRepositories = computed(() =>
 
 const loaded = ref(false)
 
-const githubSteps = [
+const githubSteps = computed(() => [
   {
     icon: 'lucide-key-round',
-    title: 'Authorize on GitHub',
-    description: 'A GitHub window asks which repos to share.',
+    title: t('onboardingChecklist.authorize'),
+    description: t('onboardingChecklist.authorizeDesc'),
   },
   {
     icon: 'lucide-folder-git-2',
-    title: 'Pick your app repos',
-    description: 'Only the repos that hold your Frappe apps.',
+    title: t('onboardingChecklist.pickRepos'),
+    description: t('onboardingChecklist.pickReposDesc'),
   },
   {
     icon: 'lucide-undo-2',
-    title: 'Land back here',
-    description: 'Straight on to storage and your first site.',
+    title: t('onboardingChecklist.returnHere'),
+    description: t('onboardingChecklist.returnHereDesc'),
   },
-]
+])
 
 const steps = computed(() => [
   {
     id: 'github',
     name: 'GitHub',
-    label: 'Connect GitHub',
-    title: github.viaCentral ? 'GitHub connected' : 'Connect your GitHub',
+    label: t('onboardingChecklist.connectGithub'),
+    title: github.viaCentral ? t('onboardingChecklist.githubConnected') : t('onboardingChecklist.connectYourGithub'),
     description: github.viaCentral
-      ? 'Pilot can read these repos through Frappe Cloud.'
-      : 'Pilot installs your Frappe apps straight from private repos. Takes about a minute.',
-    action: githubViaCloud.value ? 'Connect GitHub' : 'Connect',
-    savingLabel: githubViaCloud.value ? 'Opening Frappe Cloud' : 'Verifying token',
+      ? t('onboardingChecklist.githubCloudDesc')
+      : t('onboardingChecklist.githubPrivateDesc'),
+    action: githubViaCloud.value ? t('onboardingChecklist.connectGithub') : t('onboardingChecklist.connect'),
+    savingLabel: githubViaCloud.value ? t('onboardingChecklist.openingCloud') : t('onboardingChecklist.verifyingToken'),
     done: github.connected,
     saving: github.connecting || github.redirecting,
     canSave: githubViaCloud.value || Boolean(github.token.trim()),
@@ -91,12 +93,12 @@ const steps = computed(() => [
   },
   {
     id: 'storage',
-    name: 'Storage',
-    label: 'Connect storage',
-    title: 'Where should backups go?',
-    description: 'Pick an S3-compatible bucket for offsite backups.',
-    action: 'Continue',
-    savingLabel: 'Connecting storage',
+    name: t('onboardingChecklist.storage'),
+    label: t('onboardingChecklist.connectStorage'),
+    title: t('onboardingChecklist.storageTitle'),
+    description: t('onboardingChecklist.storageDesc'),
+    action: t('onboardingChecklist.continue'),
+    savingLabel: t('onboardingChecklist.connectingStorage'),
     done: storage.connected,
     saving: storage.saving,
     canSave: storage.canSave,
@@ -104,12 +106,12 @@ const steps = computed(() => [
   },
   {
     id: 'site',
-    name: 'First site',
-    label: 'Create your first site',
-    title: 'Launch your first site',
-    description: 'Pick a name and apps. Pilot handles the rest.',
-    action: 'Create site',
-    savingLabel: siteCreating.value ? 'Creating site' : undefined,
+    name: t('onboardingChecklist.firstSite'),
+    label: t('onboardingChecklist.createFirst'),
+    title: t('onboardingChecklist.launchFirst'),
+    description: t('onboardingChecklist.siteDesc'),
+    action: t('onboardingChecklist.createSite'),
+    savingLabel: siteCreating.value ? t('onboardingChecklist.creatingSite') : undefined,
     done: siteReady.value,
     saving: site.creating || siteCreating.value,
     canSave: !site.nameError,
@@ -201,7 +203,7 @@ const saveOnboarding = async (state: string) => {
   try {
     await settingsApi.update({ bench: { onboarding: state } })
   } catch (caught) {
-    toast.error(errorMessage(caught, 'Could not save onboarding progress.'))
+    toast.error(errorMessage(caught, t('onboardingChecklist.saveFailed')))
   }
 }
 
@@ -230,13 +232,13 @@ const refresh = async () => {
     if (returnedFromGithub) {
       router.replace({ query: { ...route.query, github: undefined } })
 
-      if (github.viaCentral) toast.success('GitHub connected through Frappe Cloud')
+      if (github.viaCentral) toast.success(t('onboardingChecklist.githubCloudSuccess'))
     }
 
     if ((returnedFromGithub || !onboarding.value) && isVisible.value && !isOpen.value) open()
   } catch (caught) {
     loaded.value = false
-    toast.error(errorMessage(caught, 'Could not load onboarding progress.'))
+    toast.error(errorMessage(caught, t('onboardingChecklist.loadFailed')))
   }
 }
 
@@ -307,12 +309,12 @@ onMounted(refresh)
 
           <template v-if="currentStep.id === 'storage'">
             <div class="gap-3 grid sm:grid-cols-2">
-              <TextInput v-model="storage.bucket" label="Bucket" placeholder="pilot-backups" />
+              <TextInput v-model="storage.bucket" :label="t('onboardingChecklist.bucket')" placeholder="pilot-backups" />
 
               <Select
                 v-model="storage.region"
                 side="bottom"
-                label="Region"
+                :label="t('onboardingChecklist.region')"
                 :options="storage.regionOptions"
                 :disabled="storage.loadingRegions"
               />
@@ -320,23 +322,23 @@ onMounted(refresh)
               <TextInput
                 v-model="storage.endpointUrl"
                 class="sm:col-span-2"
-                label="Endpoint URL"
-                placeholder="Optional for AWS, DigitalOcean, and Hetzner"
+                :label="t('onboardingChecklist.endpoint')"
+                :placeholder="t('onboardingChecklist.endpointHint')"
               />
 
               <TextInput
                 v-model="storage.accessKey"
-                label="Access key"
+                :label="t('onboardingChecklist.accessKey')"
                 placeholder="AKIA…"
                 autocomplete="off"
               />
 
               <TextInput
                 v-model="storage.secretKey"
-                label="Secret key"
+                :label="t('onboardingChecklist.secretKey')"
                 type="password"
                 autocomplete="new-password"
-                :placeholder="storage.secretKeySet ? 'Saved, leave blank to keep' : '••••••••'"
+                :placeholder="storage.secretKeySet ? t('onboardingChecklist.savedSecret') : '••••••••'"
               />
             </div>
 
@@ -360,7 +362,7 @@ onMounted(refresh)
             <Button
               class="self-start mt-2"
               icon-left="lucide-settings-2"
-              label="Manage repositories"
+              :label="t('onboardingChecklist.manageRepos')"
               :loading="github.redirecting"
               @click="github.connectViaCentral(`${origin}${route.path}?github=connected`)"
             />
@@ -370,7 +372,7 @@ onMounted(refresh)
             <ol v-if="githubViaCloud">
               <li
                 v-for="item in githubSteps"
-                :key="item.title"
+                :key="item.icon"
                 class="relative gap-x-3.5 gap-y-1 grid grid-flow-col grid-rows-[auto_auto] justify-start pb-5 last:pb-0 after:absolute after:top-9 after:-bottom-px after:left-3.5 after:w-px after:bg-surface-gray-3 last:after:hidden"
               >
                 <span
@@ -385,20 +387,20 @@ onMounted(refresh)
             </ol>
 
             <template v-else>
-              <TextInput v-model="github.username" label="GitHub username" placeholder="octocat" />
+              <TextInput v-model="github.username" :label="t('onboardingChecklist.githubUsername')" placeholder="octocat" />
 
               <TextInput
                 v-model="github.token"
                 class="mt-3.5"
-                label="Personal access token"
+                :label="t('onboardingChecklist.token')"
                 type="password"
                 placeholder="ghp_…"
                 @keydown.enter="submit"
               >
                 <template #description>
-                  Needs the <code>repo</code> scope.
+                  {{ t('onboardingChecklist.scopeHint', { scope: 'repo' }) }}
                   <a :href="github.tokenHelpUrl" target="_blank" rel="noopener" class="underline">
-                    Generate one
+                    {{ t('onboardingChecklist.generateToken') }}
                   </a>
                 </template>
               </TextInput>
@@ -409,7 +411,7 @@ onMounted(refresh)
             <Button
               v-if="github.centralAvailable && !github.connected"
               class="self-start mt-6"
-              :label="useToken ? 'Use Frappe Cloud instead' : 'Use a token instead'"
+              :label="useToken ? t('onboardingChecklist.useCloud') : t('onboardingChecklist.useToken')"
               @click="useToken = !useToken"
             />
           </template>
@@ -421,7 +423,7 @@ onMounted(refresh)
               <TextInput
                 v-if="!site.wildcardDomains.length"
                 v-model="site.name"
-                label="Site name"
+                :label="t('onboardingChecklist.siteName')"
                 placeholder="mysite.localhost"
                 @keydown.enter="submit"
               />
@@ -430,7 +432,7 @@ onMounted(refresh)
                 <TextInput
                   v-model="site.prefix"
                   class="flex-1"
-                  label="Site name"
+                  :label="t('onboardingChecklist.siteName')"
                   placeholder="mysite"
                   @keydown.enter="submit"
                 >
@@ -450,14 +452,14 @@ onMounted(refresh)
 
               <template v-if="site.availableApps.length">
                 <p class="flex justify-between mt-5 mb-1.5 text-ink-gray-6 text-sm">
-                  Apps
-                  <span class="text-ink-gray-5">{{ site.selectedApps.length }} selected</span>
+                  {{ t('onboardingChecklist.apps') }}
+                  <span class="text-ink-gray-5">{{ t('onboardingChecklist.selected', { count: site.selectedApps.length }) }}</span>
                 </p>
 
                 <TextInput
                   v-model="site.appSearch"
                   class="mb-2"
-                  placeholder="Search apps"
+                  :placeholder="t('onboardingChecklist.searchApps')"
                   autocomplete="off"
                 >
                   <template #prefix>
@@ -469,7 +471,7 @@ onMounted(refresh)
                   v-if="!site.filteredApps.length"
                   class="place-items-center grid h-56 text-ink-gray-5 text-p-sm"
                 >
-                  No apps match "{{ site.appSearch }}"
+                  {{ t('onboardingChecklist.noMatch', { query: site.appSearch }) }}
                 </p>
 
                 <div
@@ -502,8 +504,8 @@ onMounted(refresh)
                 v-if="site.registryError && !site.availableApps.length"
                 class="flex justify-between items-center gap-3 mt-5 text-ink-gray-6 text-p-sm"
               >
-                Could not load the app list.
-                <Button label="Retry" @click="site.reloadApps()" />
+                {{ t('onboardingChecklist.appListFailed') }}
+                <Button :label="t('onboardingChecklist.retry')" @click="site.reloadApps()" />
               </div>
 
               <ErrorMessage class="mt-4" :message="site.error" />
@@ -517,22 +519,22 @@ onMounted(refresh)
             class="mr-auto"
             variant="ghost"
             icon-left="lucide-arrow-left"
-            label="Back"
+            :label="t('onboardingChecklist.back')"
             @click="current--"
           />
 
-          <Button v-else class="mr-auto" variant="ghost" label="Finish later" @click="minimize" />
+          <Button v-else class="mr-auto" variant="ghost" :label="t('onboardingChecklist.later')" @click="minimize" />
 
           <Button
             v-if="!currentStep.done && current < steps.length - 1"
             variant="ghost"
-            label="Skip"
+            :label="t('onboardingChecklist.skip')"
             @click="advance"
           />
 
           <Button
             variant="solid"
-            :label="currentStep.done ? 'Next' : currentStep.action"
+            :label="currentStep.done ? t('onboardingChecklist.next') : currentStep.action"
             :loading="currentStep.saving"
             :loading-text="currentStep.savingLabel"
             :disabled="!currentStep.done && !currentStep.canSave"
@@ -550,14 +552,14 @@ onMounted(refresh)
     @dismiss="saveOnboarding('dismissed')"
   >
     <template #title>
-      <button type="button" @click="open()">Get started</button>
+      <button type="button" @click="open()">{{ t('onboardingChecklist.start') }}</button>
     </template>
 
     <template #prefix>
       <CircularProgress :value="progress" class="size-4" />
     </template>
 
-    <template #description>{{ doneCount }} of {{ steps.length }} done</template>
+    <template #description>{{ t('onboardingChecklist.progress', { done: doneCount, total: steps.length }) }}</template>
 
     <template #actions>
       <Button

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import { Alert, Button, Checkbox, Dialog, ErrorMessage, Skeleton } from 'frappe-ui'
 
 import AppIcon from '@/components/apps/AppIcon.vue'
@@ -11,6 +12,7 @@ import { useAppUpdates } from '@/composables/apps/useAppUpdates'
 import { errorMessage } from '@/utils/error'
 import { needsMigrate } from '@/utils/updateFormat'
 
+const { t } = useI18n()
 const open = defineModel<boolean>()
 const route = useRoute()
 const router = useRouter()
@@ -32,9 +34,9 @@ const selected = ref(new Set<string>())
 
 const updateLabel = computed(() => {
   const count = selected.value.size
-  if (!count) return 'Update'
-  if (count === appNames.value.length) return 'Update all'
-  return count === 1 ? 'Update 1 app' : `Update ${count} apps`
+  if (!count) return t('updateAppsDialog.update')
+  if (count === appNames.value.length) return t('updateAppsDialog.all')
+  return count === 1 ? t('updateAppsDialog.one') : t('updateAppsDialog.count', { count })
 })
 const isMigrating = computed(() => needsMigrate(selected.value, updates.value))
 const safeguard = ref(true)
@@ -79,7 +81,7 @@ const runUpdate = async () => {
     open.value = false
     router.push({ name: 'UpdateDetail', params: { operationId: res.operation.id } })
   } catch (e) {
-    error.value = errorMessage(e, 'Failed to start update.')
+    error.value = errorMessage(e, t('updateAppsDialog.failed'))
   } finally {
     updating.value = false
   }
@@ -87,14 +89,14 @@ const runUpdate = async () => {
 </script>
 
 <template>
-  <Dialog v-model="open" title="Update apps" size="md">
+  <Dialog v-model="open" :title="t('updateAppsDialog.title')" size="md">
     <div
       v-if="!checking && !appNames.length"
       class="flex flex-col items-center gap-1 py-8 text-center"
     >
       <span class="mb-3 size-6 text-ink-gray-4 lucide-circle-check" aria-hidden="true" />
-      <p class="text-base-medium text-ink-gray-8">Bench is up to date</p>
-      <p class="text-ink-gray-6 text-p-sm">Every app is on its latest version.</p>
+      <p class="text-base-medium text-ink-gray-8">{{ t('updateAppsDialog.uptodate') }}</p>
+      <p class="text-ink-gray-6 text-p-sm">{{ t('updateAppsDialog.latest') }}</p>
     </div>
 
     <template v-else>
@@ -102,7 +104,7 @@ const runUpdate = async () => {
         v-if="route.name === 'SiteDetail'"
         class="mb-6"
         theme="amber"
-        title="Updates every site on this bench"
+        :title="t('updateAppsDialog.allSites')"
       />
 
       <div class="items-center gap-x-3 grid grid-cols-[auto_auto_1fr_auto_auto] -mt-3 -mb-4">
@@ -115,17 +117,16 @@ const runUpdate = async () => {
             v-else
             :model-value="allSelected"
             :indeterminate="selected.size > 0 && !allSelected"
-            aria-label="Select all"
+            :aria-label="t('updateAppsDialog.selectAll')"
             @update:model-value="toggleAll"
           />
 
           <Skeleton v-if="checking" class="col-span-2 rounded-1 w-24 h-3" />
           <span v-else class="col-span-2 tabular-nums">
-            {{ selected.size }}
-            of {{ appNames.length }} selected
+            {{ t('updateAppsDialog.selected', { count: selected.size, total: appNames.length }) }}
           </span>
 
-          <span class="col-span-2">Version</span>
+          <span class="col-span-2">{{ t('updateAppsDialog.version') }}</span>
         </label>
 
         <div class="items-center grid grid-cols-subgrid col-span-full max-h-80 overflow-y-auto">
@@ -169,10 +170,10 @@ const runUpdate = async () => {
 
     <template #actions>
       <div class="flex items-center gap-2">
-        <Checkbox v-if="isMigrating" v-model="safeguard" label="Backup sites" />
+        <Checkbox v-if="isMigrating" v-model="safeguard" :label="t('updateAppsDialog.backup')" />
 
         <Button class="ml-auto" variant="subtle" @click="open = false">
-          {{ appNames.length || checking ? 'Cancel' : 'Close' }}
+          {{ appNames.length || checking ? t('updateAppsDialog.cancel') : t('updateAppsDialog.close') }}
         </Button>
 
         <Button

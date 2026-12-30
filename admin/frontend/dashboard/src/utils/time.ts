@@ -10,12 +10,12 @@ const UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
 
 const formatter = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' })
 
-export const relativeTime = (value: string | number | Date) => {
+export const relativeTime = (value: string | number | Date, locale?: string) => {
   const seconds = (new Date(value).getTime() - Date.now()) / 1000
   const [unit, size] =
     UNITS.find(([, size]) => Math.abs(seconds) >= size) ?? UNITS[UNITS.length - 1]
 
-  return formatter.format(Math.round(seconds / size), unit)
+  return (locale ? new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }) : formatter).format(Math.round(seconds / size), unit)
 }
 
 /** frappe-ui time axes read a Date or an ISO string, so epoch milliseconds are dropped as rows with no date. */

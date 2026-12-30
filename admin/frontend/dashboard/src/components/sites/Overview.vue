@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Button, Dialog, Skeleton, Tooltip } from 'frappe-ui'
 import { computed, onMounted, reactive, ref, useId } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 import { auditApi } from '@/api/audit'
 import { unwrap } from '@/api/client'
@@ -29,6 +30,8 @@ import { formatBytes } from '@/utils/format'
 import { relativeTime } from '@/utils/time'
 
 const props = defineProps<{ siteName: string }>()
+const { t, locale } = useI18n()
+const localTime = (value: string | number | Date) => relativeTime(value, locale.value)
 
 const emit = defineEmits<{ open: [tab: string] }>()
 
@@ -63,8 +66,8 @@ const siteHistory = ref<SiteHistory | null>(null)
 const lastRun = ref<MigrationSummary | null>(null)
 const sizeHover = ref<number | null>(null)
 
-const hourFormat = new Intl.DateTimeFormat(undefined, { hour: 'numeric' })
-const dayFormat = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' })
+const hourFormat = computed(() => new Intl.DateTimeFormat(locale.value, { hour: 'numeric' }))
+const dayFormat = computed(() => new Intl.DateTimeFormat(locale.value, { month: 'short', day: 'numeric' }))
 
 const sum = (values: number[]) => values.reduce((total, value) => total + value, 0)
 
@@ -73,7 +76,7 @@ const requestTotal = computed(() => sum(requests.value))
 const peak = computed(() => requests.value.indexOf(Math.max(...requests.value)))
 
 const hourLabel = (index: number, length: number) =>
-  hourFormat.format(Date.now() - (length - 1 - index) * 3_600_000)
+  hourFormat.value.format(Date.now() - (length - 1 - index) * 3_600_000)
 
 const uptimeBuckets = computed(() => uptime.value?.buckets ?? [])
 const dips = computed(() =>
@@ -95,13 +98,13 @@ const usage = computed(() => storageUsage(props.siteName))
 const storageParts = computed(() => [
   {
     key: 'database',
-    label: 'DB',
+    label: t('overview.db'),
     icon: 'lucide-database',
     bytes: usage.value?.database_bytes ?? 0,
   },
   {
     key: 'files',
-    label: 'Files',
+    label: t('overview.files'),
     icon: 'lucide-folder',
     bytes: (usage.value?.public_bytes ?? 0) + (usage.value?.private_bytes ?? 0),
   },
@@ -180,7 +183,7 @@ const failedPaths = computed(() => activity.value?.failed_paths ?? [])
 
 const errorLogUrl = computed(() => `${site.value?.url ?? ''}/app/error-log`)
 
-const sizeDay = (day: SiteStorageDay) => dayFormat.format(new Date(`${day.date}T00:00:00`))
+const sizeDay = (day: SiteStorageDay) => dayFormat.value.format(new Date(`${day.date}T00:00:00`))
 
 const toTime = (value: string) => new Date(value.replace(' ', 'T')).getTime()
 
@@ -211,27 +214,27 @@ const lastUpdateLabel = computed(() => {
   const run = lastRun.value
   const info = siteHistory.value
 
-  if (!run) return info?.updated_at ? relativeTime(toTime(info.updated_at)) : '-'
+  if (!run) return info?.updated_at ? localTime(toTime(info.updated_at)) : '-'
 
-  const when = relativeTime(run.finished_at ?? run.started_at ?? run.created_at)
+  const when = localTime(run.finished_at ?? run.started_at ?? run.created_at)
 
-  if (failedRunStates.includes(run.state)) return `Failed · ${when}`
+  if (failedRunStates.includes(run.state)) return t('overview.failedAt', { when })
   if (doneRunStates.includes(run.state)) return when
 
-  return 'Running'
+  return t('benches.running')
 })
 
 const certificate = computed(() => {
   const status = domains.value.find((domain) => domain.is_primary)?.tls_status
 
-  if (!status) return { value: 'None', tone: 'text-ink-gray-5' }
+  if (!status) return { value: t('overview.none'), tone: 'text-ink-gray-5' }
   if (status.state === 'failed' || status.state === 'expired')
-    return { value: status.state === 'failed' ? 'Failed' : 'Expired', tone: 'text-ink-red-6' }
-  if (status.state === 'pending') return { value: 'Pending', tone: 'text-ink-gray-6' }
+    return { value: t(status.state === 'failed' ? 'overview.failed' : 'overview.expired'), tone: 'text-ink-red-6' }
+  if (status.state === 'pending') return { value: t('overview.pending'), tone: 'text-ink-gray-6' }
   if (status.state === 'expiring')
-    return { value: `Expires in ${status.days_left ?? 0} days`, tone: 'text-ink-amber-6' }
+    return { value: t('overview.expires', { days: status.days_left ?? 0 }), tone: 'text-ink-amber-6' }
 
-  return { value: `Valid · ${status.days_left ?? 0} days`, tone: 'text-ink-gray-8' }
+  return { value: t('overview.valid', { days: status.days_left ?? 0 }), tone: 'text-ink-gray-8' }
 })
 
 const siteFacts = computed(() => {
@@ -239,15 +242,15 @@ const siteFacts = computed(() => {
 
   return [
     {
-      label: 'Primary domain',
+      label: 'overview.primaryDomain',
       value: domains.value.find((domain) => domain.is_primary)?.domain ?? '-',
     },
-    { label: 'Frappe version', value: info?.frappe_version.split(' ')[0] || '-' },
-    ...(info ? [{ label: 'Apps', value: '' }] : []),
-    { label: 'Users', value: info ? `${info.users}` : '-' },
-    { label: 'Created', value: info?.created_at ? dayFormat.format(toTime(info.created_at)) : '-' },
-    { label: 'Certificate', value: certificate.value.value, tone: certificate.value.tone },
-    { label: 'Last update', value: lastUpdateLabel.value, tone: lastUpdateTone.value },
+    { label: 'overview.frappeVersion', value: info?.frappe_version.split(' ')[0] || '-' },
+    ...(info ? [{ label: 'sites.apps', value: '' }] : []),
+    { label: 'overview.users', value: info ? `${info.users}` : '-' },
+    { label: 'overview.created', value: info?.created_at ? dayFormat.value.format(toTime(info.created_at)) : '-' },
+    { label: 'overview.certificate', value: certificate.value.value, tone: certificate.value.tone },
+    { label: 'overview.lastUpdate', value: lastUpdateLabel.value, tone: lastUpdateTone.value },
   ]
 })
 
@@ -281,17 +284,17 @@ const uptimePercent = computed(() => {
 })
 
 const uptimeNote = computed(() => {
-  if (uptimeBuckets.value.every((bucket) => bucket.percent === null)) return 'No checks yet'
-  if (!lastDip.value) return 'No downtime'
+  if (uptimeBuckets.value.every((bucket) => bucket.percent === null)) return t('overview.noChecksYet')
+  if (!lastDip.value) return t('overview.noDowntime')
 
-  return `Last downtime ${dayFormat.format(lastDip.value.time)}`
+  return t('overview.lastDowntime', { date: dayFormat.value.format(lastDip.value.time) })
 })
 
 const bucketTip = (bucket: UptimeBucket) =>
-  `${dayFormat.format(bucket.time)} · ${bucket.percent === null ? 'No checks' : `${bucket.percent}%`}`
+  `${dayFormat.value.format(bucket.time)} · ${bucket.percent === null ? t('overview.noChecks') : `${bucket.percent}%`}`
 
 const backupTip = (backup: Backup) =>
-  `${dayFormat.format(new Date(backup.created_at))} · ${backup.is_offsite ? 'Uploaded' : 'Local only'}`
+  `${dayFormat.value.format(new Date(backup.created_at))} · ${t(backup.is_offsite ? 'overview.uploaded' : 'overview.localOnly')}`
 
 const backupTone = (backup?: Backup) => {
   if (!backup) return 'bg-surface-gray-2'
@@ -328,7 +331,7 @@ const load = () => {
   const track = <T>(key: keyof typeof ready, request: Promise<T>, save: (data: T) => void) =>
     unwrap(request)
       .then(save)
-      .catch((caught) => (failures[key] = errorMessage(caught, 'Could not load this.')))
+      .catch((caught) => (failures[key] = errorMessage(caught, t('overview.loadFailed'))))
       .finally(() => (ready[key] = true))
 
   loadStorage().finally(() => (ready.storage = true))
@@ -358,13 +361,13 @@ onMounted(load)
         class="flex flex-col gap-3 px-5 py-4.5 border border-outline-gray-1.5 rounded-6 min-w-0 fade-in-children"
       >
         <span class="flex justify-between text-ink-gray-5 text-sm">
-          Requests
-          <span>24h</span>
+          {{ t('overview.requests') }}
+          <span>{{ t('overview.day24') }}</span>
         </span>
 
         <template v-if="ready.activity">
           <span class="tabular-nums text-ink-gray-9 text-base-medium">
-            {{ requestTotal.toLocaleString() }}
+            {{ requestTotal.toLocaleString(locale) }}
           </span>
 
           <Sparkline
@@ -377,11 +380,11 @@ onMounted(load)
           <span v-else class="mb-3.5 border-outline-gray-3 border-b border-dashed h-3.5" />
 
           <span v-if="requestTotal" class="text-ink-gray-5 text-xs truncate">
-            Peak {{ hourLabel(peak, requests.length) }} ·
+            {{ t('overview.peak', { hour: hourLabel(peak, requests.length) }) }}
             <span class="tabular-nums text-ink-gray-7">{{ requests[peak] }}</span>
           </span>
 
-          <span v-else class="text-ink-gray-5 text-xs">No requests yet</span>
+          <span v-else class="text-ink-gray-5 text-xs">{{ t('overview.noRequests') }}</span>
         </template>
 
         <OverviewSkeleton v-else chart="h-7" />
@@ -391,8 +394,8 @@ onMounted(load)
         class="flex flex-col gap-3 px-5 py-4.5 border border-outline-gray-1.5 rounded-6 min-w-0 fade-in-children"
       >
         <span class="flex justify-between text-ink-gray-5 text-sm">
-          Uptime
-          <span>7d</span>
+          {{ t('sites.uptime') }}
+          <span>{{ t('overview.days7') }}</span>
         </span>
 
         <template v-if="ready.uptime">
@@ -416,13 +419,13 @@ onMounted(load)
         class="flex flex-col gap-3 px-5 py-4.5 border border-outline-gray-1.5 rounded-6 min-w-0 fade-in-children"
       >
         <span class="flex justify-between gap-2 text-ink-gray-5 text-sm">
-          Storage
+          {{ t('sites.storage') }}
           <span v-if="sizeHover !== null" class="tabular-nums truncate">
             {{ sizeDay(history[sizeHover]) }}
             · {{ formatBytes(history[sizeHover].total_bytes) }}
           </span>
 
-          <span v-else-if="collectedAt" class="truncate">{{ relativeTime(collectedAt) }}</span>
+          <span v-else-if="collectedAt" class="truncate">{{ localTime(collectedAt) }}</span>
         </span>
 
         <template v-if="ready.storage">
@@ -434,7 +437,7 @@ onMounted(load)
             <span
               v-if="growth"
               class="flex items-center gap-1 tabular-nums text-ink-gray-5 text-2xs"
-              :title="history.length ? `Since ${sizeDay(history[0])}` : ''"
+              :title="history.length ? t('overview.since', { date: sizeDay(history[0]) }) : ''"
             >
               <span
                 class="size-3"
@@ -448,7 +451,7 @@ onMounted(load)
             v-if="history.length > 1"
             class="relative w-full h-7"
             role="img"
-            aria-label="Site size over the last 30 days"
+            :aria-label="t('overview.sizeLabel')"
             @mousemove="scrubSize"
             @mouseleave="sizeHover = null"
           >
@@ -502,22 +505,22 @@ onMounted(load)
         class="flex flex-col gap-3 px-5 py-4.5 border border-outline-gray-1.5 rounded-6 min-w-0 fade-in-children"
       >
         <span class="flex justify-between text-ink-gray-5 text-sm">
-          Last backup
+          {{ t('overview.lastBackup') }}
           <span class="truncate">
-            {{ schedule?.schedule ? cronToLabel(schedule.schedule) : 'Not scheduled' }}
+            {{ schedule?.schedule ? cronToLabel(schedule.schedule) : t('overview.notScheduled') }}
           </span>
         </span>
 
         <template v-if="ready.backups && ready.schedule">
           <span class="text-ink-gray-9 text-base-medium truncate">
-            {{ lastBackup ? relativeTime(lastBackup.created_at) : 'Never' }}
+            {{ lastBackup ? localTime(lastBackup.created_at) : t('overview.never') }}
           </span>
 
           <div class="flex items-center gap-1 h-7">
             <Tooltip
               v-for="slot in backupDays"
               :key="slot.day"
-              :text="slot.backup ? backupTip(slot.backup) : `${dayFormat.format(new Date(slot.day))} · No backup`"
+              :text="slot.backup ? backupTip(slot.backup) : `${dayFormat.format(new Date(slot.day))} · ${t('overview.noBackup')}`"
             >
               <span class="flex-1 rounded-[1.5px] h-5" :class="backupTone(slot.backup)" />
             </Tooltip>
@@ -527,14 +530,14 @@ onMounted(load)
             <span
               class="flex items-center gap-1.5 before:bg-surface-green-5 dark:before:bg-surface-green-4 before:rounded-full before:size-2"
             >
-              Offsite
+              {{ t('overview.offsite') }}
               <span class="tabular-nums text-ink-gray-7">{{ formatBytes(offsiteBytes) }}</span>
             </span>
 
             <span
               class="flex items-center gap-1.5 before:bg-surface-gray-6 dark:before:bg-surface-gray-5 before:rounded-full before:size-2"
             >
-              Local
+              {{ t('overview.local') }}
               <span class="tabular-nums text-ink-gray-7">{{ formatBytes(localBytes) }}</span>
             </span>
           </span>
@@ -552,15 +555,15 @@ onMounted(load)
       >
         <section class="flex flex-col gap-3 px-5 py-4.5 min-w-0 fade-in-children">
           <span class="flex items-center gap-2 h-5 text-ink-gray-5 text-sm">
-            <span class="text-base-medium text-ink-gray-8">Errors</span>
-            · 24h
+            <span class="text-base-medium text-ink-gray-8">{{ t('overview.errors') }}</span>
+            · {{ t('overview.day24') }}
 
             <Button
               v-if="errorTotal"
               class="-mr-1.5 ml-auto"
               size="xs"
               variant="ghost"
-              label="View all"
+              :label="t('overview.viewAll')"
               icon-right="lucide-arrow-right"
               @click="showFailedRequests = true"
             />
@@ -570,9 +573,9 @@ onMounted(load)
             <template v-if="errorTotal">
               <span class="flex items-baseline gap-2 text-ink-gray-5 text-sm">
                 <span class="tabular-nums text-ink-red-6 text-sm-medium">
-                  {{ errorTotal.toLocaleString() }}
+                  {{ errorTotal.toLocaleString(locale) }}
                 </span>
-                failed requests
+                {{ t('overview.failedRequests') }}
               </span>
 
               <Sparkline
@@ -582,12 +585,12 @@ onMounted(load)
               />
 
               <span v-if="errorTotal" class="text-ink-gray-5 text-xs">
-                Most at {{ hourLabel(worstHour, errors.length) }} ·
-                <span class="tabular-nums text-ink-gray-7">{{ errors[worstHour] }} errors</span>
+                {{ t('overview.mostAt', { hour: hourLabel(worstHour, errors.length) }) }}
+                <span class="tabular-nums text-ink-gray-7">{{ t('overview.errorsCount', { count: errors[worstHour] }) }}</span>
               </span>
             </template>
 
-            <OverviewEmpty v-else icon="lucide-circle-check" text="No failed requests" />
+            <OverviewEmpty v-else icon="lucide-circle-check" :text="t('overview.noFailedRequests')" />
           </template>
 
           <OverviewSkeleton v-else chart="h-20" />
@@ -595,18 +598,18 @@ onMounted(load)
 
         <section class="flex flex-col gap-3 px-5 py-4.5 min-w-0 fade-in-children">
           <span class="flex justify-between items-center h-5 text-base-medium text-ink-gray-8">
-            Page speed
-            <span class="text-ink-gray-5 text-sm">24h</span>
+            {{ t('overview.pageSpeed') }}
+            <span class="text-ink-gray-5 text-sm">{{ t('overview.day24') }}</span>
           </span>
 
           <template v-if="ready.activity">
             <template v-if="responsePeak">
               <span class="flex items-baseline gap-2 text-ink-gray-5 text-sm">
                 <span class="tabular-nums text-ink-gray-9 text-base-medium">
-                  {{ responseAverage.toLocaleString() }}
+                  {{ responseAverage.toLocaleString(locale) }}
                   ms
                 </span>
-                average wait per request{{ slowHours ? ` · ${slowHours} slow hours` : '' }}
+                {{ t('overview.averageWait') }}{{ slowHours ? ` · ${t('overview.slowHours', { count: slowHours })}` : '' }}
               </span>
 
               <div class="relative flex justify-around items-end h-16">
@@ -633,11 +636,11 @@ onMounted(load)
 
               <span class="flex justify-between text-ink-gray-5 text-xs">
                 {{ hourLabel(0, responseTimes.length) }}
-                <span>Now</span>
+                <span>{{ t('overview.now') }}</span>
               </span>
             </template>
 
-            <OverviewEmpty v-else icon="lucide-gauge" text="No requests yet" />
+            <OverviewEmpty v-else icon="lucide-gauge" :text="t('overview.noRequests')" />
           </template>
 
           <OverviewSkeleton v-else chart="h-16" />
@@ -645,15 +648,15 @@ onMounted(load)
 
         <section class="flex flex-col px-5 py-4.5 min-w-0 fade-in-children">
           <span class="flex items-center gap-2 h-5 text-ink-gray-5 text-sm">
-            <span class="text-base-medium text-ink-gray-8">Background jobs</span>
-            · 24h
+            <span class="text-base-medium text-ink-gray-8">{{ t('overview.backgroundJobs') }}</span>
+            · {{ t('overview.day24') }}
 
             <Button
               v-if="allFailedJobs.length"
               class="-mr-1.5 ml-auto"
               size="xs"
               variant="ghost"
-              label="View all"
+              :label="t('overview.viewAll')"
               icon-right="lucide-arrow-right"
               @click="showFailedJobs = true"
             />
@@ -688,17 +691,17 @@ onMounted(load)
                 <span class="flex flex-col gap-1 whitespace-nowrap">
                   <span class="tabular-nums text-ink-red-6 text-base-medium">
                     {{ failedRunTotal }}
-                    failed
+                    {{ t('overview.failedLower') }}
                   </span>
 
                   <span class="text-ink-gray-5 text-sm">
-                    of {{ jobRunTotal.toLocaleString() }} runs
+                    {{ t('overview.runs', { count: jobRunTotal.toLocaleString(locale) }) }}
                   </span>
                 </span>
               </div>
 
               <div class="flex flex-col flex-1 pl-5 border-outline-gray-2 border-l border-dashed min-w-0">
-                <span class="flex items-center h-7 text-ink-gray-5 text-sm">Failed jobs</span>
+                <span class="flex items-center h-7 text-ink-gray-5 text-sm">{{ t('overview.failedJobs') }}</span>
 
                 <span
                   v-for="row in failedJobs"
@@ -718,12 +721,12 @@ onMounted(load)
                   v-if="!failedJobs.length"
                   class="flex items-center h-7 text-ink-gray-5 text-sm"
                 >
-                  No failures
+                  {{ t('overview.noFailures') }}
                 </span>
               </div>
             </div>
 
-            <OverviewEmpty v-else class="mt-3" icon="lucide-cog" text="No jobs ran" />
+            <OverviewEmpty v-else class="mt-3" icon="lucide-cog" :text="t('overview.noJobs')" />
           </template>
 
           <OverviewSkeleton v-else :rows="3" />
@@ -731,8 +734,8 @@ onMounted(load)
 
         <section class="flex flex-col px-5 py-4.5 min-w-0 fade-in-children">
           <span class="flex justify-between items-center mb-3 h-5 text-base-medium text-ink-gray-8">
-            Slowest jobs
-            <span class="text-ink-gray-5 text-sm">24h</span>
+            {{ t('overview.slowestJobs') }}
+            <span class="text-ink-gray-5 text-sm">{{ t('overview.day24') }}</span>
           </span>
 
           <template v-if="ready.activity">
@@ -750,7 +753,7 @@ onMounted(load)
               </span>
             </span>
 
-            <OverviewEmpty v-if="!slowJobs.length" icon="lucide-timer" text="No jobs ran" />
+            <OverviewEmpty v-if="!slowJobs.length" icon="lucide-timer" :text="t('overview.noJobs')" />
           </template>
 
           <OverviewSkeleton v-else :rows="3" />
@@ -758,8 +761,8 @@ onMounted(load)
 
         <section class="flex flex-col px-5 py-4.5 min-w-0 fade-in-children">
           <span class="flex justify-between items-center mb-3 h-5 text-base-medium text-ink-gray-8">
-            Top requests
-            <span class="text-ink-gray-5 text-sm">24h</span>
+            {{ t('overview.topRequests') }}
+            <span class="text-ink-gray-5 text-sm">{{ t('overview.day24') }}</span>
           </span>
 
           <template v-if="ready.activity">
@@ -773,14 +776,14 @@ onMounted(load)
               </span>
 
               <span class="tabular-nums text-ink-gray-7 text-sm">
-                {{ row.value.toLocaleString() }}
+                {{ row.value.toLocaleString(locale) }}
               </span>
             </span>
 
             <OverviewEmpty
               v-if="!topPaths.length"
               icon="lucide-chart-no-axes-column"
-              text="No requests yet"
+              :text="t('overview.noRequests')"
             />
           </template>
 
@@ -789,8 +792,8 @@ onMounted(load)
 
         <section class="flex flex-col px-5 py-4.5 min-w-0 fade-in-children">
           <span class="flex justify-between items-center mb-3 h-5 text-base-medium text-ink-gray-8">
-            Slowest requests
-            <span class="text-ink-gray-5 text-sm">24h</span>
+            {{ t('overview.slowestRequests') }}
+            <span class="text-ink-gray-5 text-sm">{{ t('overview.day24') }}</span>
           </span>
 
           <template v-if="ready.activity">
@@ -808,7 +811,7 @@ onMounted(load)
               </span>
             </span>
 
-            <OverviewEmpty v-if="!slowest.length" icon="lucide-timer" text="No requests yet" />
+            <OverviewEmpty v-if="!slowest.length" icon="lucide-timer" :text="t('overview.noRequests')" />
           </template>
 
           <OverviewSkeleton v-else :rows="3" />
@@ -820,7 +823,7 @@ onMounted(load)
       >
         <section class="flex flex-col fade-in-children">
           <span class="flex items-center h-5 text-base-medium text-ink-gray-8">
-            Site information
+            {{ t('overview.information') }}
           </span>
 
           <template v-if="ready.info && ready.domains && ready.lastRun">
@@ -830,9 +833,9 @@ onMounted(load)
                 :key="fact.label"
                 class="flex justify-between items-center gap-4 h-9 text-base"
               >
-                <dt class="shrink-0 text-ink-gray-6">{{ fact.label }}</dt>
+                <dt class="shrink-0 text-ink-gray-6">{{ t(fact.label) }}</dt>
 
-                <dd v-if="fact.label === 'Apps'" class="flex items-center gap-1">
+                <dd v-if="fact.label === 'sites.apps'" class="flex items-center gap-1">
                   <AppIcon
                     v-for="app in siteHistory?.apps.slice(0, 6) ?? []"
                     :key="app.app"
@@ -842,7 +845,7 @@ onMounted(load)
                   />
                 </dd>
 
-                <dd v-else-if="fact.label === 'Last update' && lastRun">
+                <dd v-else-if="fact.label === 'overview.lastUpdate' && lastRun">
                   <RouterLink
                     :to="{ name: 'UpdateDetail', params: { operationId: lastRun.id } }"
                     class="flex items-center gap-1.5 tabular-nums hover:underline"
@@ -875,13 +878,13 @@ onMounted(load)
 
         <section class="flex flex-col fade-in-children">
           <span class="flex justify-between items-center h-5 text-base-medium text-ink-gray-8">
-            Recent
+            {{ t('overview.recent') }}
 
             <Button
               class="-mr-1.5"
               size="xs"
               variant="ghost"
-              label="All activity"
+              :label="t('overview.allActivity')"
               icon-right="lucide-arrow-right"
               @click="emit('open', 'activity')"
             />
@@ -904,13 +907,13 @@ onMounted(load)
                 </span>
 
                 <span class="ml-auto tabular-nums text-ink-gray-5 text-sm shrink-0">
-                  {{ relativeTime(entry.logged_at) }}
+                  {{ localTime(entry.logged_at) }}
                 </span>
               </li>
             </ul>
 
             <span v-if="!recentRows.length" class="flex items-center h-9 text-ink-gray-5 text-sm">
-              Nothing yet
+              {{ t('overview.nothing') }}
             </span>
           </template>
 
@@ -919,7 +922,7 @@ onMounted(load)
       </aside>
     </div>
 
-    <Dialog v-model="showFailedRequests" title="Failed requests · 24h" size="xl">
+    <Dialog v-model="showFailedRequests" :title="t('overview.failedRequestsTitle')" size="xl">
       <ul class="flex flex-col divide-y divide-outline-gray-1">
         <li
           v-for="row in failedPaths"
@@ -932,13 +935,13 @@ onMounted(load)
       </ul>
 
       <div class="flex justify-between items-center gap-4 mt-4 text-ink-gray-5 text-sm">
-        Tracebacks are in the site's Error Log.
+        {{ t('overview.tracebacks') }}
 
-        <Button label="Open Error Log" icon-right="lucide-arrow-up-right" :href="errorLogUrl" />
+        <Button :label="t('overview.openErrorLog')" icon-right="lucide-arrow-up-right" :href="errorLogUrl" />
       </div>
     </Dialog>
 
-    <Dialog v-model="showFailedJobs" title="Failed jobs · 24h" size="xl">
+    <Dialog v-model="showFailedJobs" :title="t('overview.failedJobsTitle')" size="xl">
       <ul class="flex flex-col divide-y divide-outline-gray-1">
         <li
           v-for="row in allFailedJobs"
@@ -950,7 +953,7 @@ onMounted(load)
           </span>
 
           <span class="text-ink-gray-5 text-sm">
-            {{ relativeTime(toTime(row.last_failed_at)) }}
+            {{ localTime(toTime(row.last_failed_at)) }}
           </span>
 
           <span class="tabular-nums text-ink-red-6">{{ row.count }}×</span>

@@ -3,6 +3,7 @@ import test from 'node:test'
 import { i18n, resolveLocale } from '../i18n/index.ts'
 import { messages } from '../i18n/messages.ts'
 import { navigationLabel } from '../i18n/navigation.ts'
+import { relativeTime } from './time.ts'
 import { filterIndex } from '../components/search/utils.ts'
 
 test('honors explicit language and defaults to browser preference or English', () => {
@@ -95,4 +96,14 @@ test('new bench provisioning messages preserve DNS and elapsed-time values', () 
   assert.equal(i18n.global.t('newBench.opensWhenReady', { elapsed: '1:05' }), '1:05 · 就绪后自动打开')
   assert.match(i18n.global.t('newBench.dnsRecord'), /DNS A 记录/)
   i18n.global.locale.value = 'en'
+})
+
+test('site overview translates certificate status, counts and relative times', () => {
+  assert.deepEqual(Object.keys(messages.en.overview), Object.keys(messages['zh-CN'].overview))
+  i18n.global.locale.value = 'zh-CN'
+  assert.equal(i18n.global.t('overview.expires', { days: 14 }), '14 天后到期')
+  assert.equal(i18n.global.t('overview.runs', { count: '1,234' }), '共 1,234 次运行')
+  assert.equal(relativeTime(Date.now(), 'zh-CN'), '现在')
+  i18n.global.locale.value = 'en'
+  assert.equal(relativeTime(Date.now(), 'en'), 'now')
 })

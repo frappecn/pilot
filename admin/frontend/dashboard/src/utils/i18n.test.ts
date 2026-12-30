@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import { i18n, resolveLocale } from '../i18n/index.ts'
 import { messages } from '../i18n/messages.ts'
 import { messages as editorMessages } from '../../../editor/src/i18n/messages.ts'
+import { translateMessage, zhCN } from '../../../in-app-embed/src/cloud-settings/catalog.ts'
 import { localeStorageKey } from '../../../src/locale.ts'
 import { navigationLabel } from '../i18n/navigation.ts'
 import { relativeTime } from './time.ts'
@@ -43,6 +44,16 @@ test('editor Git action warnings retain raw branch, file and remote error values
   assert.match(zh.diskConflict.replace('{name}', 'app.py'), /app\.py.*其他进程修改/)
   assert.match(zh.discardGit.replace('{name}', 'app.py'), /放弃.*app\.py/)
   assert.equal(zh.override, '覆盖')
+})
+
+test('cloud fallback translation respects host catalogs, English and placeholders', () => {
+  assert.equal(translateMessage('Cloud Settings', [], 'zh-CN', { 'Cloud Settings': '宿主翻译' }), '宿主翻译')
+  assert.equal(translateMessage('Cloud Settings', [], 'zh-CN', {}), '云设置')
+  assert.equal(translateMessage('Cloud Settings', [], 'en'), 'Cloud Settings')
+  assert.equal(translateMessage("Couldn't finish: {0}.", ['migrate'], 'zh-CN'), '未能完成：migrate。')
+  assert.equal(translateMessage('Unknown {0}', ['site.test'], 'zh-CN'), 'Unknown site.test')
+  assert.match(zhCN['Cancel your plan and delete this site. You confirm it in Frappe Cloud.'], /取消套餐并删除.*Frappe Cloud.*确认/)
+  assert.match(zhCN["You don't have permission to do this."], /没有.*权限/)
 })
 
 test('login translations have matching keys and switch without reloading', () => {

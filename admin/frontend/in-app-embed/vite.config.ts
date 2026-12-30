@@ -68,7 +68,7 @@ export default defineConfig(({ mode }) => ({
 
   server: {
     host: "::",
-    fs: { allow: [".", "../cloud-sdk", "../../backend/static/in-app-embed"] },
+    fs: { allow: [".", "../cloud-sdk", "../src", "../../backend/static/in-app-embed"] },
     warmup: { clientFiles: ["./src/cloud-settings/index.ts"] },
   },
 

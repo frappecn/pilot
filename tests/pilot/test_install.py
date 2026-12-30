@@ -626,39 +626,57 @@ create_bench_user frappe
         )
 
 
-FEED = """<feed xmlns="http://www.w3.org/2005/Atom">
-  <link type="text/html" rel="alternate" href="https://github.com/frappe/pilot/releases"/>
-  <entry><link rel="alternate" type="text/html" href="https://github.com/frappe/pilot/releases/tag/v0.0.103-pre-alpha"/></entry>
-  <entry><link rel="alternate" type="text/html" href="https://github.com/frappe/pilot/releases/tag/v0.0.102-pre-alpha"/></entry>
-</feed>"""
+CNB_LATEST_HEADERS = """HTTP/1.1 307 Temporary Redirect
+Location: /frappe/pilot/-/releases/tag/v0.0.103-pre-alpha
+
+"""
 
 
 @pytest.mark.parametrize(
     ("version", "tag"),
     [("", "v0.0.103-pre-alpha"), ("v0.0.87", "v0.0.87")],
 )
-def test_the_release_asset_comes_from_the_feed_or_the_pinned_version(
+def test_the_release_asset_comes_from_the_cnb_redirect_or_the_pinned_version(
     version: str, tag: str, tmp_path: Path
 ) -> None:
-    feed = tmp_path / "releases.atom"
-    feed.write_text(FEED)
+    headers = tmp_path / "release-headers"
+    headers.write_text(CNB_LATEST_HEADERS)
     result = run_installer_functions(
-        f'curl() {{ echo "$*" >> {tmp_path}/curl.log; cat {feed}; }}\nPILOT_VERSION="{version}"\nrelease_asset_url',
+        f'curl() {{ echo "$*" >> {tmp_path}/curl.log; cat {headers}; }}\nPILOT_VERSION="{version}"\nrelease_asset_url',
         tmp_path,
     )
 
     assert result.returncode == 0, result.stderr
-    assert result.stdout.strip() == f"https://github.com/frappe/pilot/releases/download/{tag}/pilot.tar.gz"
+    assert result.stdout.strip() == f"https://cnb.cool/frappe/pilot/-/releases/download/{tag}/pilot.tar.gz"
     calls = (tmp_path / "curl.log").read_text() if (tmp_path / "curl.log").exists() else ""
-    assert ("https://github.com/frappe/pilot/releases.atom" in calls) is not bool(version)
+    assert ("https://cnb.cool/frappe/pilot/-/releases/latest" in calls) is not bool(version)
 
 
-def test_an_unreadable_feed_finds_no_release(tmp_path: Path) -> None:
+def test_no_published_release_falls_back_to_devcn_source(tmp_path: Path) -> None:
+    result = run_installer_functions(
+        'curl() { printf "HTTP/1.1 307 Temporary Redirect\nLocation: /frappe/pilot/-/releases\n"; }\n'
+        'fetch_source() { printf "source:%s:%s:%s\n" "$REPO_URL" "$BRANCH_NAME" "$DEV_MODE"; }\n'
+        'PILOT_VERSION=""\nDEV_MODE=""\nfetch_pilot',
+        tmp_path,
+    )
+    assert result.returncode == 0, result.stderr
+    assert "source:https://cnb.cool/frappe/pilot:devcn:1" in result.stdout
+
+
+def test_an_unreadable_redirect_finds_no_release(tmp_path: Path) -> None:
     result = run_installer_functions('curl() { return 22; }\nPILOT_VERSION=""\nrelease_asset_url', tmp_path)
-
     assert result.returncode != 0
     assert result.stdout == ""
 
+
+def test_a_pinned_missing_release_does_not_install_a_different_branch(tmp_path: Path) -> None:
+    result = run_installer_functions(
+        'curl() { return 22; }\nfetch_source() { echo unexpected; }\n'
+        'PILOT_VERSION="v0.0.87"\nDEV_MODE=""\nfetch_pilot',
+        tmp_path,
+    )
+    assert result.returncode != 0
+    assert "unexpected" not in result.stdout
 
 _FAKE_SUDO = """
 is_root() { return 1; }

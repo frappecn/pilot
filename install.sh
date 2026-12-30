@@ -9,19 +9,20 @@ set -e
 # As that user it installs Pilot itself, needing no privileges at all.
 
 # ── configuration ─────────────────────────────────────────────────────────────
-# All three point at the same GitHub repo; override PILOT_GITHUB_SLUG to install
-# from a fork (releases + self-reference URL follow it).
-GITHUB_SLUG="${PILOT_GITHUB_SLUG:-frappe/pilot}"
-INSTALL_URL="https://raw.githubusercontent.com/$GITHUB_SLUG/develop/install.sh"
-REPO_URL="${PILOT_REPO_URL:-https://github.com/$GITHUB_SLUG}"
-BRANCH_NAME="${PILOT_BRANCH:-develop}"
+# CNB is the default source for the Chinese fork. Clone, raw installer and
+# release assets use the same repository; a local checkout may override Git.
+CNB_REPO="${PILOT_CNB_REPO:-https://cnb.cool/frappe/pilot}"
+CNB_REPO="${CNB_REPO%/}"
+REPO_URL="${PILOT_REPO_URL:-$CNB_REPO}"
+BRANCH_NAME="${PILOT_BRANCH:-devcn}"
+INSTALL_URL="${PILOT_INSTALL_URL:-$CNB_REPO/-/git/raw/$BRANCH_NAME/install.sh}"
 PILOT_DIR="$HOME/pilot"
 BENCH_USER="${BENCH_USER:-frappe}"
 # Answers sudo for an unattended run, which `curl | sh` cannot prompt for. Set it
 # in the environment: an argument would expose the password to every local `ps`.
 SUDO_PASS="${SUDO_PASS:-}"
-# The default install pulls a prebuilt release tarball; --dev clones develop and
-# compiles the admin frontend from source.
+# Prefer a published CNB release; --dev or no published release clones devcn.
+# The admin frontend is built from source when needed.
 DEV_MODE="${PILOT_DEV:-}"
 # --ci skips everything a test bench with an external database does not need:
 # the database servers (use a container instead), production traffic serving,
@@ -845,7 +846,7 @@ prepare_host() {
     echo " the installer again:"
     echo ""
     echo "   su - $BENCH_USER"
-    echo "   curl -fsSL $INSTALL_URL | ${PILOT_VERSION:+PILOT_VERSION=$PILOT_VERSION }bash"
+    echo "   curl -fsSL $INSTALL_URL | PILOT_CNB_REPO=$CNB_REPO PILOT_BRANCH=$BRANCH_NAME ${PILOT_VERSION:+PILOT_VERSION=$PILOT_VERSION }sh -s --${DEV_MODE:+ --dev}${CI_MODE:+ --ci}"
     echo "========================================================================"
 }
 
@@ -868,46 +869,65 @@ require_linger() {
     exit 1
 }
 
-# The releases feed lists prereleases, newest first, and is not under the GitHub API rate limit.
+# CNB's public latest-release web route redirects to the tag. Unlike the
+# authenticated REST API, this lookup does not require a personal access token.
 latest_release_tag() {
-    curl -fsSL --proto '=https' --tlsv1.2 "https://github.com/$GITHUB_SLUG/releases.atom" \
-        | grep -o 'releases/tag/[^"]*' | sed -n '1s|.*/||p'
+    headers=$(curl -fsSI --proto '=https' --tlsv1.2 "$CNB_REPO/-/releases/latest") || return 1
+    tag=$(printf '%s\n' "$headers" | tr -d '\r' | sed -n 's#^[Ll]ocation: .*-/releases/tag/##p' | head -n 1)
+    [ -n "$tag" ] && printf '%s\n' "$tag"
 }
 
 release_asset_url() {
     tag="${PILOT_VERSION:-$(latest_release_tag)}"
-    [ -n "$tag" ] && echo "https://github.com/$GITHUB_SLUG/releases/download/$tag/pilot.tar.gz"
+    [ -n "$tag" ] && echo "$CNB_REPO/-/releases/download/$tag/pilot.tar.gz"
 }
 
-# The release tarball ships the compiled admin frontend and a VERSION file;
-# --dev clones the source so contributors build the frontend locally.
+fetch_source() {
+    if [ -d "$PILOT_DIR/.git" ]; then
+        current_branch=$(git -C "$PILOT_DIR" branch --show-current)
+        if [ "$current_branch" != "$BRANCH_NAME" ]; then
+            echo "Pilot is on '$current_branch', not '$BRANCH_NAME'. Switch branches explicitly before updating." >&2
+            return 1
+        fi
+        echo "Updating pilot ($BRANCH_NAME branch) from $REPO_URL..."
+        git -C "$PILOT_DIR" pull --ff-only "$REPO_URL" "$BRANCH_NAME"
+    else
+        echo "Cloning pilot ($BRANCH_NAME branch)..."
+        git clone -b "$BRANCH_NAME" "$REPO_URL" "$PILOT_DIR"
+    fi
+}
+
+# The release tarball ships the compiled admin frontend and a VERSION file.
+# A CNB mirror without releases remains installable from its configured branch.
 fetch_pilot() {
     if [ -n "$DEV_MODE" ]; then
-        if [ -d "$PILOT_DIR/.git" ]; then
-            echo "Updating pilot (dev)..."
-            git -C "$PILOT_DIR" pull
-        else
-            echo "Cloning pilot ($BRANCH_NAME branch)..."
-            git clone -b "$BRANCH_NAME" "$REPO_URL" "$PILOT_DIR"
-        fi
+        fetch_source
         return
     fi
 
     echo "Fetching pilot ${PILOT_VERSION:-(latest release)}..."
     asset_url=$(release_asset_url) || true
     if [ -z "$asset_url" ]; then
-        echo "Could not find the latest Pilot release." >&2
-        echo "Install a development checkout instead with: $INSTALL_URL --dev" >&2
-        exit 1
+        if [ -n "$PILOT_VERSION" ]; then
+            echo "Could not resolve Pilot release '$PILOT_VERSION'." >&2
+            exit 1
+        fi
+        echo "No published CNB release found; installing from $BRANCH_NAME."
+        DEV_MODE=1
+        fetch_source
+        return
     fi
     tmp="$(mktemp)"
-    curl -fsSL --proto '=https' --tlsv1.2 "$asset_url" -o "$tmp"
+    if ! curl -fsSL --proto '=https' --tlsv1.2 "$asset_url" -o "$tmp"; then
+        rm -f "$tmp"
+        echo "Could not download Pilot release from $asset_url." >&2
+        exit 1
+    fi
     # tar only writes archived paths, so an existing benches/ is left intact.
     mkdir -p "$PILOT_DIR"
     tar -xzf "$tmp" -C "$PILOT_DIR"
     rm -f "$tmp"
 }
-
 ensure_uv() {
     command -v uv >/dev/null 2>&1 && return 0
     echo "Installing uv..."

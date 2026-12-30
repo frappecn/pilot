@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readFileSync } from 'node:fs'
+import { readdirSync } from 'node:fs'
 import { i18n, resolveLocale } from '../i18n/index.ts'
 import { messages } from '../i18n/messages.ts'
 import { messages as editorMessages } from '../../../editor/src/i18n/messages.ts'
@@ -72,6 +73,30 @@ test('cloud marketplace distinguishes disabling from destructive uninstall', () 
   assert.match(translate('Everything {0} stores on this site is deleted. Back the site up first if you need the data.'), /所有数据.*删除.*先备份/)
   assert.match(zhCN['Your site is read-only until the update finishes.'], /更新完成之前.*只读/)
   assert.equal(translateMessage('Needs Version {0}', ['15.1'], 'zh-CN'), '需要版本 15.1')
+})
+
+test('cloud billing translations retain payment amounts, refund, automatic debit and permanent disk risk', () => {
+  assert.match(translateMessage('Your next payment of {0} is charged to it automatically.', ['USD 25'], 'zh-CN'), /USD 25.*自动.*扣除/)
+  assert.match(translateMessage('Razorpay shows a high limit. We charge only your monthly bill and refund the {0} setup payment.', ['₹1'], 'zh-CN'), /仅收取.*每月账单.*退还 ₹1/)
+  assert.match(zhCN['You can switch back later, but the disk stays at the larger size.'], /切回.*磁盘.*保持较大/)
+  assert.match(translateMessage('Your site goes offline for a few minutes while it moves to {0}. A progress page brings you back when it is ready.', ['Pro'], 'zh-CN'), /Pro.*离线几分钟/)
+  assert.match(translateMessage('Your site on Frappe Cloud is stopped. Upgrade before {0} to keep it and its data.', ['2027-01-15'], 'zh-CN'), /2027-01-15.*保留站点及其数据/)
+})
+
+test('cloud catalog covers static translation messages and retains numbered placeholders', () => {
+  const root = new URL('../../../in-app-embed/src/cloud-settings/', import.meta.url)
+  const raw = new Set(['Frappe', 'Frappe Cloud', 'GitHub', 'GSTIN', 'HTTPS', 'UPI', 'Visa, Mastercard, RuPay, Amex'])
+  for (const file of readdirSync(root, { recursive: true, encoding: 'utf8' })) {
+    if (!/\.(vue|ts)$/.test(file)) continue
+    const source = readFileSync(new URL(file.replaceAll('\\', '/'), root), 'utf8')
+    for (const match of source.matchAll(/__\(\s*(["'`])((?:\\.|(?!\1)[\s\S])*?)\1/g)) {
+      assert.ok(raw.has(match[2]) || Object.hasOwn(zhCN, match[2]), `Missing cloud translation: ${match[2]}`)
+    }
+  }
+  for (const [english, chinese] of Object.entries(zhCN)) {
+    const placeholders = (value: string) => [...value.matchAll(/\{\d+\}/g)].map(match => match[0]).sort()
+    assert.deepEqual(placeholders(chinese), placeholders(english), english)
+  }
 })
 
 test('login translations have matching keys and switch without reloading', () => {

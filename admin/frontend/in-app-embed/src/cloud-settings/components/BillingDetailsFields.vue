@@ -146,7 +146,7 @@ defineExpose({ save })
         <TextInput
           v-model="form.gstin"
           :label="__('GSTIN')"
-          :placeholder="__('27AAPFU0939F1ZV')"
+          placeholder="27AAPFU0939F1ZV"
           :error="errors.gstin"
           maxlength="15"
           autocapitalize="characters"

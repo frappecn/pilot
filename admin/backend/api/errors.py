@@ -54,6 +54,8 @@ def install_api_error_handlers(app) -> None:
 
 def _handle_api_problem(error: ApiProblem):
     """Answer an API problem with its error response."""
+    if error.code == "malformed_request" and error.message == "Expected a JSON object.":
+        return localized_error_response(error.code, error.message, error.status, error.details)
     return error_response(error.code, error.message, error.status, error.details)
 
 

@@ -27,5 +27,14 @@ class TranslationTests(unittest.TestCase):
                          "A device named 'Admin' is already enrolled.")
 
 
+    def test_setup_messages_preserve_identifiers_and_limits(self):
+        self.assertEqual(translate("db_type must be 'mariadb' or 'postgres'", "zh-CN"),
+                         "db_type 必须为 'mariadb' 或 'postgres'")
+        self.assertIn("Idempotency-Key", translate("Idempotency-Key is required.", "zh-CN"))
+        self.assertIn("65535", translate("port must be an integer between 1 and 65535.", "zh-CN"))
+        self.assertIn("git@host:path", translate("Repository URL must be a valid git URL (https://, git@host:path, or a local path).", "zh-CN"))
+        self.assertEqual(translate("Task not found: wizard-123", "zh-CN"), "Task not found: wizard-123")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -5,7 +5,7 @@ from pathlib import Path
 from quart import Blueprint, current_app, jsonify
 
 from admin.backend.api.requests import ApiRequest
-from admin.backend.api.responses import accepted_task_response, error_response, no_content_response
+from admin.backend.api.responses import accepted_task_response, error_response, localized_error_response, no_content_response
 from admin.backend.api.v1.setup.config import (
     apply_existing_local_database,
     read_defaults,
@@ -58,7 +58,7 @@ def update_configuration():
     bench_root = ApiRequest.get_bench_root()
     data = ApiRequest.get_json_body()
     if error := validate_settable_keys(data):
-        return error_response("invalid_setup_configuration", error, 422)
+        return localized_error_response("invalid_setup_configuration", error, 422)
 
     with exclusive_file_lock(bench_root / ".setup-configuration"):
         return _update_configuration(bench_root, data)
@@ -69,7 +69,7 @@ def _update_configuration(bench_root: Path, data: dict):
     try:
         current = BenchConfig.read_flat(bench_root)
     except Exception:
-        return error_response(
+        return localized_error_response(
             "configuration_unavailable",
             "Setup configuration is unavailable.",
             503,
@@ -79,7 +79,7 @@ def _update_configuration(bench_root: Path, data: dict):
     settings = {**current, **data, "admin_enabled": True}
     error = validate_configuration(settings)
     if error:
-        return error_response("invalid_setup_configuration", error, 422)
+        return localized_error_response("invalid_setup_configuration", error, 422)
 
     toml_path = bench_root / "bench.toml"
     try:
@@ -94,13 +94,13 @@ def _update_configuration(bench_root: Path, data: dict):
     except BenchError as error:
         return error_response("invalid_setup_configuration", str(error), 422)
     except (TypeError, ValueError):
-        return error_response(
+        return localized_error_response(
             "invalid_setup_configuration",
             "Setup configuration contains invalid fields.",
             422,
         )
     except Exception:
-        return error_response(
+        return localized_error_response(
             "configuration_update_failed",
             "Could not update setup configuration.",
             500,
@@ -120,13 +120,13 @@ def validate_database():
         )
         state = database_validation_state(manager, password, existing)
     except ValueError as error:
-        return error_response(
+        return localized_error_response(
             "invalid_database_configuration",
             str(error),
             422,
         )
     except Exception:
-        return error_response(
+        return localized_error_response(
             "database_validation_failed",
             "Could not validate the database configuration.",
             500,
@@ -140,7 +140,7 @@ def start_setup():
     bench_root = ApiRequest.get_bench_root()
     idempotency_key = ApiRequest.get_idempotency_key()
     if not idempotency_key:
-        return error_response(
+        return localized_error_response(
             "idempotency_key_required",
             "Idempotency-Key is required.",
             422,
@@ -149,7 +149,7 @@ def start_setup():
         config = BenchConfig.read(bench_root)
         config.validate()
     except Exception:
-        return error_response(
+        return localized_error_response(
             "invalid_setup_configuration",
             "Setup configuration is invalid.",
             422,
@@ -177,7 +177,7 @@ def start_setup():
         return error_response("invalid_setup_task", str(error), 422)
     except Exception:
         clear_wizard_marker_if_idle(bench_root)
-        return error_response("setup_start_failed", "Could not start setup.", 500)
+        return localized_error_response("setup_start_failed", "Could not start setup.", 500)
 
 
 @setup_bp.post("/actions/finish")
@@ -192,7 +192,7 @@ def finish_setup():
 
     task_id = data.get("task_id")
     if not isinstance(task_id, str) or not task_id:
-        return error_response("invalid_task", "task_id is required.", 422)
+        return localized_error_response("invalid_task", "task_id is required.", 422)
 
     response = _validate_finished_setup_task(bench_root, task_id)
     if response is not None:
@@ -211,12 +211,12 @@ def _validate_finished_setup_task(bench_root: Path, task_id: str):
     except TaskNotFoundError as error:
         return error_response("task_not_found", str(error), 404)
     except Exception:
-        return error_response("task_unavailable", "Could not read setup task.", 500)
+        return localized_error_response("task_unavailable", "Could not read setup task.", 500)
 
     if task.command != "wizard-setup":
-        return error_response("setup_task_required", "Task is not a setup task.", 409)
+        return localized_error_response("setup_task_required", "Task is not a setup task.", 409)
     if task.status != TaskStatus.SUCCESS:
-        return error_response(
+        return localized_error_response(
             "setup_not_complete",
             "Setup task has not completed successfully.",
             409,
@@ -227,7 +227,7 @@ def _validate_finished_setup_task(bench_root: Path, task_id: str):
         if conflict is not None:
             return conflict
         if not Bench(bench_root).is_initialized:
-            return error_response(
+            return localized_error_response(
                 "setup_not_initialized",
                 "Bench setup has not finished.",
                 409,
@@ -239,13 +239,13 @@ def _validate_finished_setup_task(bench_root: Path, task_id: str):
 def _check_marker_claims_this_task(bench_root: Path, marker: Path, task_id: str):
     """Caller must already hold the marker's exclusive lock."""
     if running_setup_task(bench_root):
-        return error_response("setup_active", "Another setup task is still active.", 409)
+        return localized_error_response("setup_active", "Another setup task is still active.", 409)
 
     if not marker.exists():
         return None
     handoff = setup_handoff_task(bench_root)
     if handoff is None or handoff.task_id != task_id:
-        return error_response(
+        return localized_error_response(
             "setup_task_mismatch",
             "Task is not the current setup attempt.",
             409,

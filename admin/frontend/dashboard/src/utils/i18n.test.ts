@@ -438,3 +438,15 @@ test('system info and version translations preserve update schedule, commands an
   assert.match(t('systemInfo.benchesRunning'), /Bench.*保持运行/)
   i18n.global.locale.value = 'en'
 })
+
+test('system analytics translation retains metric series IDs, alert threshold and window', () => {
+  assert.deepEqual(Object.keys(messages.en.analytics), Object.keys(messages['zh-CN'].analytics))
+  assert.deepEqual(Object.keys(messages.en.metricSeries), Object.keys(messages['zh-CN'].metricSeries))
+  i18n.global.locale.value = 'zh-CN'
+  const t = i18n.global.t
+  assert.equal(t('analytics.1h'), '1 小时')
+  assert.match(t('analytics.alertAt', { limit: 95 }), /95%/)
+  assert.equal(t('metricSeries.Busy IOWait'), 'I/O 等待')
+  assert.equal(t('analytics.wouldBlock'), '将被阻止')
+  i18n.global.locale.value = 'en'
+})

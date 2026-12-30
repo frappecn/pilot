@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch, type WritableComputedRef } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { ErrorMessage, Select, Skeleton, toast } from 'frappe-ui'
 import { AreaChart, useChartTokens } from 'frappe-ui/charts'
@@ -98,6 +99,7 @@ const MEMORY_COLORS: Record<string, number> = {
 
 // State
 
+const { t, te } = useI18n()
 const route = useRoute()
 const router = useRouter()
 
@@ -126,7 +128,7 @@ const isServerScope = computed(() => view.value !== 'site')
 // Target, not metric: returning to the server keeps the metric on show. A
 // site has none of its own, so it has to land on System.
 const targetOptions = computed(() => [
-  { label: 'Server', value: 'server', icon: 'lucide-server' },
+  { label: t('dbSize.server'), value: 'server', icon: 'lucide-server' },
   ...sites.value.map((site) => ({ label: site.name, value: site.name, icon: 'lucide-globe' })),
 ])
 const target = computed({
@@ -138,18 +140,18 @@ const target = computed({
 const metricIcons: Record<string, string> = { system: 'lucide-gauge', database: 'lucide-database' }
 
 // Server-level metrics only; a site has one chart set and needs no picker.
-const metricOptions = VIEWS.filter((v) => v.key !== 'site').map((v) => ({
-  label: v.label,
+const metricOptions = computed(() => VIEWS.filter((v) => v.key !== 'site').map((v) => ({
+  label: t(`analytics.${v.key}`),
   value: v.key,
   icon: metricIcons[v.key],
-}))
+})))
 const metric = computed({ get: () => view.value, set: (value) => setView(value) })
 
 // Only the system view has a live mode, so hide it elsewhere.
-const windowLabel = computed(() => WINDOWS.find((w) => w.key === activeWindow.value)?.label ?? '')
+const windowLabel = computed(() => t(`analytics.${activeWindow.value}`))
 const windowOptions = computed(() =>
   WINDOWS.filter((w) => view.value === 'system' || w.key !== 'live').map((w) => ({
-    label: w.label,
+    label: t(`analytics.${w.key}`),
     value: w.key,
   })),
 )
@@ -278,7 +280,7 @@ const loadStats = async () => {
     appendLivePoint(s)
     trimLiveHistory()
   } catch (caught) {
-    statsError.value = errorMessage(caught, 'Failed to load live metrics.')
+    statsError.value = errorMessage(caught, t('analytics.liveFailed'))
   }
   await refreshAppData()
 }
@@ -329,7 +331,7 @@ const seedLiveHistory = async () => {
   if (isHistorical.value || liveHistory.value.length) return
   try {
     const d = await monitorApi.history('1h')
-    if (hasApiError(d)) throw new Error(apiErrorMessage(d, 'Failed to load analytics.'))
+    if (hasApiError(d)) throw new Error(apiErrorMessage(d, t('analytics.loadFailed')))
 
     const serverNow = d.now ?? Date.now()
     timeOffset.value = serverNow - Date.now()
@@ -348,13 +350,13 @@ const loadHistory = async (window: string) => {
   historyError.value = ''
   try {
     const d = await monitorApi.history(window)
-    if (hasApiError(d)) throw new Error(apiErrorMessage(d, 'Failed to load analytics.'))
+    if (hasApiError(d)) throw new Error(apiErrorMessage(d, t('analytics.loadFailed')))
 
     historyNow.value = d.now ?? Date.now()
     system.value = d.system
     application.value = d.application
   } catch (caught) {
-    historyError.value = errorMessage(caught, 'Failed to load analytics.')
+    historyError.value = errorMessage(caught, t('analytics.loadFailed'))
   } finally {
     historyLoading.value = false
   }
@@ -413,12 +415,17 @@ const lineSeries = (slot: number): SeriesStyle => ({
 
 const alertLine = (limit: number, value = limit): ReferenceLine[] =>
   limit
-    ? [{ value, label: `Alert at ${limit}%`, dashed: true, color: tokens.value.categorical[6] }]
+    ? [{ value, label: t('analytics.alertAt', { limit }), dashed: true, color: tokens.value.categorical[6] }]
     : []
 
-const styleFor = (names: string[], colorAt: (name: string, index: number) => number) =>
+const seriesLabel = (name: string) => {
+  const key = `metricSeries.${name}`
+  return te(key) ? t(key) : name
+}
+
+const styleFor = (names: string[], colorAt: (name: string, index: number) => number, translate = true) =>
   Object.fromEntries(
-    names.map((name, i): [string, SeriesStyle] => [name, lineSeries(colorAt(name, i))]),
+    names.map((name, i): [string, SeriesStyle] => [name, { ...lineSeries(colorAt(name, i)), label: translate ? seriesLabel(name) : name }]),
   )
 
 const scaleFields = (points: MetricPoint[], keys: string[], divisor: number): MetricPoint[] => {
@@ -469,7 +476,7 @@ const cpuChartConfig = computed<AnalyticsChart>(() => ({
 }))
 
 const loadChartConfig = computed<AnalyticsChart>(() => ({
-  title: 'Load Average',
+  title: t('analytics.loadAverage'),
   config: {
     data: currentPoints.value.map((p) => ({
       time: p.time,
@@ -482,9 +489,9 @@ const loadChartConfig = computed<AnalyticsChart>(() => ({
     x: 'time',
     y: ['Load Average 1', 'Load Average 5', 'Load Average 15'],
     seriesConfig: {
-      'Load Average 1': lineSeries(3),
-      'Load Average 5': lineSeries(7),
-      'Load Average 15': lineSeries(9),
+      'Load Average 1': { ...lineSeries(3), label: seriesLabel('Load Average 1') },
+      'Load Average 5': { ...lineSeries(7), label: seriesLabel('Load Average 5') },
+      'Load Average 15': { ...lineSeries(9), label: seriesLabel('Load Average 15') },
     },
   },
 }))
@@ -498,7 +505,7 @@ const memChartConfig = computed<AnalyticsChart>(() => {
   const limit = limits.value.memory_usage_limit
 
   return {
-    title: 'Memory',
+    title: t('systemInfo.memory'),
     alert: 'memory_usage_limit',
     config: {
       data: scaleFields(currentPoints.value, MEMORY_SERIES, 1024 ** 3),
@@ -526,7 +533,7 @@ const diskInfo = computed(() =>
 )
 
 const diskChartConfig = computed<AnalyticsChart>(() => ({
-  title: 'Disk',
+  title: t('storage.disk'),
   alert: 'disk_space_limit',
   config: {
     data: currentPoints.value,
@@ -535,12 +542,12 @@ const diskChartConfig = computed<AnalyticsChart>(() => ({
     x: 'time',
     y: DISK_SERIES,
     referenceLines: alertLine(limits.value.disk_space_limit),
-    seriesConfig: { [DISK_SERIES]: lineSeries(PALETTE[0]) },
+    seriesConfig: { [DISK_SERIES]: { ...lineSeries(PALETTE[0]), label: seriesLabel(DISK_SERIES) } },
   },
 }))
 
 const networkChartConfig = computed<AnalyticsChart>(() => ({
-  title: 'Network',
+  title: t('analytics.network'),
   config: {
     data: scaleFields(currentPoints.value, NETWORK_SERIES, 1024 ** 2),
     xAxis: currentXAxis.value,
@@ -552,7 +559,7 @@ const networkChartConfig = computed<AnalyticsChart>(() => ({
 }))
 
 const diskIoChartConfig = computed<AnalyticsChart>(() => ({
-  title: 'Disk I/O',
+  title: t('analytics.diskIo'),
   config: {
     data: scaleFields(currentPoints.value, DISK_IO_SERIES, 1024 ** 2),
     xAxis: currentXAxis.value,
@@ -577,19 +584,19 @@ const appWindowData = computed(() => {
 })
 
 const appCpuConfig = computed<AnalyticsChart>(() => ({
-  title: 'Process CPU',
+  title: t('analytics.processCpu'),
   config: {
     data: normalizeAppData(appWindowData.value.cpu, appWindowData.value.services),
     xAxis: currentXAxis.value,
     yAxis: { min: 0, max: 100, echartOptions: { name: '%', splitLine: GRID } },
     x: 'time',
     y: appWindowData.value.services,
-    seriesConfig: styleFor(appWindowData.value.services, (_, i) => PALETTE[i]),
+    seriesConfig: styleFor(appWindowData.value.services, (_, i) => PALETTE[i], false),
   },
 }))
 
 const appMemConfig = computed<AnalyticsChart>(() => ({
-  title: 'Process Memory',
+  title: t('analytics.processMemory'),
   config: {
     data: scaleFields(
       normalizeAppData(appWindowData.value.memory, appWindowData.value.services),
@@ -600,7 +607,7 @@ const appMemConfig = computed<AnalyticsChart>(() => ({
     yAxis: { min: 0, echartOptions: { name: 'MB', splitLine: GRID } },
     x: 'time',
     y: appWindowData.value.services,
-    seriesConfig: styleFor(appWindowData.value.services, (_, i) => PALETTE[i]),
+    seriesConfig: styleFor(appWindowData.value.services, (_, i) => PALETTE[i], false),
   },
 }))
 
@@ -645,7 +652,7 @@ const saveLimit = async (key: AlertKey, value: number) => {
   } catch (caught) {
     limits.value = { ...limits.value, [key]: previous }
 
-    toast.error(errorMessage(caught, 'Could not change the alert.'))
+    toast.error(errorMessage(caught, t('analytics.alertFailed')))
   }
 }
 
@@ -653,8 +660,8 @@ const alertOptions = (key: AlertKey) =>
   [...new Set([70, 80, 90, 95, limits.value[key]])]
     .filter(Boolean)
     .sort((left, right) => left - right)
-    .map((value) => ({ label: `Alert at ${value}%`, value: String(value) }))
-    .concat({ label: 'Alert off', value: '0' })
+    .map((value) => ({ label: t('analytics.alertAt', { limit: value }), value: String(value) }))
+    .concat({ label: t('analytics.alertOff'), value: '0' })
 
 const alertModels = Object.fromEntries(
   (['cpu_usage_limit', 'memory_usage_limit', 'disk_space_limit'] as const).map((key) => [
@@ -697,7 +704,7 @@ onUnmounted(() => clearTimeout(statsTimer))
       size="sm"
       side="bottom"
       align="start"
-      placeholder="Select site"
+      :placeholder="t('analytics.selectSite')"
       class="min-w-0 max-w-[250px]"
     />
 
@@ -726,8 +733,8 @@ onUnmounted(() => clearTimeout(statsTimer))
       <EmptyState
         v-else-if="!sitesLoading"
         icon="lucide-globe"
-        title="No sites on this bench yet"
-        description="Create a site to start collecting metrics for it."
+        :title="t('analytics.noSites')"
+        :description="t('analytics.noSitesDesc')"
       />
     </template>
 
@@ -768,8 +775,8 @@ onUnmounted(() => clearTimeout(statsTimer))
         <EmptyState
           v-else-if="allEmpty"
           icon="lucide-chart-line"
-          :title="`No data for the last ${windowLabel}`"
-          description="Monitoring hasn't collected metrics in this range yet."
+          :title="t('analytics.noData', { window: windowLabel })"
+          :description="t('analytics.noDataDesc')"
         />
       </template>
 

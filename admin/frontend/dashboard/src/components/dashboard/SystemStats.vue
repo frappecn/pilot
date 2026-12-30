@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Progress } from 'frappe-ui'
 import { computed, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import { hasApiError } from '@/api/client'
 import { monitorApi } from '@/api/monitor'
@@ -17,6 +18,7 @@ interface Props {
 }
 
 const props = defineProps<Props>()
+const { t, locale } = useI18n()
 
 const cpuFields = ['Busy User', 'Busy System', 'Busy IOWait', 'Busy IRQ', 'Busy Other']
 const day = 86400 * 1000
@@ -44,13 +46,13 @@ const forecast = computed(() => {
   const current = ys[ys.length - 1]
 
   if (!(slope > 0.01) || current >= target)
-    return { label: `Hits ${target}%`, value: current >= target ? 'Now' : 'Not growing' }
+    return { label: t('analytics.hits', { target }), value: t(current >= target ? 'analytics.now' : 'analytics.notGrowing') }
 
   const date = new Date(Date.now() + ((target - current) / slope) * day)
 
   return {
-    label: `Hits ${target}%`,
-    value: new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' }).format(date),
+    label: t('analytics.hits', { target }),
+    value: new Intl.DateTimeFormat(locale.value, { month: 'short', day: 'numeric' }).format(date),
   }
 })
 
@@ -69,32 +71,32 @@ const cards = computed(() => {
       value: props.cpuCount
         ? `${((cpu / 100) * props.cpuCount).toFixed(1)} vCPUs`
         : `${cpu.toFixed(1)}%`,
-      rest: props.cpuCount ? `of ${props.cpuCount}` : '',
+      rest: props.cpuCount ? t('analytics.of', { total: props.cpuCount }) : '',
       percent: cpu,
       facts: [
-        { label: 'Avg', value: `${average(props.points.map(cpuOf)).toFixed(1)}%` },
-        { label: 'Load', value: (latest.Load1 ?? 0).toFixed(2) },
+        { label: t('analytics.avg'), value: `${average(props.points.map(cpuOf)).toFixed(1)}%` },
+        { label: t('analytics.load'), value: (latest.Load1 ?? 0).toFixed(2) },
       ],
     },
     {
-      label: 'Memory',
+      label: t('systemInfo.memory'),
       icon: 'lucide-memory-stick',
       value: formatBytes(memory),
-      rest: memoryTotal ? `of ${formatBytes(memoryTotal)}` : '',
+      rest: memoryTotal ? t('analytics.of', { total: formatBytes(memoryTotal) }) : '',
       percent: memoryTotal ? (memory / memoryTotal) * 100 : 0,
       facts: [
-        { label: 'Avg', value: formatBytes(average(props.points.map((point) => point.Used ?? 0))) },
-        { label: 'Swap', value: formatBytes(latest['Swap Used'] ?? 0) },
+        { label: t('analytics.avg'), value: formatBytes(average(props.points.map((point) => point.Used ?? 0))) },
+        { label: t('systemInfo.swap'), value: formatBytes(latest['Swap Used'] ?? 0) },
       ],
     },
     {
-      label: 'Storage',
+      label: t('analytics.storage'),
       icon: 'lucide-hard-drive',
       value: formatBytes(diskUsed),
-      rest: diskTotal ? `of ${formatBytes(diskTotal)}` : '',
+      rest: diskTotal ? t('analytics.of', { total: formatBytes(diskTotal) }) : '',
       percent: diskTotal ? (diskUsed / diskTotal) * 100 : 0,
       facts: [
-        { label: 'Free', value: formatBytes(Math.max(0, diskTotal - diskUsed)) },
+        { label: t('analytics.free'), value: formatBytes(Math.max(0, diskTotal - diskUsed)) },
         forecast.value ?? {
           label: 'I/O',
           value: `${formatBytes((latest.Read ?? 0) + (latest.Write ?? 0))}/s`,

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import { apiErrorMessage } from '@/api/client'
 import { sitesApi } from '@/api/sites'
@@ -15,6 +16,7 @@ const props = withDefaults(defineProps<Props>(), {
   domain: '',
 })
 const emit = defineEmits(['removed'])
+const { t } = useI18n()
 
 const show = defineModel({ default: false })
 
@@ -37,13 +39,13 @@ const confirmRemove = async () => {
   try {
     const data = await sitesApi.domains.remove(props.siteName, props.domain)
     if (!data.task_id) {
-      error.value = apiErrorMessage(data, 'Failed to remove domain.')
+      error.value = apiErrorMessage(data, t('domains.removeFailed'))
       return
     }
     show.value = false
     emit('removed')
   } catch (e) {
-    error.value = errorMessage(e, 'Failed to remove domain.')
+    error.value = errorMessage(e, t('domains.removeFailed'))
   } finally {
     removing.value = false
   }
@@ -53,14 +55,14 @@ const confirmRemove = async () => {
 <template>
   <ActionDialog
     v-model:open="show"
-    title="Remove domain"
+    :title="t('domains.remove')"
     :subject="subject"
     :error="error"
-    confirm-label="Remove domain"
+    :confirm-label="t('domains.remove')"
     confirm-theme="red"
     :loading="removing"
     @confirm="confirmRemove"
   >
-    <p class="text-p-base text-ink-gray-6">The site stops serving this domain.</p>
+    <p class="text-p-base text-ink-gray-6">{{ t('domains.removeWarning') }}</p>
   </ActionDialog>
 </template>

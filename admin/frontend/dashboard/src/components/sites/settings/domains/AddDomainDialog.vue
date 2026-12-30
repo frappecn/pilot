@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Button, Dialog, ErrorMessage, TextInput } from 'frappe-ui'
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { apiErrorMessage, hasApiError } from '@/api/client'
 import { sitesApi } from '@/api/sites'
 import CopyBtn from '@/components/common/CopyBtn.vue'
@@ -8,11 +9,12 @@ import Table from '@/components/common/Table.vue'
 import type { DnsRecord, DnsRecords } from '@/types/siteDomains'
 import { errorMessage } from '@/utils/error'
 
-const DNS_RECORD_COLUMNS = [
-  { key: 'type', label: 'Type' },
-  { key: 'host', label: 'Host' },
-  { key: 'value', label: 'Points to' },
-]
+const { t } = useI18n()
+const DNS_RECORD_COLUMNS = computed(() => [
+  { key: 'type', label: t('domains.type') },
+  { key: 'host', label: t('domains.host') },
+  { key: 'value', label: t('domains.pointsTo') },
+])
 
 interface Props {
   siteName: string
@@ -83,14 +85,14 @@ const continueAdd = async () => {
     const data = await sitesApi.domains.dnsRecords(props.siteName, value)
 
     if (hasApiError(data)) {
-      error.value = apiErrorMessage(data, 'Could not generate DNS records.')
+      error.value = apiErrorMessage(data, t('domains.recordsFailed'))
       return
     }
 
     dnsRecords.value = toRecords(data)
     step.value = 'records'
   } catch (e) {
-    error.value = errorMessage(e, 'Failed to validate domain.')
+    error.value = errorMessage(e, t('domains.validateFailed'))
   } finally {
     continuing.value = false
   }
@@ -109,14 +111,14 @@ const confirmAdd = async () => {
     const data = await sitesApi.domains.add(props.siteName, domain.value.trim(), email.value.trim())
 
     if (!data.task_id) {
-      error.value = apiErrorMessage(data, 'Failed to add domain.')
+      error.value = apiErrorMessage(data, t('domains.addFailed'))
       return
     }
 
     show.value = false
     emit('added')
   } catch (e) {
-    error.value = errorMessage(e, 'Failed to add domain.')
+    error.value = errorMessage(e, t('domains.addFailed'))
   } finally {
     adding.value = false
   }
@@ -124,7 +126,7 @@ const confirmAdd = async () => {
 </script>
 
 <template>
-  <Dialog v-model="show" title="Add domain" size="xl">
+  <Dialog v-model="show" :title="t('domains.add')" size="xl">
     <ol class="flex flex-col">
       <li
         class="relative grid grid-cols-[1.25rem_minmax(0,1fr)] gap-x-3 pb-6 step-rail"
@@ -140,13 +142,13 @@ const confirmAdd = async () => {
 
         <div v-if="isRecords" class="flex items-center gap-2 -my-1.5">
           <span class="text-ink-gray-8 text-base-medium">{{ domain.trim() }}</span>
-          <Button variant="ghost" size="sm" class="ml-auto" @click="changeDomain">Change</Button>
+          <Button variant="ghost" size="sm" class="ml-auto" @click="changeDomain">{{ t('domains.change') }}</Button>
         </div>
 
         <div v-else class="gap-4 grid" :class="emailRequired && 'grid-cols-2'">
           <TextInput
             v-model="domain"
-            label="Domain"
+            :label="t('domains.domain')"
             placeholder="www.example.com"
             :error="error"
             required
@@ -157,7 +159,7 @@ const confirmAdd = async () => {
             v-if="emailRequired"
             v-model="email"
             type="email"
-            label="Let's Encrypt email"
+            :label="t('domains.email')"
             placeholder="you@example.com"
             required
             @keydown.enter="continueAdd"
@@ -178,13 +180,13 @@ const confirmAdd = async () => {
           <template v-else>2</template>
         </span>
 
-        <p v-if="!isRecords" class="text-ink-gray-5 text-base">DNS record</p>
+        <p v-if="!isRecords" class="text-ink-gray-5 text-base">{{ t('domains.dns') }}</p>
 
         <div v-else-if="dnsRecords.length" class="flex flex-col gap-3">
           <div class="flex items-baseline gap-2">
-            <p class="text-ink-gray-8 text-base-medium">DNS record</p>
+            <p class="text-ink-gray-8 text-base-medium">{{ t('domains.dns') }}</p>
             <p class="text-ink-gray-5 text-sm">
-              {{ dnsRecords.length > 1 ? 'Add either one at your domain provider' : 'Add it at your domain provider' }}
+              {{ t(dnsRecords.length > 1 ? 'domains.either' : 'domains.addRecord') }}
             </p>
           </div>
 
@@ -206,13 +208,13 @@ const confirmAdd = async () => {
           </Table>
 
           <ErrorMessage v-if="error" :message="error" />
-          <p v-else class="text-ink-gray-5 text-sm">DNS can take a few minutes to update</p>
+          <p v-else class="text-ink-gray-5 text-sm">{{ t('domains.dnsDelay') }}</p>
         </div>
 
         <div v-else class="flex flex-col gap-2">
           <div class="flex items-baseline gap-2">
-            <p class="text-ink-gray-8 text-base-medium">DNS record</p>
-            <p class="text-ink-gray-5 text-sm">None needed</p>
+            <p class="text-ink-gray-8 text-base-medium">{{ t('domains.dns') }}</p>
+            <p class="text-ink-gray-5 text-sm">{{ t('domains.noneNeeded') }}</p>
           </div>
 
           <ErrorMessage v-if="error" :message="error" />
@@ -222,7 +224,7 @@ const confirmAdd = async () => {
 
     <template #actions>
       <div class="flex items-center gap-2">
-        <Button variant="subtle" class="ml-auto" @click="show = false">Cancel</Button>
+        <Button variant="subtle" class="ml-auto" @click="show = false">{{ t('sites.cancel') }}</Button>
         <Button
           v-if="!isRecords"
           variant="solid"
@@ -230,10 +232,10 @@ const confirmAdd = async () => {
           :disabled="!canContinue"
           @click="continueAdd"
         >
-          Continue
+          {{ t('domains.continue') }}
         </Button>
         <Button v-else variant="solid" :loading="adding" @click="confirmAdd">
-          {{ dnsRecords.length ? (error ? 'Verify again' : 'Verify DNS') : 'Register' }}
+          {{ t(dnsRecords.length ? (error ? 'domains.verifyAgain' : 'domains.verify') : 'domains.register') }}
         </Button>
       </div>
     </template>

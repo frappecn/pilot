@@ -9,6 +9,7 @@ import {
   Tooltip,
 } from 'frappe-ui'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import AddDomainDialog from '@/components/sites/settings/domains/AddDomainDialog.vue'
 import RemoveDomainDialog from '@/components/sites/settings/domains/RemoveDomainDialog.vue'
@@ -30,6 +31,7 @@ interface DomainRow extends SiteDomain {
 }
 
 const props = defineProps<Props>()
+const { t, locale } = useI18n()
 
 const { nginxEnabled, reload } = useSite(props.siteName)
 
@@ -41,7 +43,7 @@ const loading = ref(false)
 const error = ref('')
 
 const dayMs = 86_400_000
-const dateFormat = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' })
+const dateFormat = computed(() => new Intl.DateTimeFormat(locale.value, { month: 'short', day: 'numeric' }))
 
 const certificateDays = (row: SiteDomain) => {
   const expires = row.tls_status?.expires_at
@@ -69,7 +71,7 @@ const domainRows = computed(() => {
     isPrimary: route.is_primary,
     days: certificateDays(route),
     endsOn: route.tls_status?.expires_at
-      ? dateFormat.format(new Date(route.tls_status.expires_at))
+      ? dateFormat.value.format(new Date(route.tls_status.expires_at))
       : '',
   }))
 })
@@ -78,13 +80,13 @@ const domainMenuOptions = (row: DomainRow): DropdownItem[] => {
   const options: DropdownItem[] = []
   if (!row.isPrimary) {
     options.push({
-      label: 'Make primary',
+      label: t('domains.makePrimary'),
       icon: 'lucide-star',
       onClick: () => setPrimary(row.domain),
     })
     if (!row.isSite) {
       options.push({
-        label: 'Delete',
+        label: t('sites.delete'),
         icon: 'lucide-trash-2',
         theme: 'red',
         onClick: () => openRemove(row.domain),
@@ -112,7 +114,7 @@ const loadDomains = async (quiet = false) => {
       pendingPoll = setTimeout(() => loadDomains(true), PENDING_POLL_MS)
     }
   } catch (e) {
-    error.value = errorMessage(e, 'Failed to load domains.')
+    error.value = errorMessage(e, t('domains.loadFailed'))
   } finally {
     loading.value = false
   }
@@ -123,12 +125,12 @@ const setPrimary = async (domain: string) => {
   try {
     const data = await sitesApi.domains.setPrimary(props.siteName, domain)
     if (!data.task_id) {
-      error.value = apiErrorMessage(data, 'Failed to set primary domain.')
+      error.value = apiErrorMessage(data, t('domains.primaryFailed'))
       return
     }
     await Promise.all([loadDomains(), reload()])
   } catch (e) {
-    error.value = errorMessage(e, 'Failed to set primary domain.')
+    error.value = errorMessage(e, t('domains.primaryFailed'))
   }
 }
 
@@ -155,12 +157,12 @@ onUnmounted(() => {
   <section class="flex flex-col gap-3">
     <header class="flex items-center gap-2 h-7">
       <span class="size-4 text-ink-gray-5 lucide-globe-lock" />
-      <h2 class="text-base-medium text-ink-gray-8">Domains</h2>
+      <h2 class="text-base-medium text-ink-gray-8">{{ t('domains.title') }}</h2>
       <span class="text-ink-gray-5 text-sm">{{ domainRows.length }}</span>
 
       <Button class="ml-auto" :disabled="!nginxEnabled" @click="showAdd = true">
         <template #prefix><span class="size-4 lucide-plus" /></template>
-        Add domain
+        {{ t('domains.add') }}
       </Button>
     </header>
 
@@ -174,7 +176,7 @@ onUnmounted(() => {
           class="flex flex-col gap-3 p-4 border border-outline-gray-1.5 rounded-6 min-w-0"
         >
           <span class="flex items-center gap-2 min-w-0">
-            <Tooltip :text="tlsTooltip(row.tls_status, row.tls, certificatePending)">
+            <Tooltip :text="tlsTooltip(row.tls_status, row.tls, certificatePending, locale, t)">
               <span class="size-4 shrink-0" :class="lockIcon(row)" />
             </Tooltip>
 
@@ -190,27 +192,27 @@ onUnmounted(() => {
                   class="-my-1 -mr-1.5"
                   :active="open"
                   icon="lucide-ellipsis"
-                  label="Domain actions"
-                  tooltip="Actions"
+                  :label="t('domains.actions')"
+                  :tooltip="t('sites.actions')"
                 />
               </template>
             </Dropdown>
           </span>
 
           <span class="flex items-center gap-1.5 h-5">
-            <Badge v-if="row.isPrimary" label="Primary" theme="green" size="sm" />
-            <Badge v-else-if="row.isSite" label="Included" size="sm" />
+            <Badge v-if="row.isPrimary" :label="t('domains.primary')" theme="green" size="sm" />
+            <Badge v-else-if="row.isSite" :label="t('domains.included')" size="sm" />
 
             <Badge
               v-if="tlsBadge(row.tls_status)"
-              :label="tlsBadge(row.tls_status)?.label"
+              :label="tlsBadge(row.tls_status, t)?.label"
               :theme="tlsBadge(row.tls_status)?.theme"
               size="sm"
             />
 
             <Badge
               v-else-if="!row.tls && certificatePending"
-              label="Certificate pending"
+              :label="t('domains.certPending')"
               theme="amber"
               size="sm"
             />
@@ -235,13 +237,13 @@ onUnmounted(() => {
 
             <span v-if="row.days !== null" class="flex justify-between text-ink-gray-5 text-xs">
               <span class="tabular-nums text-ink-gray-7">
-                Certificate · {{ row.days }} days left
+                {{ t('domains.certDays', { count: row.days }) }}
               </span>
 
-              <span>ends {{ row.endsOn }}</span>
+              <span>{{ t('domains.ends', { date: row.endsOn }) }}</span>
             </span>
 
-            <span v-else class="text-ink-gray-5 text-xs">No certificate</span>
+            <span v-else class="text-ink-gray-5 text-xs">{{ t('domains.noCert') }}</span>
           </template>
         </article>
       </div>

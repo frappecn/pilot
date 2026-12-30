@@ -12,6 +12,7 @@ import {
 } from 'frappe-ui'
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import { appsApi } from '@/api/apps'
 import { apiErrorMessage } from '@/api/client'
 import { gitApi } from '@/api/git'
@@ -33,6 +34,7 @@ const props = withDefaults(defineProps<Props>(), {
 })
 const open = defineModel<boolean>('open')
 const router = useRouter()
+const { t } = useI18n()
 
 const tab = ref('public')
 const repo = ref('')
@@ -133,10 +135,10 @@ const loadBranchesFor = async (url: string) => {
       branch.value = d.branches[0] || ''
       fetched.value = true
     } else {
-      error.value = apiErrorMessage(d, 'Could not load branches.')
+      error.value = apiErrorMessage(d, t('appCreation.branchesFailed'))
     }
   } catch (e) {
-    error.value = errorMessage(e, 'Could not load branches.')
+    error.value = errorMessage(e, t('appCreation.branchesFailed'))
   } finally {
     fetching.value = false
   }
@@ -179,9 +181,9 @@ const resolveApp = async () => {
     if (d.name) {
       foundName.value = d.name
       commit.value = d.commit
-    } else error.value = apiErrorMessage(d, 'Could not find a Frappe app in this repository.')
+    } else error.value = apiErrorMessage(d, t('appCreation.noFrappeApp'))
   } catch (e) {
-    error.value = errorMessage(e, 'Could not find a Frappe app in this repository.')
+    error.value = errorMessage(e, t('appCreation.noFrappeApp'))
   } finally {
     resolving.value = false
   }
@@ -198,11 +200,11 @@ const submit = async () => {
       branch: branch.value.trim(),
       sites: props.siteName ? [props.siteName] : [],
     })
-    if (!result.task_id) throw new Error(apiErrorMessage(result, 'Could not import app.'))
+    if (!result.task_id) throw new Error(apiErrorMessage(result, t('appCreation.importFailed')))
     open.value = false
     openTaskDetailPage(router, result.task_id)
   } catch (caught) {
-    error.value = errorMessage(caught, 'Could not import app.')
+    error.value = errorMessage(caught, t('appCreation.importFailed'))
   } finally {
     adding.value = false
   }
@@ -222,9 +224,9 @@ watch(
 </script>
 
 <template>
-  <Dialog v-model="open" title="Import app from GitHub" size="md">
+  <Dialog v-model="open" :title="t('appCreation.importTitle')" size="md">
     <div class="space-y-4">
-      <p v-if="siteName" class="-mt-4 text-sm text-ink-gray-5">on {{ siteName }}</p>
+      <p v-if="siteName" class="-mt-4 text-sm text-ink-gray-5">{{ t('appCreation.onSite', { site: siteName }) }}</p>
 
       <RadioGroup
         v-model="tab"
@@ -237,7 +239,7 @@ watch(
           class="min-w-0 flex-1 basis-0 self-stretch rounded-5 border border-outline-gray-2 px-3 py-2 hover:border-outline-gray-4 data-[state=checked]:border-outline-gray-5"
         >
           <template #label>
-            <span class="text-base-medium text-ink-gray-8">Public repository</span>
+            <span class="text-base-medium text-ink-gray-8">{{ t('appCreation.publicRepo') }}</span>
           </template>
         </Radio>
 
@@ -246,29 +248,29 @@ watch(
           class="-ml-1 min-w-0 flex-1 basis-0 self-stretch rounded-5 border border-outline-gray-2 px-3 py-2 hover:border-outline-gray-4 data-[state=checked]:border-outline-gray-5"
         >
           <template #label>
-            <span class="text-base-medium text-ink-gray-8">Your GitHub account</span>
+            <span class="text-base-medium text-ink-gray-8">{{ t('appCreation.account') }}</span>
           </template>
         </Radio>
       </RadioGroup>
 
       <template v-if="tab === 'public'">
         <TextInput
-          label="Repository URL"
+          :label="t('appCreation.repoUrl')"
           v-model="repo"
           placeholder="https://github.com/frappe/crm"
         />
 
         <Combobox
-          label="Branch"
+          :label="t('appCreation.branch')"
           v-model="branch"
           :options="manualBranchOptions"
           :disabled="!fetched"
           :loading="fetching"
           trigger="button"
-          placeholder="Search or type a branch…"
-          emptyText="No matching branch. Type one to use it."
+          :placeholder="t('appCreation.typeBranch')"
+          :emptyText="t('appCreation.noBranch')"
         >
-          <template #item-typed-branch="{ query }"> Use branch “{{ query }}” </template>
+          <template #item-typed-branch="{ query }">{{ t('appCreation.useBranch', { branch: query }) }}</template>
         </Combobox>
       </template>
 
@@ -281,17 +283,17 @@ watch(
 
       <div v-else-if="!gitConnected" class="flex flex-col items-center py-6 text-center">
         <span class="lucide-folder-git-2 size-5 text-ink-gray-4" aria-hidden="true" />
-        <p class="mt-3 text-base-medium text-ink-gray-8">No GitHub account connected</p>
-        <p class="mt-1.5 text-p-sm text-ink-gray-6">Connect one to pick from your repositories.</p>
+        <p class="mt-3 text-base-medium text-ink-gray-8">{{ t('appCreation.noAccount') }}</p>
+        <p class="mt-1.5 text-p-sm text-ink-gray-6">{{ t('appCreation.connectAccount') }}</p>
       </div>
 
       <template v-else>
         <Combobox
-          label="Repository"
+          :label="t('appCreation.repository')"
           v-model="repo"
           :options="repoOptions"
-          placeholder="Search repositories…"
-          emptyText="No repositories found."
+          :placeholder="t('appCreation.searchRepos')"
+          :emptyText="t('appCreation.noRepos')"
         >
           <template v-if="pickedRepo" #prefix>
             <Avatar
@@ -313,12 +315,12 @@ watch(
         </Combobox>
 
         <Combobox
-          label="Branch"
+          :label="t('appCreation.branch')"
           v-model="branch"
           :options="branchOptions"
           :disabled="!fetched"
           :loading="fetching"
-          placeholder="Search branches…"
+          :placeholder="t('appCreation.searchBranches')"
         />
       </template>
 
@@ -340,7 +342,7 @@ watch(
           class="flex items-center gap-2 text-base text-ink-gray-5"
         >
           <Spinner class="size-3.5" />
-          {{ fetching ? 'Loading branches…' : 'Checking repository…' }}
+          {{ t(fetching ? 'appCreation.loadingBranches' : 'appCreation.checkingRepo') }}
         </p>
 
         <div
@@ -389,17 +391,17 @@ watch(
           @click="goToGithubSettings"
         >
           <span class="flex items-center gap-0.5">
-            Manage
+            {{ t('appCreation.manage') }}
             <span class="lucide-arrow-up-right size-3.5 text-ink-gray-5" aria-hidden="true" />
           </span>
         </Button>
 
-        <Button class="ml-auto" @click="open = false">Cancel</Button>
+        <Button class="ml-auto" @click="open = false">{{ t('sites.cancel') }}</Button>
         <Button v-if="needsGithubConnection" variant="solid" @click="goToGithubSettings"
-          >Connect GitHub</Button
+          >{{ t('appCreation.connectGithub') }}</Button
         >
         <Button v-else variant="solid" :disabled="!canSubmit" :loading="adding" @click="submit">
-          {{ siteName ? 'Import and install' : 'Import app' }}
+          {{ t(siteName ? 'appCreation.importInstall' : 'marketplace.importApp') }}
         </Button>
       </div>
     </template>

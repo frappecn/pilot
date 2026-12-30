@@ -2,6 +2,7 @@
 import { Button, Checkbox, Dialog, ErrorMessage, Select, TextInput } from 'frappe-ui'
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 
 import { apiErrorMessage } from '@/api/client'
 import { tasksApi } from '@/api/tasks'
@@ -10,6 +11,7 @@ import { openTaskDetailPage } from '@/utils/taskRoute'
 
 const open = defineModel<boolean>('open')
 const router = useRouter()
+const { t } = useI18n()
 
 const licenseOptions = [
   'mit',
@@ -80,11 +82,11 @@ const submit = async () => {
       branch: branch.value.trim(),
       github_workflow: githubWorkflow.value,
     })
-    if (!result.task_id) throw new Error(apiErrorMessage(result, 'Could not create the app.'))
+    if (!result.task_id) throw new Error(apiErrorMessage(result, t('appCreation.createFailed')))
     open.value = false
     openTaskDetailPage(router, result.task_id)
   } catch (caught) {
-    error.value = errorMessage(caught, 'Could not create the app.')
+    error.value = errorMessage(caught, t('appCreation.createFailed'))
   } finally {
     loading.value = false
   }
@@ -92,40 +94,40 @@ const submit = async () => {
 </script>
 
 <template>
-  <Dialog v-model="open" title="Create new app" size="md">
+  <Dialog v-model="open" :title="t('appCreation.createTitle')" size="md">
     <form class="flex flex-col gap-4" @submit.prevent="submit">
       <TextInput
-        label="App name"
+        :label="t('appCreation.appName')"
         v-model="name"
         placeholder="people_ops"
-        :description="appName && appName !== name.trim() ? `Will be created as ${appName}.` : ''"
+        :description="appName && appName !== name.trim() ? t('appCreation.createdAs', { app: appName }) : ''"
         pattern="[A-Za-z][A-Za-z0-9_ -]*"
         required
       />
 
-      <TextInput label="Title" v-model="title" :placeholder="titlePlaceholder || 'People Ops'" />
+      <TextInput :label="t('appCreation.title')" v-model="title" :placeholder="titlePlaceholder || 'People Ops'" />
 
       <TextInput
-        label="Description"
+        :label="t('appCreation.desc')"
         v-model="description"
-        placeholder="What this app does"
+        :placeholder="t('appCreation.descHint')"
         required
       />
 
       <div class="grid grid-cols-2 gap-4">
-        <TextInput label="Publisher" v-model="publisher" required />
-        <TextInput label="Email" type="email" v-model="email" required />
-        <Select side="bottom" label="License" v-model="license" :options="licenseOptions" />
-        <TextInput label="Initial branch" v-model="branch" />
+        <TextInput :label="t('appCreation.publisher')" v-model="publisher" required />
+        <TextInput :label="t('appCreation.email')" type="email" v-model="email" required />
+        <Select side="bottom" :label="t('appCreation.license')" v-model="license" :options="licenseOptions" />
+        <TextInput :label="t('appCreation.initialBranch')" v-model="branch" />
       </div>
 
-      <Checkbox v-model="githubWorkflow" label="Add a GitHub Actions unittest workflow" />
+      <Checkbox v-model="githubWorkflow" :label="t('appCreation.githubWorkflow')" />
 
       <ErrorMessage v-if="error" :message="error" />
 
       <div class="flex justify-end gap-2 mt-2">
-        <Button variant="subtle" @click="open = false">Cancel</Button>
-        <Button type="submit" variant="solid" :loading="loading">Create app</Button>
+        <Button variant="subtle" @click="open = false">{{ t('sites.cancel') }}</Button>
+        <Button type="submit" variant="solid" :loading="loading">{{ t('appCreation.create') }}</Button>
       </div>
     </form>
   </Dialog>

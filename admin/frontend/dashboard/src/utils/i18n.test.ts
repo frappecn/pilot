@@ -204,3 +204,14 @@ test('marketplace categories and install messages keep the registry identifiers'
   assert.equal(i18n.global.t('marketplace.appCount', { count: 1 }), '1 app')
   assert.equal(i18n.global.t('marketplace.appCount', { count: 3 }), '3 apps')
 })
+
+test('app creation messages retain branch names and normalized names', () => {
+  assert.deepEqual(Object.keys(messages.en.appCreation), Object.keys(messages['zh-CN'].appCreation))
+  i18n.global.locale.value = 'zh-CN'
+  assert.equal(i18n.global.t('appCreation.useBranch', { branch: 'feature/v16' }), '使用分支“feature/v16”')
+  assert.equal(i18n.global.t('appCreation.createdAs', { app: 'people_ops' }), '将以 people_ops 创建。')
+  assert.match(i18n.global.t('appCreation.onSite', { site: 'demo.example.com' }), /demo\.example\.com/)
+  assert.match(i18n.global.t('appCreation.connectAccount'), /连接账户.*仓库/)
+  assert.match(i18n.global.t('appCreation.githubWorkflow'), /GitHub Actions.*单元测试/)
+  i18n.global.locale.value = 'en'
+})

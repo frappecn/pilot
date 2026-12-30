@@ -283,3 +283,14 @@ test('account security messages retain credential policy and irreversible conseq
   i18n.global.locale.value = 'en'
   for (const req of PASSWORD_REQUIREMENTS) assert.equal(i18n.global.t(req.key), req.label)
 })
+
+test('Git settings translation retains token masking, repo scope and read-only access', () => {
+  assert.deepEqual(Object.keys(messages.en.gitSettings), Object.keys(messages['zh-CN'].gitSettings))
+  i18n.global.locale.value = 'zh-CN'
+  assert.equal(i18n.global.t('gitSettings.tokenPreview', { suffix: '9abc' }), '个人访问令牌 · ****9abc')
+  assert.match(i18n.global.t('gitSettings.tokenScope'), /repo/)
+  assert.match(i18n.global.t('gitSettings.replaceToken'), /只读访问权限/)
+  assert.match(i18n.global.t('gitSettings.disconnectWarning'), /失去.*访问权限.*无法安装私有应用/)
+  assert.equal(i18n.global.t('gitSettings.connectedAs', { username: 'octocat' }), '已连接为 octocat')
+  i18n.global.locale.value = 'en'
+})

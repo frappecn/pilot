@@ -12,6 +12,7 @@ import {
 } from 'frappe-ui'
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 
 import { apiErrorMessage, hasApiError } from '@/api/client'
 import { gitApi } from '@/api/git'
@@ -24,6 +25,7 @@ import { errorMessage } from '@/utils/error'
 const openSection = defineModel<{ id: string } | null>('openSection')
 const route = useRoute()
 const router = useRouter()
+const { t } = useI18n()
 
 const loading = ref(true)
 const connecting = ref(false)
@@ -73,17 +75,17 @@ const connectViaCentral = async () => {
     const returnUrl = `${window.location.origin}${route.path}?github=connected`
     const result = await gitApi.connectViaCentral(returnUrl)
     if (hasApiError(result))
-      throw new Error(apiErrorMessage(result, 'Could not reach Frappe Cloud.'))
+      throw new Error(apiErrorMessage(result, t('gitSettings.cloudFailed')))
     window.location.assign(result.url)
   } catch (e) {
-    error.value = errorMessage(e, 'Could not reach Frappe Cloud.')
+    error.value = errorMessage(e, t('gitSettings.cloudFailed'))
     redirecting.value = false
   }
 }
 
 const verifyAndConnect = async () => {
   if (!token.value.trim()) {
-    error.value = 'Paste a personal access token to connect.'
+    error.value = t('gitSettings.pasteToken')
     return
   }
   connecting.value = true
@@ -91,15 +93,15 @@ const verifyAndConnect = async () => {
   try {
     const result = await gitApi.connect('github', token.value.trim(), username.value.trim())
     if (hasApiError(result)) {
-      error.value = apiErrorMessage(result, 'Could not verify token.')
+      error.value = apiErrorMessage(result, t('gitSettings.verifyTokenFailed'))
     } else {
       token.value = ''
       status.value = { ...result, central: status.value?.central }
-      toast.success(`Connected as ${result.username}`)
+      toast.success(t('gitSettings.connectedAs', { username: result.username }))
       if (showTokenForm.value) openTokenScreen('github')
     }
   } catch (e) {
-    error.value = errorMessage(e, 'Could not verify token.')
+    error.value = errorMessage(e, t('gitSettings.verifyTokenFailed'))
   } finally {
     connecting.value = false
   }
@@ -109,10 +111,10 @@ const verifyConnection = async () => {
   verifying.value = true
   try {
     const result = await gitApi.repos()
-    if (Array.isArray(result)) toast.success('GitHub connection is working')
-    else toast.error(apiErrorMessage(result, 'GitHub connection failed'))
+    if (Array.isArray(result)) toast.success(t('gitSettings.verifyWorking'))
+    else toast.error(apiErrorMessage(result, t('gitSettings.connectionFailed')))
   } catch (e) {
-    toast.error(errorMessage(e, 'GitHub connection failed'))
+    toast.error(errorMessage(e, t('gitSettings.connectionFailed')))
   } finally {
     await load()
     verifying.value = false
@@ -124,7 +126,7 @@ const disconnect = async () => {
   try {
     const response = await gitApi.disconnect()
     if (!response.ok) {
-      toast.error(apiErrorMessage(await response.json(), 'Could not disconnect GitHub.'))
+      toast.error(apiErrorMessage(await response.json(), t('gitSettings.disconnectFailed')))
       return
     }
     username.value = ''
@@ -134,16 +136,16 @@ const disconnect = async () => {
   }
 }
 
-const centralActions: DropdownItem[] = [
-  { label: 'Verify connection', icon: 'lucide-circle-check', onClick: () => verifyConnection() },
-  { label: 'Manage repositories', icon: 'lucide-settings-2', onClick: () => connectViaCentral() },
+const centralActions = computed<DropdownItem[]>(() => [
+  { label: t('gitSettings.verifyConnection'), icon: 'lucide-circle-check', onClick: () => verifyConnection() },
+  { label: t('gitSettings.manageRepos'), icon: 'lucide-settings-2', onClick: () => connectViaCentral() },
   {
-    label: 'Disconnect',
+    label: t('gitSettings.disconnect'),
     icon: 'lucide-unplug',
     theme: 'red',
     onClick: () => (showDisconnect.value = true),
   },
-]
+])
 const confirmDisconnect = async () => {
   await disconnect()
 
@@ -153,7 +155,7 @@ const confirmDisconnect = async () => {
 onMounted(async () => {
   await load()
   if (route.query.github === 'connected') {
-    if (viaCentral.value) toast.success('GitHub connected through Frappe Cloud')
+    if (viaCentral.value) toast.success(t('gitSettings.cloudConnected'))
     router.replace({ query: { ...route.query, github: undefined } })
   }
 })
@@ -167,8 +169,8 @@ onMounted(async () => {
   <div v-else-if="viaCentral" class="space-y-6">
     <div class="flex justify-between items-start gap-3">
       <div>
-        <p class="text-base-medium text-ink-gray-8">Connected through Frappe Cloud</p>
-        <p class="text-ink-gray-5 text-p-sm">Read-only access to these repositories.</p>
+        <p class="text-base-medium text-ink-gray-8">{{ t('gitSettings.connectedCloud') }}</p>
+        <p class="text-ink-gray-5 text-p-sm">{{ t('gitSettings.readOnly') }}</p>
       </div>
       <Dropdown :options="centralActions" align="end">
         <template #default="{ open }">
@@ -176,8 +178,8 @@ onMounted(async () => {
             :active="open"
             :loading="verifying || redirecting || disconnecting"
             icon="lucide-ellipsis"
-            label="GitHub actions"
-            tooltip="Actions"
+            :label="t('gitSettings.actions')"
+            :tooltip="t('gitSettings.actions')"
           />
         </template>
       </Dropdown>
@@ -186,7 +188,7 @@ onMounted(async () => {
     <div v-for="account in centralAccounts" :key="account.account" class="space-y-1">
       <p class="text-sm-medium text-ink-gray-5">{{ account.account }}</p>
       <p v-if="!account.repositories.length" class="py-1.5 text-p-sm text-ink-gray-5">
-        No repositories granted.
+        {{ t('gitSettings.noRepos') }}
       </p>
       <div
         v-for="repository in account.repositories"
@@ -204,22 +206,22 @@ onMounted(async () => {
     <Alert
       v-if="centralError"
       theme="amber"
-      title="Frappe Cloud is not reachable"
+      :title="t('gitSettings.cloudUnreachable')"
       :dismissible="false"
     >
       <template #description>
-        <p class="text-ink-gray-6 text-p-sm">A personal access token still works.</p>
+        <p class="text-ink-gray-6 text-p-sm">{{ t('gitSettings.tokenFallback') }}</p>
       </template>
     </Alert>
 
     <Alert
       v-if="!connected && !showTokenForm"
       theme="blue"
-      title="Connect GitHub"
+      :title="t('appCreation.connectGithub')"
       :dismissible="false"
     >
       <template #description>
-        <p class="text-ink-gray-6 text-p-sm">Install private apps and browse your repos.</p>
+        <p class="text-ink-gray-6 text-p-sm">{{ t('gitSettings.connectDesc') }}</p>
       </template>
     </Alert>
 
@@ -236,25 +238,25 @@ onMounted(async () => {
           {{ username }}
           <span class="flex items-center gap-1.5 text-ink-gray-6 text-sm">
             <span class="bg-surface-green-5 rounded-full size-1.5" />
-            Connected
+            {{ t('gitSettings.connected') }}
           </span>
         </p>
 
         <p class="text-ink-gray-5 text-p-sm">
-          Personal access token · ****{{ status?.token_preview?.slice(-4) }}
+          {{ t('gitSettings.tokenPreview', { suffix: status?.token_preview?.slice(-4) }) }}
         </p>
       </div>
 
       <div class="flex items-center gap-2">
         <Button
-          label="Verify"
+          :label="t('gitSettings.verify')"
           icon-left="lucide-badge-check"
           :loading="verifying"
           @click="verifyConnection"
         />
 
         <Button
-          label="Disconnect"
+          :label="t('gitSettings.disconnect')"
           theme="red"
           icon-left="lucide-unplug"
           :loading="disconnecting"
@@ -265,10 +267,10 @@ onMounted(async () => {
 
     <div v-if="connected || tokenFormVisible" class="flex flex-col">
       <div v-if="tokenFormVisible" class="space-y-4">
-        <TextInput label="GitHub username" v-model="username" placeholder="octocat" />
+        <TextInput :label="t('gitSettings.username')" v-model="username" placeholder="octocat" />
 
         <TextInput
-          label="Personal access token"
+          :label="t('settingsNav.github-token')"
           required
           type="password"
           autocomplete="new-password"
@@ -284,13 +286,13 @@ onMounted(async () => {
             rel="noopener"
             class="inline-flex items-center gap-0.5 text-p-sm text-ink-gray-5 hover:text-ink-gray-8"
           >
-            Create a token with repo scope
+            {{ t('gitSettings.tokenScope') }}
             <span class="size-3 lucide-arrow-up-right" aria-hidden="true" />
           </a>
 
           <Button
             variant="solid"
-            :label="connected ? 'Save token' : 'Connect'"
+            :label="t(connected ? 'gitSettings.saveToken' : 'gitSettings.connect')"
             :loading="connecting"
             :disabled="!token.trim()"
             @click="verifyAndConnect"
@@ -304,43 +306,42 @@ onMounted(async () => {
       class="-mx-3 inset-dividers"
     >
       <SettingsRow
-        label="Connect through Frappe Cloud"
+        :label="t('gitSettings.cloudConnect')"
         :description="
           connected
-            ? 'Replace the token with read-only access to the repositories you choose.'
-            : 'Connect GitHub repositories easily.'
+            ? t('gitSettings.replaceToken')
+            : t('gitSettings.cloudConnectDesc')
         "
       >
         <Button :loading="redirecting" @click="connectViaCentral">
-          {{ connected ? 'Switch' : 'Connect' }}
+          {{ t(connected ? 'gitSettings.switch' : 'gitSettings.connect') }}
         </Button>
       </SettingsRow>
       <SettingsRow
         v-if="!connected"
-        label="Use a personal access token"
-        description="Store your own GitHub token on this server."
+        :label="t('gitSettings.useToken')"
+        :description="t('gitSettings.storeToken')"
       >
-        <Button @click="openTokenScreen('github-token')">Connect</Button>
+        <Button @click="openTokenScreen('github-token')">{{ t('gitSettings.connect') }}</Button>
       </SettingsRow>
     </div>
 
     <ErrorMessage v-if="error" :message="error" />
   </div>
 
-  <Dialog v-model="showDisconnect" title="Disconnect GitHub" size="sm">
+  <Dialog v-model="showDisconnect" :title="t('gitSettings.disconnectTitle')" size="sm">
     <p class="text-ink-gray-7 text-p-base">
-      Pilot loses access to your GitHub repositories. Private apps can't be installed until you
-      connect again.
+      {{ t('gitSettings.disconnectWarning') }}
     </p>
 
     <template #actions>
       <div class="flex justify-end gap-2">
-        <Button variant="ghost" label="Cancel" @click="showDisconnect = false" />
+        <Button variant="ghost" :label="t('sites.cancel')" @click="showDisconnect = false" />
 
         <Button
           variant="solid"
           theme="red"
-          label="Disconnect"
+          :label="t('gitSettings.disconnect')"
           :loading="disconnecting"
           @click="confirmDisconnect"
         />

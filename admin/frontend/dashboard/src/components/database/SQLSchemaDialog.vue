@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Button, Dialog, TextInput } from 'frappe-ui'
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import Table from '@/components/common/Table.vue'
 
@@ -14,13 +15,14 @@ const props = withDefaults(defineProps<Props>(), {
   schema: () => [],
 })
 const emit = defineEmits(['preview'])
+const { t } = useI18n()
 
 const show = defineModel({ default: false })
 
-const schemaColumns = [
-  { key: 'name', label: 'Column', class: 'font-mono' },
-  { key: 'type', label: 'Type', class: 'font-mono' },
-]
+const schemaColumns = computed(() => [
+  { key: 'name', label: t('sqlConsole.column'), class: 'font-mono' },
+  { key: 'type', label: t('sqlConsole.type'), class: 'font-mono' },
+])
 
 const search = ref('')
 const selected = ref<TableSchema | null>(null)
@@ -45,12 +47,12 @@ const preview = (table: TableSchema) => {
 </script>
 
 <template>
-  <Dialog v-model="show" title="Tables" size="3xl">
+  <Dialog v-model="show" :title="t('sqlConsole.tables')" size="3xl">
     <div class="flex sm:flex-row flex-col gap-4 sm:h-[400px]">
       <aside
         class="flex flex-col gap-2 pb-2 sm:pb-0 sm:pr-4 border-b border-outline-gray-1.5 sm:border-r sm:border-b-0 sm:w-56 max-h-60 sm:max-h-none shrink-0"
       >
-        <TextInput v-model="search" placeholder="Search tables" autocomplete="off">
+        <TextInput v-model="search" :placeholder="t('sqlConsole.searchTables')" autocomplete="off">
           <template #prefix>
             <span class="size-4 text-ink-gray-5 lucide-search" />
           </template>
@@ -69,7 +71,7 @@ const preview = (table: TableSchema) => {
           </button>
 
           <p v-if="!filteredTables.length" class="px-2 py-1.5 text-ink-gray-5 text-sm">
-            No tables found
+            {{ t('sqlConsole.noTables') }}
           </p>
         </nav>
       </aside>
@@ -78,13 +80,13 @@ const preview = (table: TableSchema) => {
         <header class="flex items-center gap-2 h-7">
           <h3 class="text-ink-gray-8 text-base-medium truncate">{{ selected.name }}</h3>
 
-          <span class="text-ink-gray-5 text-sm">{{ `${selected.columns.length} columns` }}</span>
+          <span class="text-ink-gray-5 text-sm">{{ t('sqlConsole.columns', { count: selected.columns.length }) }}</span>
 
           <Button
             class="ml-auto"
             variant="outline"
             icon-left="lucide-eye"
-            label="Preview data"
+            :label="t('sqlConsole.preview')"
             @click="preview(selected)"
           />
         </header>
@@ -99,7 +101,7 @@ const preview = (table: TableSchema) => {
       </div>
 
       <p v-else class="flex flex-1 justify-center items-center py-6 text-ink-gray-5 text-sm">
-        Pick a table to see its columns
+        {{ t('sqlConsole.pickTable') }}
       </p>
     </div>
   </Dialog>

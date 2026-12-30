@@ -238,3 +238,14 @@ test('Python console translations keep write confirmation and exit code meaning'
   i18n.global.locale.value = 'en'
   assert.equal(i18n.global.t('console.writeWarning'), 'Changes this script makes will be saved to the database.')
 })
+
+test('SQL console localizes result metadata but never alters SQL values', () => {
+  assert.deepEqual(Object.keys(messages.en.sqlConsole), Object.keys(messages['zh-CN'].sqlConsole))
+  i18n.global.locale.value = 'zh-CN'
+  assert.equal(i18n.global.t('sqlConsole.affected', { count: 17 }), '影响 17 行')
+  assert.match(i18n.global.t('sqlConsole.writeWarning'), /更改.*保存到数据库/)
+  assert.equal(i18n.global.t('sqlConsole.rowRange', { range: '11–20', total: 300 }), '共 300 行，当前 11–20 行')
+  assert.equal(i18n.global.t('sqlConsole.truncated'), '（已截断）')
+  i18n.global.locale.value = 'en'
+  assert.equal(i18n.global.t('sqlConsole.writeWarning'), 'Changes this query makes will be saved to the database.')
+})

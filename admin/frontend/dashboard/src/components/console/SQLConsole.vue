@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { Alert, Button, Checkbox, Dialog, KeyboardShortcut, Select, TabButtons } from 'frappe-ui'
+import { useI18n } from 'vue-i18n'
 
 import ResizableEditor from '@/components/console/ResizableEditor.vue'
 import SQLCodeEditor from '@/components/database/SQLCodeEditor.vue'
@@ -19,6 +20,7 @@ interface QueryResult extends ExecutedQuery {
 }
 
 const props = defineProps<{ site: string; dbType: string }>()
+const { t } = useI18n()
 
 // ── State ─────────────────────────────────────────────────────────────────────
 
@@ -41,7 +43,7 @@ const isReadWrite = computed({
 const currentResult = computed(() => results.value[activeTab.value] || null)
 
 const tabOptions = computed(() =>
-  results.value.map((_result, i) => ({ label: `Query ${i + 1}`, value: i })),
+  results.value.map((_result, i) => ({ label: t('sqlConsole.query', { count: i + 1 }), value: i })),
 )
 
 // ── Pagination ────────────────────────────────────────────────────────────────
@@ -138,13 +140,13 @@ const executeQuery = async (raw: string) => {
     const executed: QueryResult[] = []
     for (const stmt of statements) {
       const data = await databaseApi.execute(props.site, stmt, readOnly.value)
-      if (hasApiError(data)) throw new Error(apiErrorMessage(data, 'Query failed.'))
+      if (hasApiError(data)) throw new Error(apiErrorMessage(data, t('sqlConsole.queryFailedPeriod')))
       executed.push({ ...data, query: stmt })
     }
     results.value = executed
     if (!readOnly.value) refreshSchema()
   } catch (caught) {
-    error.value = errorMessage(caught, 'Query failed')
+    error.value = errorMessage(caught, t('sqlConsole.queryFailed'))
   } finally {
     running.value = false
   }
@@ -219,7 +221,7 @@ watch(perPage, () => {
 
       <template #footer>
         <footer class="flex flex-wrap items-center gap-2 bg-surface-gray-1 px-4 py-1.5">
-          <Checkbox v-model="isReadWrite" size="xs" label="Read/Write" />
+          <Checkbox v-model="isReadWrite" size="xs" :label="t('console.readWrite')" />
 
           <Button
             class="mr-auto"
@@ -229,7 +231,7 @@ watch(perPage, () => {
             :disabled="!schema.length"
             @click="showSchema = true"
           >
-            Tables
+            {{ t('sqlConsole.tables') }}
             <template v-if="schema.length" #suffix>
               <span class="text-ink-gray-5 text-xs">{{ schema.length }}</span>
             </template>
@@ -249,7 +251,7 @@ watch(perPage, () => {
             :disabled="!query.trim()"
             @click="runQuery"
           >
-            Execute
+            {{ t('console.execute') }}
           </Button>
         </footer>
       </template>
@@ -260,7 +262,7 @@ watch(perPage, () => {
         v-if="error"
         class="border border-outline-gray-2"
         theme="red"
-        title="Query failed"
+        :title="t('sqlConsole.queryFailed')"
         :dismissible="false"
       >
         <template #description>
@@ -283,9 +285,9 @@ watch(perPage, () => {
             class="flex justify-center items-center gap-2 py-8 text-ink-gray-6 text-sm"
           >
             <span class="size-4 text-ink-green-3 lucide-check-circle" />
-            Query executed successfully
+            {{ t('sqlConsole.success') }}
             <span v-if="currentResult.affected_rows != null"
-              >· {{ currentResult.affected_rows }} row(s) affected</span
+              >· {{ t('sqlConsole.affected', { count: currentResult.affected_rows }) }}</span
             >
           </div>
 
@@ -305,7 +307,7 @@ watch(perPage, () => {
               v-if="!paginatedRowObjects.length"
               class="flex justify-center items-center min-h-[320px] text-ink-gray-4 text-sm"
             >
-              No rows returned.
+              {{ t('sqlConsole.noRows') }}
             </p>
 
             <div
@@ -313,23 +315,22 @@ watch(perPage, () => {
               class="flex flex-wrap justify-between items-center gap-2 bg-surface-base px-1 py-1 border-t border-outline-gray-2"
             >
               <Button variant="ghost" size="xs" iconLeft="lucide-download" @click="exportCsv">
-                Download as CSV
+                {{ t('sqlConsole.csv') }}
               </Button>
 
               <div class="flex items-center gap-3">
                 <div
                   class="hidden sm:flex items-center gap-1.5 pr-3 border-r-2 border-outline-gray-2"
                 >
-                  <span class="text-ink-gray-5 text-xs shrink-0">Per Page</span>
+                  <span class="text-ink-gray-5 text-xs shrink-0">{{ t('sqlConsole.perPage') }}</span>
                   <Select side="bottom" v-model="perPage" class="max-w-16" :options="pageOptions" />
                 </div>
 
                 <span
                   class="hidden sm:inline tabular-nums text-ink-gray-5 text-xs whitespace-nowrap"
                 >
-                  {{ rowRange }}
-                  of {{ currentResult.row_count }} rows
-                  <span v-if="currentResult.truncated">(truncated)</span>
+                  {{ t('sqlConsole.rowRange', { range: rowRange, total: currentResult.row_count }) }}
+                  <span v-if="currentResult.truncated">{{ t('sqlConsole.truncated') }}</span>
                 </span>
 
                 <div class="flex items-center">
@@ -339,7 +340,7 @@ watch(perPage, () => {
                     iconLeft="lucide-arrow-left"
                     :disabled="page <= 1"
                     @click="page--"
-                    >Prev</Button
+                    >{{ t('sqlConsole.prev') }}</Button
                   >
                   <Button
                     variant="ghost"
@@ -347,7 +348,7 @@ watch(perPage, () => {
                     iconRight="lucide-arrow-right"
                     :disabled="page >= totalPages"
                     @click="page++"
-                    >Next</Button
+                    >{{ t('sqlConsole.next') }}</Button
                   >
                 </div>
               </div>
@@ -360,7 +361,7 @@ watch(perPage, () => {
             class="flex items-center gap-1.5 list-none text-ink-gray-5 hover:text-ink-gray-8 text-xs cursor-pointer"
           >
             <span class="size-4 transition-transform group-open:rotate-90 lucide-chevron-right" />
-            View SQL Query
+            {{ t('sqlConsole.viewQuery') }}
           </summary>
 
           <SqlCodeBlock class="mt-3" :code="currentResult.query" />
@@ -371,7 +372,7 @@ watch(perPage, () => {
 
   <SQLSchemaDialog v-model="showSchema" :schema="schema" @preview="previewTable" />
 
-  <Dialog v-model="showConfirm" title="Run in Read/Write mode" size="lg">
+  <Dialog v-model="showConfirm" :title="t('console.readWriteTitle')" size="lg">
     <div class="flex flex-col gap-3">
       <div class="flex items-center gap-3">
         <span class="grid size-8 shrink-0 place-items-center rounded-4 bg-surface-gray-2">
@@ -385,7 +386,7 @@ watch(perPage, () => {
       </div>
 
       <p class="text-p-sm text-ink-gray-6">
-        Changes this query makes will be saved to the database.
+        {{ t('sqlConsole.writeWarning') }}
       </p>
 
       <SqlCodeBlock :code="pendingQuery" :copyable="false" />
@@ -393,8 +394,8 @@ watch(perPage, () => {
 
     <template #actions>
       <div class="flex justify-end gap-2">
-        <Button variant="subtle" @click="showConfirm = false">Cancel</Button>
-        <Button variant="solid" @click="confirmRunQuery">Execute</Button>
+        <Button variant="subtle" @click="showConfirm = false">{{ t('sites.cancel') }}</Button>
+        <Button variant="solid" @click="confirmRunQuery">{{ t('console.execute') }}</Button>
       </div>
     </template>
   </Dialog>

@@ -58,3 +58,13 @@ test('site labels pluralize app counts and retain search text', () => {
   assert.equal(i18n.global.t('sites.noApps', { query: 'erpnext' }), '没有与“erpnext”匹配的应用')
   i18n.global.locale.value = 'en'
 })
+
+test('site details preserve app and site identifiers in translated notices', () => {
+  assert.deepEqual(Object.keys(messages.en.siteDetail), Object.keys(messages['zh-CN'].siteDetail))
+  const values = { app: 'ERPNext', site: 'demo.example.com' }
+  i18n.global.locale.value = 'en'
+  assert.equal(i18n.global.t('siteDetail.installed', values), 'ERPNext installed on demo.example.com')
+  i18n.global.locale.value = 'zh-CN'
+  assert.equal(i18n.global.t('siteDetail.uninstalled', values), '已从 demo.example.com 卸载 ERPNext')
+  i18n.global.locale.value = 'en'
+})

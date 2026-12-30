@@ -11,6 +11,7 @@ import {
   toast,
 } from 'frappe-ui'
 import { computed, onMounted, onUnmounted, ref, watch, watchEffect } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { apiErrorMessage, hasApiError } from '@/api/client'
 import { tasksApi } from '@/api/tasks'
@@ -36,13 +37,14 @@ import { siteLabel } from '@/utils/taskFormat'
 import { openTaskDetailPage } from '@/utils/taskRoute'
 
 const route = useRoute()
+const { t } = useI18n()
 const router = useRouter()
 const siteName = Array.isArray(route.params.name) ? route.params.name[0] : route.params.name
 
 const { setBreadcrumbs } = useBreadcrumbs()
 const { site, error, status, load, reload, login, backup, apps, loadApps } = useSite(siteName)
 
-setBreadcrumbs([{ label: 'Sites', route: { name: 'Sites' } }, { label: siteName }])
+watchEffect(() => setBreadcrumbs([{ label: t('nav.sites'), route: { name: 'Sites' } }, { label: siteName }]))
 
 const STATUS_THEMES: Record<string, BadgeProps['theme']> = {
   online: 'green',
@@ -52,26 +54,29 @@ const STATUS_THEMES: Record<string, BadgeProps['theme']> = {
 }
 
 const STATUS_LABELS: Record<string, string> = {
-  online: 'Active',
-  broken: 'Broken',
-  offline: 'Paused',
-  provisioning: 'Creating',
+  online: 'sites.active',
+  broken: 'sites.broken',
+  offline: 'sites.paused',
+  provisioning: 'sites.creating',
 }
 
-const statusLabel = computed(() => STATUS_LABELS[status.value] ?? status.value)
+const statusLabel = computed(() => {
+  const label = STATUS_LABELS[status.value]
+  return label ? t(label) : status.value
+})
 const statusBadgeTheme = computed(() => STATUS_THEMES[status.value] ?? 'gray')
 
 const { vpn, isVpnEnabled, loadVpn } = useVpn()
 
 const ALL_TABS = [
-  { value: 'overview', label: 'Overview', icon: 'lucide-layout-dashboard' },
-  { value: 'analytics', label: 'Analytics', icon: 'lucide-chart-line' },
-  { value: 'apps', label: 'Apps', icon: 'lucide-package' },
-  { value: 'backups', label: 'Backups', icon: 'lucide-archive' },
-  { value: 'config', label: 'Config', icon: 'lucide-braces' },
-  { value: 'activity', label: 'Activity', icon: 'lucide-history' },
-  { value: 'vpn', label: 'VPN', icon: 'lucide-network' },
-  { value: 'settings', label: 'Settings', icon: 'lucide-settings' },
+  { value: 'overview', label: 'siteDetail.overview', icon: 'lucide-layout-dashboard' },
+  { value: 'analytics', label: 'nav.analytics', icon: 'lucide-chart-line' },
+  { value: 'apps', label: 'sites.apps', icon: 'lucide-package' },
+  { value: 'backups', label: 'siteDetail.backups', icon: 'lucide-archive' },
+  { value: 'config', label: 'siteDetail.config', icon: 'lucide-braces' },
+  { value: 'activity', label: 'nav.activity', icon: 'lucide-history' },
+  { value: 'vpn', label: 'nav.vpn', icon: 'lucide-network' },
+  { value: 'settings', label: 'nav.settings', icon: 'lucide-settings' },
 ]
 
 const VALID_TABS = ALL_TABS.map((t) => t.value)
@@ -95,14 +100,17 @@ watch(
   },
 )
 
-const tabLabel = computed(() => ALL_TABS.find((t) => t.value === activeTab.value)?.label ?? '')
+const tabLabel = computed(() => {
+  const label = ALL_TABS.find((tab) => tab.value === activeTab.value)?.label
+  return label ? t(label) : ''
+})
 watchEffect(() => {
   if (site.value) document.title = `${site.value.name} | ${tabLabel.value}`
 })
 
 const APP_ACTIONS: Record<string, string> = {
-  'install-app': 'installed',
-  'uninstall-app': 'uninstalled',
+  'install-app': 'siteDetail.installed',
+  'uninstall-app': 'siteDetail.uninstalled',
 }
 const appRegistry = useAppRegistry()
 const appAction = computed(() => {
@@ -119,7 +127,7 @@ watch(
     const appDetail = apps.value.find((app) => app.name === value.app)
     const title =
       appRegistry.titleMap.value[value.app] || toSentenceCase(appDetail?.title) || value.app
-    toast.success(`${title} ${APP_ACTIONS[value.action]} on ${siteName}`)
+    toast.success(t(APP_ACTIONS[value.action], { app: title, site: siteName }))
     router.replace({ name: 'SiteDetail', params: { name: siteName, tab: activeTab.value } })
   },
   { immediate: true },
@@ -138,7 +146,7 @@ const setupSite = async () => {
   try {
     await login()
   } catch (caught) {
-    toast.error(errorMessage(caught, 'Could not open the setup wizard'))
+    toast.error(errorMessage(caught, t('siteDetail.setupFailed')))
   } finally {
     settingUpSite.value = false
   }
@@ -160,25 +168,25 @@ const viewCreateJob = async () => {
     if (job) openTaskDetailPage(router, job.task_id)
     else viewJobs()
   } catch (caught) {
-    toast.error(errorMessage(caught, 'Could not load the site job'))
+    toast.error(errorMessage(caught, t('siteDetail.jobFailed')))
   }
 }
 
 const loginAsAdmin = () => {
   toast.promise(login({ onHint: (hint) => toast.info(hint) }), {
-    loading: 'Logging in as admin',
-    success: 'Logged in as admin',
-    error: (caught: unknown) => errorMessage(caught, 'Could not log in as admin'),
+    loading: t('sites.loggingIn'),
+    success: t('sites.loggedIn'),
+    error: (caught: unknown) => errorMessage(caught, t('sites.loginFailed')),
   })
 }
 
 const backupNow = async () => {
   try {
     const result = await backup()
-    if (hasApiError(result)) toast.error(apiErrorMessage(result, 'Could not start backup'))
+    if (hasApiError(result)) toast.error(apiErrorMessage(result, t('sites.backupFailed')))
     else openTaskDetailPage(router, result.task_id)
   } catch (caught) {
-    toast.error(errorMessage(caught, 'Could not start backup'))
+    toast.error(errorMessage(caught, t('sites.backupFailed')))
   }
 }
 
@@ -195,25 +203,25 @@ const checkForUpdates = () => {
   })
 
   toast.promise(checked, {
-    loading: 'Checking for updates',
+    loading: t('siteDetail.checkingUpdates'),
     success: () =>
-      appUpdates.updatesAvailable.value ? 'Updates are available' : 'All apps are up to date',
-    error: 'Could not check for updates',
+      t(appUpdates.updatesAvailable.value ? 'siteDetail.updatesAvailable' : 'siteDetail.upToDate'),
+    error: t('siteDetail.checkFailed'),
   })
 }
 
 const menuOptions = computed(() => [
   ...(isMobile.value
-    ? [{ label: 'Install app', icon: 'lucide-plus', onClick: goToMarketplace }]
+    ? [{ label: t('siteDetail.installApp'), icon: 'lucide-plus', onClick: goToMarketplace }]
     : []),
-  { label: 'Login as admin', icon: 'lucide-log-in', onClick: loginAsAdmin },
+  { label: t('sites.admin'), icon: 'lucide-log-in', onClick: loginAsAdmin },
   ...(session.codeEditor
-    ? [{ label: 'Open in code editor', icon: 'lucide-code', onClick: openInEditor }]
+    ? [{ label: t('siteDetail.openEditor'), icon: 'lucide-code', onClick: openInEditor }]
     : []),
-  { label: 'Check for updates', icon: 'lucide-refresh-cw', onClick: checkForUpdates },
-  { label: 'Back up now', icon: 'lucide-archive', onClick: backupNow },
-  { label: 'View jobs', icon: 'lucide-list-checks', onClick: viewJobs },
-  { label: 'Clone site', icon: 'lucide-copy', onClick: () => (showClone.value = true) },
+  { label: t('siteDetail.checkUpdates'), icon: 'lucide-refresh-cw', onClick: checkForUpdates },
+  { label: t('sites.backup'), icon: 'lucide-archive', onClick: backupNow },
+  { label: t('sites.jobs'), icon: 'lucide-list-checks', onClick: viewJobs },
+  { label: t('siteDetail.clone'), icon: 'lucide-copy', onClick: () => (showClone.value = true) },
 ])
 
 const showClone = ref(false)
@@ -243,7 +251,7 @@ watch(
 watch(
   () => site.value?.setup_complete,
   (complete, wasComplete) => {
-    if (complete && wasComplete === false) toast.success('Site setup is complete')
+    if (complete && wasComplete === false) toast.success(t('siteDetail.setupComplete'))
   },
 )
 
@@ -268,7 +276,7 @@ onMounted(async () => {
           v-for="tab in tabs"
           :key="tab.value"
           :value="tab.value"
-          :label="tab.label"
+          :label="t(tab.label)"
           :icon-left="tab.icon"
           class="py-1.5"
         />
@@ -299,17 +307,17 @@ onMounted(async () => {
   <Teleport defer to="#header-actions">
     <Button v-if="site && status === 'provisioning'" @click="viewCreateJob">
       <template #prefix><span class="size-4 lucide-list-checks" /></template>
-      View job
+      {{ t('siteDetail.viewJob') }}
     </Button>
 
     <Button v-if="site" class="hidden sm:flex" @click="goToMarketplace">
       <template #prefix><span class="size-4 lucide-plus" /></template>
-      Install app
+      {{ t('siteDetail.installApp') }}
     </Button>
 
     <Dropdown v-if="site" :options="menuOptions">
       <template #default="{ open }">
-        <Button :active="open" icon="lucide-ellipsis" label="Site actions" tooltip="Site actions" />
+        <Button :active="open" icon="lucide-ellipsis" :label="t('sites.actions')" :tooltip="t('sites.actions')" />
       </template>
     </Dropdown>
 
@@ -319,8 +327,8 @@ onMounted(async () => {
       @click="site?.setup_complete ? openSite() : setupSite()"
     >
       <template #prefix><span class="size-4 lucide-external-link" /></template>
-      <span class="hidden sm:inline">{{ site?.setup_complete ? 'Visit site' : 'Setup site' }}</span>
-      <span class="sm:hidden">{{ site?.setup_complete ? 'Open' : 'Setup' }}</span>
+      <span class="hidden sm:inline">{{ t(site?.setup_complete ? 'sites.visit' : 'siteDetail.setupSite') }}</span>
+      <span class="sm:hidden">{{ t(site?.setup_complete ? 'siteDetail.open' : 'siteDetail.setup') }}</span>
     </Button>
   </Teleport>
 

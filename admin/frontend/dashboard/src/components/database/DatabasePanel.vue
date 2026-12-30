@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Badge, Button } from 'frappe-ui'
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 interface Props {
   title?: string
@@ -16,6 +17,7 @@ const props = withDefaults(defineProps<Props>(), {
   loading: false,
 })
 
+const { t } = useI18n()
 const emit = defineEmits(['refresh', 'open'])
 
 const badges = computed(() => [props.badge].flat().filter(Boolean))
@@ -51,8 +53,8 @@ watch(
       <Button
         variant="ghost"
         icon="lucide-refresh-cw"
-        label="Refresh"
-        tooltip="Refresh"
+        :label="t('activity.refresh')"
+        :tooltip="t('activity.refresh')"
         :loading="loading"
         @click="$emit('refresh')"
       />

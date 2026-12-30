@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { Button } from 'frappe-ui'
+import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 
 import EmptyState from '@/components/common/EmptyState.vue'
 
 const router = useRouter()
+const { t } = useI18n()
 
 const openDatabaseSettings = () =>
   router.push({ name: 'Settings', params: { section: 'database' } })
@@ -13,14 +15,14 @@ const openDatabaseSettings = () =>
 <template>
   <EmptyState
     icon="lucide-gauge"
-    title="Performance Schema is off"
-    description="MariaDB collects no query or index statistics while it is off, so there is nothing to show here."
+    :title="t('analyzer.schemaOff')"
+    :description="t('analyzer.schemaOffDesc')"
     :bordered="false"
     compact
     class="py-10"
   >
     <Button variant="subtle" size="sm" @click="openDatabaseSettings">
-      Turn it on in Settings
+      {{ t('analyzer.turnOn') }}
     </Button>
   </EmptyState>
 </template>

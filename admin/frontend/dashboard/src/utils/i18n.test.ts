@@ -391,3 +391,16 @@ test('storage translations preserve binlog purge consequences and sizes', () => 
   assert.equal(t('storage.diskUsage', { used: '10 GB', total: '20 GB' }), '10 GB / 20 GB')
   i18n.global.locale.value = 'en'
 })
+
+test('database analyzer translations retain process ID, transaction rollback and server-wide purge risks', () => {
+  assert.deepEqual(Object.keys(messages.en.analyzer), Object.keys(messages['zh-CN'].analyzer))
+  i18n.global.locale.value = 'zh-CN'
+  const t = i18n.global.t
+  assert.match(t('analyzer.rollback'), /回滚.*未完成.*事务/)
+  assert.match(t('analyzer.sharedWarning'), /所有 Bench.*时间点恢复.*复制/)
+  assert.match(t('analyzer.newestWarning'), /最新.*正在使用.*所有较旧/)
+  assert.equal(t('analyzer.connection', { id: 432 }), '连接 432')
+  assert.equal(t('analyzer.range', { first: 'mariadb-bin.000001', last: '000010' }), 'mariadb-bin.000001 至 .000010')
+  i18n.global.locale.value = 'en'
+  assert.equal(t('analyzer.deleteCount', { count: 2 }), 'Delete 2 files')
+})

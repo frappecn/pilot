@@ -14,6 +14,7 @@ import {
   toast,
 } from 'frappe-ui'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 
 import EmptyState from '@/components/common/EmptyState.vue'
@@ -41,42 +42,43 @@ import { formatBytes } from '@/utils/format'
 import { formatSql } from '@/utils/sql'
 import { relativeTime } from '@/utils/time'
 
+const { t, locale } = useI18n()
 const AUTO_REFRESH_INTERVAL_MS = 2000
 
-const processColumns = [
+const processColumns = computed(() => [
   { label: '#', key: 'number', class: 'w-10' },
   { label: 'ID', key: 'id', class: 'w-[10%]' },
-  { label: 'State', key: 'state', class: 'w-[10%]' },
-  { label: 'Time', key: 'time', class: 'w-[10%]' },
-  { label: 'User', key: 'user', class: 'w-[10%]' },
-  { label: 'Host', key: 'host', class: 'w-[24%]' },
-  { label: 'Command', key: 'command', class: 'w-[10%]' },
-  { label: 'Query', key: 'query', class: 'w-[12%]' },
+  { label: t('analyzer.state'), key: 'state', class: 'w-[10%]' },
+  { label: t('analyzer.time'), key: 'time', class: 'w-[10%]' },
+  { label: t('analyzer.user'), key: 'user', class: 'w-[10%]' },
+  { label: t('analyzer.host'), key: 'host', class: 'w-[24%]' },
+  { label: t('analyzer.command'), key: 'command', class: 'w-[10%]' },
+  { label: t('analyzer.query'), key: 'query', class: 'w-[12%]' },
   { label: '', key: 'actions', class: 'w-20' },
-]
+])
 
-const lockColumns = [
+const lockColumns = computed(() => [
   { label: '#', key: 'number', class: 'w-10' },
   { label: 'ID', key: 'id', class: 'w-[7%]' },
-  { label: 'Type', key: 'type', class: 'w-[7%]' },
-  { label: 'Mode', key: 'mode', class: 'w-[6%]' },
-  { label: 'Table', key: 'table', class: 'w-[11%]' },
-  { label: 'Index', key: 'index', class: 'w-[7%]' },
-  { label: 'Started', key: 'started', class: 'w-[11%]' },
-  { label: 'Query', key: 'query', class: 'w-[15%]' },
-  { label: 'Locked', key: 'rowsLocked', class: 'w-[6%]' },
-  { label: 'Modified', key: 'rowsModified', class: 'w-[6%]' },
-  { label: 'Blocked by', key: 'blocker' },
-]
+  { label: t('analyzer.type'), key: 'type', class: 'w-[7%]' },
+  { label: t('analyzer.mode'), key: 'mode', class: 'w-[6%]' },
+  { label: t('analyzer.table'), key: 'table', class: 'w-[11%]' },
+  { label: t('analyzer.index'), key: 'index', class: 'w-[7%]' },
+  { label: t('analyzer.started'), key: 'started', class: 'w-[11%]' },
+  { label: t('analyzer.query'), key: 'query', class: 'w-[15%]' },
+  { label: t('analyzer.locked'), key: 'rowsLocked', class: 'w-[6%]' },
+  { label: t('analyzer.modified'), key: 'rowsModified', class: 'w-[6%]' },
+  { label: t('analyzer.blockedBy'), key: 'blocker' },
+])
 
-const binlogColumns = [
+const binlogColumns = computed(() => [
   { label: '#', key: 'number', class: 'w-10' },
   { label: '', key: 'selected', class: 'w-10' },
-  { label: 'File', key: 'name', class: 'w-[44%]' },
-  { label: 'Date', key: 'date', class: 'w-[33%]' },
-  { label: 'Size', key: 'size', class: 'w-[23%]' },
+  { label: t('analyzer.file'), key: 'name', class: 'w-[44%]' },
+  { label: t('analyzer.date'), key: 'date', class: 'w-[33%]' },
+  { label: t('analyzer.size'), key: 'size', class: 'w-[23%]' },
   { label: '', key: 'actions', class: 'w-12' },
-]
+])
 
 const route = useRoute()
 const router = useRouter()
@@ -148,13 +150,13 @@ const lockRows = computed(() =>
     index: row.index || '—',
     // UTC from the server, shown in the viewer's time zone.
     started: row.started
-      ? new Date(row.started).toLocaleString(undefined, { dateStyle: 'short', timeStyle: 'medium' })
+      ? new Date(row.started).toLocaleString(locale.value, { dateStyle: 'short', timeStyle: 'medium' })
       : '—',
     query: truncateQuery(row.query),
     rowsLocked: row.rows_locked ?? '—',
     rowsModified: row.rows_modified ?? '—',
     blocker: row.blocking_thread_id ? blockingProcess(row) : null,
-    blockerQuery: truncateQuery(row.blocking_query) || 'Idle in transaction',
+    blockerQuery: truncateQuery(row.blocking_query) || t('analyzer.idle'),
   })),
 )
 
@@ -174,7 +176,7 @@ const binlogRows = computed(() =>
   binlogs.value.map((file, index) => ({
     number: index + 1,
     name: file.name,
-    date: relativeTime(file.modified_ms ?? 0),
+    date: relativeTime(file.modified_ms ?? 0, locale.value),
     size: formatBytes(file.size_bytes),
     index,
     isActive: index === binlogs.value.length - 1,
@@ -209,11 +211,11 @@ const purgeRange = computed(() => {
 
   if (files.length < 2) return files[0]?.name ?? ''
 
-  return `${files[0].name} to .${files[files.length - 1].name.split('.').pop()}`
+  return t('analyzer.range', { first: files[0].name, last: files[files.length - 1].name.split('.').pop() || '' })
 })
 
 const lockColumnsBadge = computed(() =>
-  configuredEngine.value === 'postgres' ? "Some columns aren't available for PostgreSQL" : '',
+  configuredEngine.value === 'postgres' ? t('analyzer.postgresColumns') : '',
 )
 
 // Binary logs are a MariaDB concept; the engine reports no status when it has none.
@@ -230,7 +232,7 @@ const hasBinlogs = computed(() => {
 // Only sites on this server can be scoped to; a SQLite site owns a file, not a
 // database on the bench's engine.
 const siteOptions = computed(() => [
-  { label: 'All databases', value: '' },
+  { label: t('analyzer.allDatabases'), value: '' },
   ...sites.value
     .filter((site) => site.db_type === configuredEngine.value)
     .map((site) => ({ label: site.name, value: site.name })),
@@ -239,16 +241,16 @@ const siteOptions = computed(() => [
 const scopeBadge = computed(() => selectedSite.value)
 
 const sections = computed(() => [
-  { value: 'size', label: 'Size', iconLeft: 'lucide-hard-drive' },
-  { value: 'processes', label: 'Processes', iconLeft: 'lucide-activity' },
-  { value: 'locks', label: 'Locks', iconLeft: 'lucide-lock' },
+  { value: 'size', label: t('analyzer.size'), iconLeft: 'lucide-hard-drive' },
+  { value: 'processes', label: t('analyzer.processes'), iconLeft: 'lucide-activity' },
+  { value: 'locks', label: t('analyzer.locks'), iconLeft: 'lucide-lock' },
   ...(configuredEngine.value === 'mariadb'
-    ? [{ value: 'deadlocks', label: 'Deadlocks', iconLeft: 'lucide-swords' }]
+    ? [{ value: 'deadlocks', label: t('analyzer.deadlocks'), iconLeft: 'lucide-swords' }]
     : []),
-  { value: 'queries', label: 'Queries', iconLeft: 'lucide-scan-search' },
-  { value: 'indexes', label: 'Indexes', iconLeft: 'lucide-list-tree' },
+  { value: 'queries', label: t('analyzer.queries'), iconLeft: 'lucide-scan-search' },
+  { value: 'indexes', label: t('analyzer.indexes'), iconLeft: 'lucide-list-tree' },
   ...(hasBinlogs.value
-    ? [{ value: 'binlogs', label: 'Binary logs', iconLeft: 'lucide-scroll-text' }]
+    ? [{ value: 'binlogs', label: t('analyzer.binlogs'), iconLeft: 'lucide-scroll-text' }]
     : []),
 ])
 
@@ -291,12 +293,12 @@ const kill = async () => {
   killError.value = ''
   try {
     const result = await databaseApi.killProcess(target.id)
-    if (hasApiError(result)) throw new Error(apiErrorMessage(result, 'Could not kill the process.'))
+    if (hasApiError(result)) throw new Error(apiErrorMessage(result, t('analyzer.killFailed')))
     showKillDialog.value = false
-    toast.success(`Killed process ${target.id}`)
+    toast.success(t('analyzer.killed', { id: target.id }))
     await (picked.value === 'locks' ? loadLockWaits() : loadProcesses())
   } catch (caught) {
-    killError.value = errorMessage(caught, 'Could not kill the process.')
+    killError.value = errorMessage(caught, t('analyzer.killFailed'))
   } finally {
     killing.value = false
   }
@@ -317,15 +319,15 @@ const purge = async () => {
   try {
     const result = await databaseApi.binlogs.purge(keepFrom.name)
     if (hasApiError(result)) {
-      throw new Error(apiErrorMessage(result, 'Could not delete binary logs.'))
+      throw new Error(apiErrorMessage(result, t('analyzer.deleteFailed')))
     }
 
     showPurgeDialog.value = false
     selectedIndex.value = -1
-    toast.success('Binary logs deleted')
+    toast.success(t('analyzer.deleted'))
     await loadBinlogs()
   } catch (caught) {
-    purgeError.value = errorMessage(caught, 'Could not delete binary logs.')
+    purgeError.value = errorMessage(caught, t('analyzer.deleteFailed'))
   } finally {
     purging.value = false
   }
@@ -337,12 +339,12 @@ const loadProcesses = async () => {
   try {
     const result = await databaseApi.processList(selectedSite.value)
     if (hasApiError(result)) {
-      throw new Error(apiErrorMessage(result, 'Could not load database processes.'))
+      throw new Error(apiErrorMessage(result, t('analyzer.processLoadFailed')))
     }
 
     processes.value = Array.isArray(result) ? result : []
   } catch (caught) {
-    processesError.value = errorMessage(caught, 'Could not load database processes.')
+    processesError.value = errorMessage(caught, t('analyzer.processLoadFailed'))
   } finally {
     processesLoading.value = false
   }
@@ -382,7 +384,7 @@ const fetchLockWaits = async () => {
       return
     }
     if (hasApiError(result)) {
-      throw new Error(apiErrorMessage(result, 'Could not load database lock waits.'))
+      throw new Error(apiErrorMessage(result, t('analyzer.lockLoadFailed')))
     }
 
     lockWaits.value = Array.isArray(result) ? result : []
@@ -390,7 +392,7 @@ const fetchLockWaits = async () => {
     if (lockWaits.value.length) autoRefreshLocks.value = false
   } catch (caught) {
     if (site !== selectedSite.value) lockWaitsReloadQueued = true
-    else lockWaitsError.value = errorMessage(caught, 'Could not load database lock waits.')
+    else lockWaitsError.value = errorMessage(caught, t('analyzer.lockLoadFailed'))
   }
 }
 
@@ -400,13 +402,13 @@ const loadSize = async () => {
   try {
     const result = await databaseApi.size(selectedSite.value)
     if (hasApiError(result)) {
-      throw new Error(apiErrorMessage(result, 'Could not read the database size.'))
+      throw new Error(apiErrorMessage(result, t('analyzer.sizeLoadFailed')))
     }
 
     size.value = result
   } catch (caught) {
     size.value = null
-    sizeError.value = errorMessage(caught, 'Could not read the database size.')
+    sizeError.value = errorMessage(caught, t('analyzer.sizeLoadFailed'))
   } finally {
     sizeLoading.value = false
   }
@@ -417,11 +419,11 @@ const loadBinlogs = async () => {
   binlogsError.value = ''
   try {
     const result = await databaseApi.binlogs.list()
-    if (hasApiError(result)) throw new Error(apiErrorMessage(result, 'Could not load binary logs.'))
+    if (hasApiError(result)) throw new Error(apiErrorMessage(result, t('storage.binlogLoadFailed')))
     binlogs.value = Array.isArray(result) ? result : []
     selectedIndex.value = -1
   } catch (caught) {
-    binlogsError.value = errorMessage(caught, 'Could not load binary logs.')
+    binlogsError.value = errorMessage(caught, t('storage.binlogLoadFailed'))
   } finally {
     binlogsLoading.value = false
   }
@@ -499,7 +501,7 @@ const load = async () => {
   try {
     const result = await databaseApi.diagnostics()
     if (hasApiError(result)) {
-      throw new Error(apiErrorMessage(result, 'Could not load database diagnostics.'))
+      throw new Error(apiErrorMessage(result, t('analyzer.diagnosticsFailed')))
     }
 
     diagnostics.value = result
@@ -508,7 +510,7 @@ const load = async () => {
     // The rest of the sections load themselves when first picked.
     await Promise.all([loadSites(), loadSize()])
   } catch (caught) {
-    error.value = errorMessage(caught, 'Could not load database diagnostics.')
+    error.value = errorMessage(caught, t('analyzer.diagnosticsFailed'))
   } finally {
     loading.value = false
   }
@@ -544,7 +546,7 @@ onMounted(load)
     class="flex flex-col items-center gap-1 bg-surface-white m-3 md:m-4 py-14 border rounded-6 border-outline-gray-2 text-center"
   >
     <span class="size-6 text-ink-gray-3 lucide-database" />
-    <p class="text-ink-gray-7 text-base-medium">No database server</p>
+    <p class="text-ink-gray-7 text-base-medium">{{ t('analyzer.noServer') }}</p>
     <p class="max-w-sm text-ink-gray-5 text-p-xs">{{ diagnostics.reason }}</p>
   </div>
 
@@ -601,7 +603,7 @@ onMounted(load)
               class="!text-ink-gray-5 hover:!text-ink-red-6"
               @click="confirmKill(row.process)"
             >
-              Kill
+              {{ t('analyzer.kill') }}
             </Button>
           </template>
         </Table>
@@ -609,8 +611,8 @@ onMounted(load)
         <EmptyState
           v-else
           icon="lucide-activity"
-          title="No processes"
-          :description="selectedSite ? 'Nothing is connected to this database' : 'Nothing is connected to the server'"
+          :title="t('analyzer.noProcesses')"
+          :description="t(selectedSite ? 'analyzer.noDatabaseConnections' : 'analyzer.noServerConnections')"
           :bordered="false"
           class="flex-1 justify-center pb-16"
         />
@@ -626,7 +628,7 @@ onMounted(load)
         <template #actions>
           <label class="flex items-center gap-2 cursor-pointer">
             <Switch v-model="autoRefreshLocks" />
-            <span class="text-ink-gray-7 text-base">Auto Refresh</span>
+            <span class="text-ink-gray-7 text-base">{{ t('analyzer.autoRefresh') }}</span>
           </label>
         </template>
 
@@ -646,7 +648,7 @@ onMounted(load)
                 class="!text-ink-gray-5 hover:!text-ink-red-6 shrink-0"
                 @click="confirmKill(row.blocker)"
               >
-                Kill
+                {{ t('analyzer.kill') }}
               </Button>
             </div>
 
@@ -657,8 +659,8 @@ onMounted(load)
         <EmptyState
           v-else
           icon="lucide-lock"
-          title="No lock waits"
-          description="No query is waiting on a lock"
+          :title="t('analyzer.noLocks')"
+          :description="t('analyzer.noLocksDesc')"
           :bordered="false"
           class="flex-1 justify-center pb-16"
         />
@@ -694,7 +696,7 @@ onMounted(load)
       <DatabasePanel
         v-if="hasBinlogs"
         :active="picked === 'binlogs'"
-        :badge="selectedSite ? 'Server-wide' : ''"
+        :badge="selectedSite ? t('analyzer.serverWide') : ''"
         :loading="binlogsLoading"
         @open="loadBinlogs"
         @refresh="loadBinlogs"
@@ -704,8 +706,8 @@ onMounted(load)
         <EmptyState
           v-else-if="!binlogRows.length"
           icon="lucide-scroll-text"
-          :title="binlogEnabled ? 'No binary logs' : 'Binary logging is off'"
-          :description="binlogEnabled ? 'The server has no binary log files' : 'The server does not write binary logs (log_bin is off)'"
+          :title="t(binlogEnabled ? 'analyzer.noBinlogs' : 'analyzer.binlogsOff')"
+          :description="t(binlogEnabled ? 'analyzer.noBinlogsDesc' : 'analyzer.binlogsOffDesc')"
           :bordered="false"
           class="flex-1 justify-center pb-16"
         />
@@ -721,11 +723,11 @@ onMounted(load)
             </template>
 
             <template #actions="{ row }">
-              <Tooltip v-if="!row.isActive" text="Delete this file and every older one">
+              <Tooltip v-if="!row.isActive" :text="t('analyzer.deleteOlder')">
                 <Button
                   variant="ghost"
                   icon="lucide-trash-2"
-                  label="Delete binary logs"
+                  :label="t('analyzer.deleteBinlogs')"
                   class="!text-ink-gray-5 hover:!text-ink-red-6"
                   @click="confirmPurge(row.index)"
                 />
@@ -735,7 +737,7 @@ onMounted(load)
 
           <div class="flex flex-wrap justify-between items-center gap-2">
             <p class="text-ink-gray-5 text-p-xs">
-              The newest log is in use. Selecting a file also selects every older one.
+              {{ t('analyzer.newestWarning') }}
             </p>
 
             <Button
@@ -746,7 +748,7 @@ onMounted(load)
               iconLeft="lucide-trash-2"
               @click="confirmPurge(selectedIndex)"
             >
-              Delete {{ selectedIndex + 1 }} file{{ selectedIndex === 0 ? '' : 's' }}
+              {{ t('analyzer.deleteCount', { count: selectedIndex + 1 }) }}
             </Button>
           </div>
         </template>
@@ -754,7 +756,7 @@ onMounted(load)
     </main>
   </template>
 
-  <Dialog v-model="showKillDialog" title="Kill database process" size="sm">
+  <Dialog v-model="showKillDialog" :title="t('analyzer.killProcessTitle')" size="sm">
     <div class="flex flex-col gap-3">
       <div class="flex items-center gap-3">
         <span class="grid size-8 shrink-0 place-items-center rounded-4 bg-surface-gray-2">
@@ -763,18 +765,18 @@ onMounted(load)
 
         <div class="flex min-w-0 flex-1 flex-col">
           <span class="truncate text-base-medium text-ink-gray-8">
-            Connection {{ killTarget?.id }}
+            {{ t('analyzer.connection', { id: killTarget?.id ?? '' }) }}
           </span>
 
           <span v-if="killMeta" class="truncate font-mono text-xs text-ink-gray-5">{{ killMeta }}</span>
 
-          <span v-else class="truncate text-sm text-ink-gray-5">Lock blocker</span>
+          <span v-else class="truncate text-sm text-ink-gray-5">{{ t('analyzer.blocker') }}</span>
         </div>
 
         <span v-if="killStatus" class="shrink-0 text-sm tabular-nums text-ink-gray-7">{{ killStatus }}</span>
       </div>
 
-      <p class="text-p-sm text-ink-gray-6">Rolls back its open transaction.</p>
+      <p class="text-p-sm text-ink-gray-6">{{ t('analyzer.rollback') }}</p>
 
       <SqlCodeBlock v-if="killQuery" :code="killQuery" :copyable="false" />
 
@@ -783,13 +785,13 @@ onMounted(load)
 
     <template #actions>
       <div class="flex justify-end gap-2">
-        <Button variant="subtle" @click="showKillDialog = false">Cancel</Button>
-        <Button variant="solid" theme="red" :loading="killing" @click="kill">Kill process</Button>
+        <Button variant="subtle" @click="showKillDialog = false">{{ t('waf.cancel') }}</Button>
+        <Button variant="solid" theme="red" :loading="killing" @click="kill">{{ t('analyzer.killProcess') }}</Button>
       </div>
     </template>
   </Dialog>
 
-  <Dialog v-model="showPurgeDialog" title="Delete binary logs" size="sm">
+  <Dialog v-model="showPurgeDialog" :title="t('analyzer.deleteBinlogs')" size="sm">
     <div class="flex flex-col gap-3">
       <div class="flex items-center gap-3">
         <span class="grid size-8 shrink-0 place-items-center rounded-4 bg-surface-gray-2">
@@ -798,8 +800,7 @@ onMounted(load)
 
         <div class="flex min-w-0 flex-1 flex-col">
           <span class="truncate text-base-medium text-ink-gray-8">
-            {{ pendingFiles.length }}
-            file{{ pendingFiles.length === 1 ? '' : 's' }}
+            {{ t('analyzer.fileCount', { count: pendingFiles.length }) }}
           </span>
           <span class="truncate font-mono text-xs text-ink-gray-5">{{ purgeRange }}</span>
         </div>
@@ -808,7 +809,7 @@ onMounted(load)
       </div>
 
       <p class="text-p-sm text-ink-gray-6">
-        Shared by every bench and used for point-in-time recovery and replication.
+        {{ t('analyzer.sharedWarning') }}
       </p>
 
       <ErrorMessage v-if="purgeError" :message="purgeError" />
@@ -816,8 +817,8 @@ onMounted(load)
 
     <template #actions>
       <div class="flex justify-end gap-2">
-        <Button variant="subtle" @click="showPurgeDialog = false">Cancel</Button>
-        <Button variant="solid" theme="red" :loading="purging" @click="purge">Delete</Button>
+        <Button variant="subtle" @click="showPurgeDialog = false">{{ t('waf.cancel') }}</Button>
+        <Button variant="solid" theme="red" :loading="purging" @click="purge">{{ t('waf.delete') }}</Button>
       </div>
     </template>
   </Dialog>

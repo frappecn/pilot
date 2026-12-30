@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Badge, Button, Select, Skeleton, TextInput } from 'frappe-ui'
 import { computed, onUnmounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Table from '@/components/common/Table.vue'
 import type { DatabaseDiagnostics, DatabaseSize, TableSize } from '@/types/database'
 import { formatBytes } from '@/utils/format'
@@ -28,6 +29,7 @@ interface Row {
 }
 
 const props = defineProps<Props>()
+const { t, locale } = useI18n()
 
 const emit = defineEmits<{ refresh: [] }>()
 
@@ -51,17 +53,17 @@ const tones = {
   claimable: 'bg-[var(--ink-amber-6)]',
 }
 
-const partColumns = [
-  { key: 'data', label: 'Data', tone: tones.data },
-  { key: 'index', label: 'Index', tone: tones.index },
-  { key: 'claimable', label: 'Claimable', tone: tones.claimable },
-] as const
+const partColumns = computed(() => [
+  { key: 'data', label: t('dbSize.data'), tone: tones.data },
+  { key: 'index', label: t('analyzer.index'), tone: tones.index },
+  { key: 'claimable', label: t('dbSize.claimable'), tone: tones.claimable },
+] as const)
 
 const columns = computed(() => [
-  { key: 'name', label: props.site ? 'Table' : 'Database', class: 'w-[34%] min-w-48 max-w-0' },
-  { key: 'size', label: 'Size', class: 'w-[13%]' },
-  { key: 'share', label: 'Share', class: 'w-[13%]' },
-  ...partColumns.map((part) => ({ key: part.key, label: part.label, class: 'w-[13%]' })),
+  { key: 'name', label: t(props.site ? 'analyzer.table' : 'storage.database'), class: 'w-[34%] min-w-48 max-w-0' },
+  { key: 'size', label: t('analyzer.size'), class: 'w-[13%]' },
+  { key: 'share', label: t('dbSize.share'), class: 'w-[13%]' },
+  ...partColumns.value.map((part) => ({ key: part.key, label: part.label, class: 'w-[13%]' })),
 ])
 
 const visible = ref(PAGE_SIZE)
@@ -113,15 +115,15 @@ const parts = computed(() => {
   const size = props.size
 
   if (size && !isSplit.value) {
-    return [{ key: 'data', label: 'Database', tone: tones.data, bytes: total.value }]
+    return [{ key: 'data', label: t('storage.database'), tone: tones.data, bytes: total.value }]
   }
 
   return [
-    { key: 'data', label: 'Data', tone: tones.data, bytes: size?.data_bytes ?? 0 },
-    { key: 'index', label: 'Index', tone: tones.index, bytes: size?.index_bytes ?? 0 },
+    { key: 'data', label: t('dbSize.data'), tone: tones.data, bytes: size?.data_bytes ?? 0 },
+    { key: 'index', label: t('analyzer.index'), tone: tones.index, bytes: size?.index_bytes ?? 0 },
     {
       key: 'claimable',
-      label: 'Claimable',
+      label: t('dbSize.claimable'),
       tone: tones.claimable,
       bytes: size?.claimable_bytes ?? 0,
     },
@@ -137,46 +139,49 @@ const groups = computed(() => {
 
   return [
     {
-      label: 'Disk',
+      key: 'disk',
+      label: t('storage.disk'),
       rows: [
-        { label: 'Free on disk', value: space == null ? '-' : formatBytes(space), dot: '' },
+        { label: t('dbSize.diskFree'), value: space == null ? '-' : formatBytes(space), dot: '' },
         {
-          label: 'Database share',
+          label: t('dbSize.dbShare'),
           value: space == null ? '-' : formatPercent((total.value / (total.value + space)) * 100),
           dot: '',
         },
       ],
     },
     {
-      label: 'Server',
+      key: 'server',
+      label: t('dbSize.server'),
       rows: [
         {
-          label: 'Engine',
+          label: t('dbSize.engine'),
           value: props.diagnostics.engine === 'postgres' ? 'PostgreSQL' : 'MariaDB',
           dot: '',
         },
-        { label: 'Connections', value: String(props.diagnostics.active_connections), dot: '' },
+        { label: t('dbSize.connections'), value: String(props.diagnostics.active_connections), dot: '' },
         {
-          label: 'Lock waits',
+          label: t('dbSize.lockWaits'),
           value: String(waits.current_waits),
           dot: waits.current_waits ? tones.claimable : '',
         },
-        { label: 'Lock timeout', value: timeout == null ? '-' : `${timeout}s`, dot: '' },
+        { label: t('dbSize.lockTimeout'), value: timeout == null ? '-' : `${timeout}s`, dot: '' },
       ],
     },
     {
-      label: 'Logging',
+      key: 'logging',
+      label: t('dbSize.logging'),
       rows: [
         {
           label: 'Performance Schema',
-          value: schema ? 'On' : 'Off',
+          value: t(schema ? 'dbSize.on' : 'dbSize.off'),
           dot: schema ? 'bg-surface-green-7' : 'bg-surface-gray-4',
         },
         {
-          label: 'Binary logs',
+          label: t('databaseConfig.binaryLogs'),
           value: binlog?.enabled
-            ? `${binlog.file_count} ${binlog.file_count === 1 ? 'file' : 'files'} · ${formatBytes(binlog.size_bytes)}`
-            : 'Off',
+            ? t('dbSize.binlogCount', { files: t('analyzer.fileCount', { count: binlog.file_count }), size: formatBytes(binlog.size_bytes) })
+            : t('dbSize.off'),
           dot: binlog?.enabled ? 'bg-surface-green-7' : 'bg-surface-gray-4',
         },
       ],
@@ -223,12 +228,12 @@ const lump = (parts: TableSize[], label: string, detail: string): Row[] => {
   ]
 }
 
-const sortOptions = [
-  { label: 'Largest', value: 'total', icon: 'lucide-hard-drive' },
-  { label: 'Most data', value: 'data', icon: 'lucide-rows-3' },
-  { label: 'Most index', value: 'index', icon: 'lucide-list-tree' },
-  { label: 'Most claimable', value: 'claimable', icon: 'lucide-recycle' },
-]
+const sortOptions = computed(() => [
+  { label: t('dbSize.largest'), value: 'total', icon: 'lucide-hard-drive' },
+  { label: t('dbSize.mostData'), value: 'data', icon: 'lucide-rows-3' },
+  { label: t('dbSize.mostIndex'), value: 'index', icon: 'lucide-list-tree' },
+  { label: t('dbSize.mostClaimable'), value: 'claimable', icon: 'lucide-recycle' },
+])
 
 const sortValue = (part: TableSize) =>
   ({
@@ -255,7 +260,7 @@ const matched = computed(() => {
 })
 
 const shownLabel = computed(
-  () => `${Math.min(visible.value, matched.value.length)} of ${matched.value.length}`,
+  () => t('dbSize.shown', { shown: Math.min(visible.value, matched.value.length), total: matched.value.length }),
 )
 
 const rows = computed(() => {
@@ -270,7 +275,7 @@ const rows = computed(() => {
 
   return [
     ...owned.map((part) => toRow(part, props.siteByDatabase[part.name])),
-    ...lump(unowned, 'Other schemas', 'Databases without a site'),
+    ...lump(unowned, t('dbSize.otherSchemas'), t('storage.leftover')),
   ]
 })
 
@@ -287,12 +292,12 @@ const isHeavy = (row: Row) =>
   Boolean(row.claimable) && (row.claimable ?? 0) / (row.total || 1) >= 0.15
 
 const updatedLabel = computed(() => {
-  if (props.loading) return 'Updating'
+  if (props.loading) return t('dbSize.updating')
   if (!updatedAt.value) return ''
 
   return now.value - updatedAt.value < 60000
-    ? 'Updated just now'
-    : `Updated ${relativeTime(updatedAt.value)}`
+    ? t('dbSize.updatedNow')
+    : t('dbSize.updated', { time: relativeTime(updatedAt.value, locale.value) })
 })
 </script>
 
@@ -301,10 +306,10 @@ const updatedLabel = computed(() => {
     <aside
       class="flex flex-col order-last p-5 xl:pb-2 xl:overflow-y-auto border-t xl:border-t-0 xl:border-l border-outline-gray-1 w-full xl:w-[19rem] shrink-0"
     >
-      <Badge :label="site || 'Server-wide'" size="sm" class="self-start" />
+      <Badge :label="site || t('analyzer.serverWide')" size="sm" class="self-start" />
 
       <span class="flex flex-col gap-1.5 mt-4">
-        <span class="flex items-center h-4 text-ink-gray-5">Total size</span>
+        <span class="flex items-center h-4 text-ink-gray-5">{{ t('dbSize.totalSize') }}</span>
         <Skeleton v-if="loading" class="rounded-2 w-24 h-7" />
         <span v-else class="flex items-center h-7 text-4xl-semibold text-ink-gray-9">
           {{ measured(formatBytes(total)) }}
@@ -343,14 +348,14 @@ const updatedLabel = computed(() => {
 
       <dl
         v-for="group in groups"
-        :key="group.label"
+        :key="group.key"
         class="flex flex-col mt-3 pt-3 border-t border-outline-gray-2"
       >
         <dt class="flex items-center h-7 text-base-medium text-ink-gray-8">{{ group.label }}</dt>
 
         <div v-for="fact in group.rows" :key="fact.label" class="flex items-center gap-2 h-7">
           <dt class="w-40 text-ink-gray-5 shrink-0">{{ fact.label }}</dt>
-          <Skeleton v-if="loading && group.label === 'Disk'" class="rounded-2 w-16 h-3.5" />
+          <Skeleton v-if="loading && group.key === 'disk'" class="rounded-2 w-16 h-3.5" />
           <dd v-else class="flex items-center gap-2 text-ink-gray-8">
             <span v-if="fact.dot" class="rounded-full size-1.5" :class="fact.dot" />
             {{ fact.value }}
@@ -365,8 +370,8 @@ const updatedLabel = computed(() => {
           variant="ghost"
           size="sm"
           icon="lucide-refresh-cw"
-          label="Refresh"
-          tooltip="Refresh"
+          :label="t('activity.refresh')"
+          :tooltip="t('activity.refresh')"
           :loading="loading"
           @click="emit('refresh')"
         />
@@ -381,17 +386,17 @@ const updatedLabel = computed(() => {
             :to="{ query: { ...$route.query, site: undefined } }"
             class="text-ink-gray-5 hover:text-ink-gray-8 transition-colors duration-150"
           >
-            Databases
+            {{ t('storage.databases') }}
           </RouterLink>
           <span v-if="site" class="text-ink-gray-4">/</span>
-          <h4 class="text-ink-gray-8 truncate">{{ site || 'Databases' }}</h4>
+          <h4 class="text-ink-gray-8 truncate">{{ site || t('storage.databases') }}</h4>
         </nav>
         <span class="text-ink-gray-5">{{ tally }}</span>
 
         <TextInput
           v-model="query"
           size="sm"
-          :placeholder="site ? 'Search tables' : 'Search databases'"
+          :placeholder="t(site ? 'dbSize.searchTables' : 'dbSize.searchDb')"
           autocomplete="off"
           class="ml-auto w-56"
         >
@@ -412,12 +417,12 @@ const updatedLabel = computed(() => {
           :class="error ? 'lucide-circle-alert' : 'lucide-database'"
         />
         <p class="text-base-medium text-ink-gray-8">
-          {{ error ? 'Could not read the size' : query ? 'No matches' : 'No breakdown' }}
+          {{ t(error ? 'dbSize.readFailed' : query ? 'dbSize.noMatches' : 'dbSize.noBreakdown') }}
         </p>
         <p class="max-w-sm text-ink-gray-6 text-p-sm">
-          {{ error || (query ? `Nothing matches "${query}"` : 'This server reports one total for every database.') }}
+          {{ error || (query ? t('dbSize.matchNone', { query }) : t('dbSize.noBreakdownDesc')) }}
         </p>
-        <Button v-if="query && !error" size="sm" label="Clear search" class="mt-3" @click="query = ''" />
+        <Button v-if="query && !error" size="sm" :label="t('dbSize.clearSearch')" class="mt-3" @click="query = ''" />
       </div>
 
       <Table
@@ -445,8 +450,8 @@ const updatedLabel = computed(() => {
             <RouterLink
               v-if="row.site"
               :to="{ name: 'SiteDetail', params: { name: row.site } }"
-              :aria-label="`Open ${row.site}`"
-              title="Open site"
+              :aria-label="t('dbSize.open', { site: row.site })"
+              :title="t('dbSize.openSite')"
               class="relative self-center size-3.5 text-ink-gray-4 hover:text-ink-gray-8 transition-colors duration-150 lucide-arrow-up-right shrink-0"
             />
           </span>
@@ -482,7 +487,7 @@ const updatedLabel = computed(() => {
         <Button
           v-if="visible < matched.length"
           size="sm"
-          label="Load more"
+          :label="t('activity.loadMore')"
           @click="visible += PAGE_SIZE"
         />
       </footer>

@@ -416,3 +416,14 @@ test('database reports retain deadlock setting, transaction IDs and restart noti
   assert.match(t('dbReports.waited', { mode: 'X', table: 'tabSales Invoice' }), /tabSales Invoice.*X/)
   i18n.global.locale.value = 'en'
 })
+
+test('database size labels preserve sizes, search terms and site names', () => {
+  assert.deepEqual(Object.keys(messages.en.dbSize), Object.keys(messages['zh-CN'].dbSize))
+  i18n.global.locale.value = 'zh-CN'
+  const t = i18n.global.t
+  assert.equal(t('dbSize.shown', { shown: 15, total: 30 }), '15 / 30')
+  assert.match(t('dbSize.matchNone', { query: 'tabSales Invoice' }), /tabSales Invoice/)
+  assert.match(t('dbSize.binlogCount', { files: t('analyzer.fileCount', { count: 3 }), size: '2 GB' }), /3.*2 GB/)
+  assert.equal(t('dbSize.open', { site: 'example.test' }), '打开 example.test')
+  i18n.global.locale.value = 'en'
+})

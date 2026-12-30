@@ -215,3 +215,15 @@ test('app creation messages retain branch names and normalized names', () => {
   assert.match(i18n.global.t('appCreation.githubWorkflow'), /GitHub Actions.*单元测试/)
   i18n.global.locale.value = 'en'
 })
+
+test('log viewer messages preserve raw error text, counts and shortcuts', () => {
+  assert.deepEqual(Object.keys(messages.en.logs), Object.keys(messages['zh-CN'].logs))
+  i18n.global.locale.value = 'zh-CN'
+  assert.equal(i18n.global.t('logs.error', { message: 'ERROR 1045: Access denied' }), '错误：ERROR 1045: Access denied')
+  assert.equal(i18n.global.t('logs.lines', { count: 200 }), '200 行')
+  assert.match(i18n.global.t('logs.prevShortcut'), /Shift\+Enter/)
+  assert.equal(i18n.global.t('logs.stopLiveTail'), '停止实时跟踪')
+  i18n.global.locale.value = 'en'
+  assert.equal(i18n.global.t('logs.matches', { count: 1 }), '1 match')
+  assert.equal(i18n.global.t('logs.matches', { count: 2 }), '2 matches')
+})

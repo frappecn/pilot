@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { nextTick, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import { isSelectionInside } from '@/utils/textSelection'
 
@@ -16,11 +17,11 @@ withDefaults(defineProps<Props>(), {
   lines: () => [],
   streaming: false,
   lineNumbers: false,
-  emptyText: 'No output.',
   maxHeight: '65vh',
   fill: false,
 })
 
+const { t } = useI18n()
 const el = ref<HTMLElement | null>(null)
 
 const scrollToBottom = () => {
@@ -40,7 +41,7 @@ defineExpose({ scrollToBottom })
     :class="{ 'terminal--fill': fill }"
     :style="fill ? '' : `max-height:${maxHeight}`"
   >
-    <div v-if="!lines.length" class="terminal__empty text-ink-gray-5">{{ emptyText }}</div>
+    <div v-if="!lines.length" class="terminal__empty text-ink-gray-5">{{ emptyText ?? t('taskDetail.noOutput') }}</div>
     <div v-for="(line, index) in lines" :key="index" class="terminal__row hover:bg-surface-gray-2">
       <span v-if="lineNumbers" class="terminal__lineno text-ink-gray-4">{{ index + 1 }}</span>
       <span

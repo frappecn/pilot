@@ -2,6 +2,7 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Button, Combobox, ErrorMessage, LoadingText, Select, TextInput, Tooltip } from 'frappe-ui'
+import { useI18n } from 'vue-i18n'
 
 import EmptyState from '@/components/common/EmptyState.vue'
 import LogView from '@/components/logs/LogView.vue'
@@ -18,6 +19,7 @@ import { errorMessage } from '@/utils/error'
 
 const route = useRoute()
 const router = useRouter()
+const { t, locale } = useI18n()
 
 const { name: benchName, load: loadBench } = useBench()
 
@@ -38,7 +40,7 @@ const fileOptions = computed(() =>
     label: log.filename,
     value: log.filename,
     size: formatBytes(log.size_bytes),
-    time: relativeTime(log.last_modified),
+    time: relativeTime(log.last_modified, locale.value),
     errors: log.has_errors,
   })),
 )
@@ -58,7 +60,7 @@ const loadLogs = async () => {
       (a, b) => new Date(b.last_modified).getTime() - new Date(a.last_modified).getTime(),
     )
   } catch (caught) {
-    logsError.value = errorMessage(caught, 'Failed to load logs')
+    logsError.value = errorMessage(caught, t('logs.loadLogs'))
   } finally {
     logsLoading.value = false
   }
@@ -166,7 +168,7 @@ const loadContent = async () => {
       terminal.value?.scrollToBottom()
     }
   } catch (caught) {
-    contentError.value = errorMessage(caught, 'Failed to load log')
+    contentError.value = errorMessage(caught, t('logs.loadLog'))
   } finally {
     contentLoading.value = false
   }
@@ -230,7 +232,7 @@ onUnmounted(() => stopLive())
   <div class="p-3 md:p-4 flex h-[calc(100dvh-6.5rem)] md:h-[calc(100dvh-3rem)] overflow-hidden">
     <!-- search logs  -->
     <aside class="hidden md:flex flex-col w-64 shrink-0">
-      <TextInput v-model="fileSearch" placeholder="Search log files" class="shrink-0 mr-4">
+      <TextInput v-model="fileSearch" :placeholder="t('logs.searchFiles')" class="shrink-0 mr-4">
         <template #prefix><span class="size-4 text-ink-gray-5 lucide-search" /></template>
       </TextInput>
 
@@ -238,7 +240,7 @@ onUnmounted(() => stopLive())
         <LoadingText v-if="logsLoading" class="p-2" />
         <ErrorMessage v-else-if="logsError" :message="logsError" class="p-2" />
         <p v-else-if="!filteredLogs.length" class="p-2 text-ink-gray-4 text-sm">
-          No log files found.
+          {{ t('logs.noFiles') }}
         </p>
 
         <button
@@ -253,16 +255,16 @@ onUnmounted(() => stopLive())
             {{ log.filename }}
           </span>
 
-          <Tooltip v-if="log.has_errors" text="Contains errors">
+          <Tooltip v-if="log.has_errors" :text="t('logs.errors')">
             <span
               class="bg-surface-red-5 rounded-full size-1.5 shrink-0"
               role="img"
-              aria-label="Contains errors"
+              :aria-label="t('logs.errors')"
             />
           </Tooltip>
 
           <span class="text-ink-gray-4 text-sm shrink-0">
-            {{ relativeTime(log.last_modified) }}
+            {{ relativeTime(log.last_modified, locale) }}
           </span>
 
           <span class="mt-1.5 w-full text-ink-gray-4 text-xs"
@@ -278,7 +280,7 @@ onUnmounted(() => stopLive())
         class="md:hidden mb-2"
         size="md"
         side="bottom"
-        placeholder="Select a log file"
+        :placeholder="t('logs.selectFile')"
         :model-value="selectedFile"
         :options="fileOptions"
         @update:model-value="onFileSelect"
@@ -293,7 +295,7 @@ onUnmounted(() => stopLive())
               v-if="item.errors"
               class="bg-surface-red-5 rounded-full size-1.5 shrink-0"
               role="img"
-              aria-label="Contains errors"
+              :aria-label="t('logs.errors')"
             />
 
             <span class="ml-auto text-ink-gray-4 text-sm shrink-0">{{ item.time }}</span>
@@ -306,9 +308,9 @@ onUnmounted(() => stopLive())
       <EmptyState
         :bordered="false"
         icon="lucide-scroll-text"
-        title="Select a log file"
+        :title="t('logs.selectFile')"
         v-if="!selectedFile"
-        :description="`Output from ${benchName}'s services.`"
+        :description="t('logs.benchOutput', { bench: benchName })"
         class="m-auto"
       />
 
@@ -317,7 +319,7 @@ onUnmounted(() => stopLive())
         <div class="flex items-center gap-2 pb-2 shrink-0">
           <TextInput
             v-model="search"
-            placeholder="Search this log"
+            :placeholder="t('logs.searchLog')"
             :size="isMobile ? 'md' : 'sm'"
             class="flex-1 min-w-0"
             @keydown.enter.exact.prevent="gotoMatch(1)"
@@ -332,8 +334,8 @@ onUnmounted(() => stopLive())
               class="-ms-1"
               icon="lucide-chevron-up"
               :size="isMobile ? 'md' : 'sm'"
-              label="Previous match"
-              tooltip="Previous (Shift+Enter)"
+              :label="t('logs.prevMatch')"
+              :tooltip="t('logs.prevShortcut')"
               :disabled="!matchTotal"
               @click="gotoMatch(-1)"
             />
@@ -341,8 +343,8 @@ onUnmounted(() => stopLive())
               class="-ms-1"
               icon="lucide-chevron-down"
               :size="isMobile ? 'md' : 'sm'"
-              label="Next match"
-              tooltip="Next (Enter)"
+              :label="t('logs.nextMatch')"
+              :tooltip="t('logs.nextShortcut')"
               :disabled="!matchTotal"
               @click="gotoMatch(1)"
             />
@@ -353,19 +355,14 @@ onUnmounted(() => stopLive())
             v-model="linesCount"
             :size="isMobile ? 'md' : 'sm'"
             :disabled="liveMode"
-            :options="[
-                { label: '100 lines', value: 100 },
-                { label: '200 lines', value: 200 },
-                { label: '500 lines', value: 500 },
-                { label: '1000 lines', value: 1000 },
-              ]"
+            :options="[100, 200, 500, 1000].map((value) => ({ label: t('logs.lines', { count: value }), value }))"
           />
 
           <Button
             icon="lucide-refresh-cw"
             :size="isMobile ? 'md' : 'sm'"
-            label="Refresh"
-            tooltip="Refresh"
+            :label="t('tasks.refresh')"
+            :tooltip="t('tasks.refresh')"
             :loading="contentLoading"
             :disabled="liveMode"
             @click="loadContent"
@@ -375,8 +372,8 @@ onUnmounted(() => stopLive())
             :icon="liveMode ? 'lucide-square' : 'lucide-radio'"
             :theme="liveMode ? 'red' : 'gray'"
             :size="isMobile ? 'md' : 'sm'"
-            :label="liveMode ? 'Stop ' : '' + 'live tail'"
-            :tooltip="(liveMode ? 'Stop ' : '') + 'live tail'"
+            :label="t(liveMode ? 'logs.stopLiveTail' : 'logs.liveTail')"
+            :tooltip="t(liveMode ? 'logs.stopLiveTail' : 'logs.liveTail')"
             @click="toggleLive"
           />
 
@@ -384,13 +381,13 @@ onUnmounted(() => stopLive())
             :link="logsApi.downloadUrl(selectedFile)"
             icon="lucide-download"
             :size="isMobile ? 'md' : 'sm'"
-            label="Download"
-            tooltip="Download"
+            :label="t('logs.download')"
+            :tooltip="t('logs.download')"
           />
         </div>
 
         <div v-if="contentError" class="p-4 font-mono text-ink-red-5 text-sm">
-          Error: {{ contentError }}
+          {{ t('logs.error', { message: contentError }) }}
         </div>
 
         <LogView
@@ -400,14 +397,13 @@ onUnmounted(() => stopLive())
           fill
           wrap
           rounded
-          :empty-text="contentLoading ? 'Loading…' : 'Log file is empty.'"
+          :empty-text="t(contentLoading ? 'logs.loading' : 'logs.empty')"
         />
 
         <div v-if="rawLines.length" class="md:px-4 pt-2 text-ink-gray-4 text-xs shrink-0">
-          {{ totalLineCount }}
-          lines in file
+          {{ t('logs.linesInFile', { count: totalLineCount }) }}
           <template v-if="search.trim()">
-            · {{ matchTotal }} match{{ matchTotal !== 1 ? 'es' : '' }}</template
+            · {{ t('logs.matches', { count: matchTotal }) }}</template
           >
         </div>
       </template>

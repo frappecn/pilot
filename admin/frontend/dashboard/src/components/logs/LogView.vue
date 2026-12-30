@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { nextTick, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 interface Props {
   lines?: string[]
@@ -20,9 +21,9 @@ const props = withDefaults(defineProps<Props>(), {
   rounded: true,
   fill: false,
   dense: false,
-  emptyText: 'No output.',
 })
 
+const { t } = useI18n()
 const el = ref<HTMLElement | null>(null)
 
 const scrollToBottom = () => {
@@ -72,7 +73,7 @@ defineExpose({ scrollToBottom })
     @scroll="onScroll"
   >
     <p v-if="!lines.length" class="px-2 py-1.5 text-ink-gray-4">
-      {{ emptyText }}
+      {{ emptyText ?? t('taskDetail.noOutput') }}
     </p>
 
     <div

@@ -3,7 +3,7 @@ from __future__ import annotations
 from quart import jsonify, request
 
 from admin.backend.api.requests import ApiRequest
-from admin.backend.api.responses import error_response
+from admin.backend.api.responses import error_response, localized_error_response
 from admin.backend.api.v1.sites import sites_bp
 from admin.backend.api.v1.sites.shared import malformed_body, site_name, site_not_found
 from admin.backend.api.v1.types.site_backups import (
@@ -89,7 +89,7 @@ def get_frappe_cloud_backup(name: str, backup: str):
 def _call(name: str, action):
     """Run `action` on the site's Frappe Cloud link. Frappe Cloud's own message explains a refusal."""
     if not is_bench_scoped():
-        return error_response("forbidden", "Restoring from Frappe Cloud needs a bench session.", 403)
+        return localized_error_response("forbidden", "Restoring from Frappe Cloud needs a bench session.", 403)
     bench_root = ApiRequest.get_bench_root()
     if not site_exists(bench_root, name):
         return site_not_found()

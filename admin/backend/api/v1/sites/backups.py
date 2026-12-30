@@ -5,7 +5,7 @@ from pathlib import Path
 from quart import jsonify, request, send_file
 
 from admin.backend.api.requests import ApiRequest
-from admin.backend.api.responses import accepted_task_response, error_response, no_content_response
+from admin.backend.api.responses import accepted_task_response, error_response, localized_error_response, no_content_response
 from admin.backend.api.v1.sites import sites_bp
 from admin.backend.api.v1.sites.shared import (
     internal_error,
@@ -95,7 +95,7 @@ def _find_backup_set(bench_root: Path, name: str, timestamp: str):
         return None, internal_error("Could not read site backups.")
     match = next((s for s in sets if s.timestamp == timestamp), None)
     if match is None:
-        return None, error_response("backup_not_found", "Backup not found.", 404)
+        return None, localized_error_response("backup_not_found", "Backup not found.", 404)
     return match, None
 
 
@@ -129,9 +129,9 @@ async def download_backup_file(name: str, timestamp: str, file_id: str):
     try:
         target = bench.site(name).backups.download_file_path(timestamp, file_id)
     except BenchError:
-        return error_response("invalid_filename", "Backup filename is invalid.", 422)
+        return localized_error_response("invalid_filename", "Backup filename is invalid.", 422)
     except Exception:
-        return error_response("backup_not_found", "Backup file not found.", 404)
+        return localized_error_response("backup_not_found", "Backup file not found.", 404)
 
     bench.audit_action("backup", {"site": name, "event": "download", "timestamp": timestamp, "file": file_id})
     response = await send_file(target, as_attachment=True, attachment_filename=file_id, conditional=True)
@@ -157,7 +157,7 @@ def backup_download_links(name: str, timestamp: str):
     try:
         links = bench.site(name).backups.download_links(timestamp)
     except FileNotFoundError:
-        return error_response("backup_not_found", "Offsite backup not found.", 404)
+        return localized_error_response("backup_not_found", "Offsite backup not found.", 404)
     except Exception:
         return internal_error("Could not create offsite backup URLs.")
 

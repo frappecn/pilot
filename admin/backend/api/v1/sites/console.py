@@ -8,7 +8,7 @@ from typing import TypedDict
 from quart import current_app, jsonify
 
 from admin.backend.api.requests import ApiRequest
-from admin.backend.api.responses import error_response
+from admin.backend.api.responses import error_response, localized_error_response
 from admin.backend.api.streams import event_stream
 from admin.backend.api.v1.sites import sites_bp
 from admin.backend.api.v1.sites.shared import malformed_body, site_not_found
@@ -54,7 +54,7 @@ def run_console_script(name: str):
         return malformed_body()
     code, commit = data.get("code"), data.get("commit", False)
     if not isinstance(code, str) or not isinstance(commit, bool):
-        return error_response("invalid_fields", "Send `code` as text and `commit` as true or false.", 422)
+        return localized_error_response("invalid_fields", "Send `code` as text and `commit` as true or false.", 422)
 
     bench = Bench(current_app.config["BENCH_ROOT"])
     if not site_exists(bench.path, name):
@@ -90,7 +90,7 @@ def _suggestions_response(name: str, read: Callable[[ConsoleCompletions], object
     except ValueError as error:
         return error_response("completion_not_found", str(error), 404)
     except CommandError:
-        return error_response("completions_unavailable", "Could not load suggestions from the site.", 503)
+        return localized_error_response("completions_unavailable", "Could not load suggestions from the site.", 503)
 
 
 def _stream_script_events(script: SiteScript) -> Generator[str | Pause, None, None]:

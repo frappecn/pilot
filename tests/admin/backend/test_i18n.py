@@ -36,5 +36,13 @@ class TranslationTests(unittest.TestCase):
         self.assertEqual(translate("Task not found: wizard-123", "zh-CN"), "Task not found: wizard-123")
 
 
+    def test_site_errors_keep_scope_and_payload_fields(self):
+        self.assertIn("Bench", translate("Restoring from another site needs a bench session.", "zh-CN"))
+        self.assertIn('{"primary": true}', translate('Only setting {"primary": true} is supported.', "zh-CN"))
+        self.assertIn("`commit`", translate("Send `code` as text and `commit` as true or false.", "zh-CN"))
+        self.assertEqual(translate("Backup file not found.", "zh-CN"), "未找到备份文件。")
+        self.assertEqual(translate("raw remote log", "zh-CN"), "raw remote log")
+
+
 if __name__ == "__main__":
     unittest.main()

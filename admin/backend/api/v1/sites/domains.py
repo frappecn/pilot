@@ -6,7 +6,7 @@ from pathlib import Path
 from quart import jsonify
 
 from admin.backend.api.requests import ApiRequest
-from admin.backend.api.responses import accepted_task_response, error_response
+from admin.backend.api.responses import accepted_task_response, error_response, localized_error_response
 from admin.backend.api.v1.sites import sites_bp
 from admin.backend.api.v1.sites.shared import (
     internal_error,
@@ -81,7 +81,7 @@ def _tls_email_request(bench_root: Path):
 
     if config.letsencrypt.email:
         return "", None
-    return "", error_response(
+    return "", localized_error_response(
         "missing_certificate_email",
         "A Let's Encrypt account email is required to issue certificates.",
         422,
@@ -98,7 +98,7 @@ def _validate_tls_not_enabled(config_path: Path):
     if not isinstance(current, dict):
         return internal_error("Could not read the site configuration.")
     if current.get("ssl"):
-        return error_response("tls_already_enabled", "TLS is already enabled.", 409)
+        return localized_error_response("tls_already_enabled", "TLS is already enabled.", 409)
     return None
 
 
@@ -210,7 +210,7 @@ def get_domain(name: str, domain: str):
     except Exception:
         return internal_error("Could not read the domain.")
     if description is None:
-        return error_response("domain_not_found", "Domain not found.", 404)
+        return localized_error_response("domain_not_found", "Domain not found.", 404)
     return jsonify(description)
 
 
@@ -225,7 +225,7 @@ def update_domain(name: str, domain: str):
         return error_response("invalid_domain", err, 422)
     data = ApiRequest.read_json()
     if not isinstance(data, dict) or data.get("primary") is not True:
-        return error_response("invalid_fields", 'Only setting {"primary": true} is supported.', 422)
+        return localized_error_response("invalid_fields", 'Only setting {"primary": true} is supported.', 422)
     try:
         _site_domains(bench_root, name).set_primary(domain)
         task_id = _apply_domains(bench_root, name)

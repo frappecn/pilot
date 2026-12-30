@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 from quart import current_app, jsonify, request, url_for
 
 from admin.backend.api.requests import ApiRequest
-from admin.backend.api.responses import accepted_response, accepted_task_response, error_response
+from admin.backend.api.responses import accepted_response, accepted_task_response, error_response, localized_error_response
 from admin.backend.api.v1.sites import sites_bp
 from admin.backend.api.v1.sites.shared import (
     internal_error,
@@ -131,7 +131,7 @@ def install_site_app(name: str):
     if repo and not is_bench_scoped():
         # Cloning a repository adds it to every site's bench, so a single site's token
         # must not choose the code. Installing an app the bench already has is fine.
-        return error_response(
+        return localized_error_response(
             "bench_scope_required",
             "Installing an app from a repository needs a bench session.",
             403,
@@ -166,7 +166,7 @@ def _requested_install():
         return None, invalid_fields()
     app, repo, branch = fields["app"], fields["repo"], fields["branch"]
     if not app and not repo:
-        return None, error_response("missing_app", "App name or repository is required.", 422)
+        return None, localized_error_response("missing_app", "App name or repository is required.", 422)
     if repo and (err := validate_repo_url(repo)):
         return None, error_response("invalid_repository", err, 422)
     return (app, repo, branch), None
@@ -302,10 +302,10 @@ def site_task(name: str, task_id: str):
     operation = _task_operation(bench_root, args)
     if operation is not None:
         if name not in {site.name for site in operation.sites}:
-            return error_response("forbidden", "Task does not belong to this site.", 403)
+            return localized_error_response("forbidden", "Task does not belong to this site.", 403)
         return jsonify({**task.as_dict(), **MigrationProgress(operation).as_task_data()})
     if args.get("site") != name and name not in (args.get("sites") or []):
-        return error_response("forbidden", "Task does not belong to this site.", 403)
+        return localized_error_response("forbidden", "Task does not belong to this site.", 403)
     return jsonify({**task.as_dict(), **reader.get_progress(task)})
 
 

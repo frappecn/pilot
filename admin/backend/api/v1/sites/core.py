@@ -10,7 +10,7 @@ from admin.backend.api.responses import (
     accepted_response,
     accepted_task_response,
     created_response,
-    error_response,
+    localized_error_response,
 )
 from admin.backend.api.v1.sites import sites_bp
 from admin.backend.api.v1.sites.login import no_store as _no_store
@@ -312,13 +312,13 @@ def create_login_link(name: str):
     try:
         url = Bench(bench_root).site(name).admin_login_url(user=user, full_name=full_name)
     except Exception:
-        return error_response(
+        return localized_error_response(
             "configuration_unavailable",
             "Site login configuration is unavailable.",
             503,
         )
     if not url:
-        return error_response(
+        return localized_error_response(
             "site_login_unavailable",
             "Could not create a site login session.",
             503,

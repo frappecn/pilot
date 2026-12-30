@@ -8,7 +8,7 @@ from pathlib import Path
 from quart import jsonify
 
 from admin.backend.api.requests import ApiRequest
-from admin.backend.api.responses import accepted_task_response, error_response, to_response
+from admin.backend.api.responses import accepted_task_response, error_response, localized_error_response, to_response
 from admin.backend.api.v1.sites import sites_bp
 from admin.backend.api.v1.sites.shared import malformed_body, site_name, site_not_found, task_failure
 from admin.backend.api.v1.types.site_backups import RemoteBackup, RemoteBackupList
@@ -102,7 +102,7 @@ def _restore_from_bench_site(bench_root: Path, name: str, parts: list[str], data
     timestamp = data.get("backup_timestamp") or ""
     # A site token may read its own backups only. Checked first, so it cannot probe for sites.
     if source != name and not is_bench_scoped():
-        return error_response("forbidden", "Restoring from another site needs a bench session.", 403)
+        return localized_error_response("forbidden", "Restoring from another site needs a bench session.", 403)
     if not isinstance(source, str) or not site_exists(bench_root, source):
         return site_not_found()
     if not isinstance(timestamp, str) or (timestamp and not _TIMESTAMP_RE.fullmatch(timestamp)):
@@ -157,7 +157,7 @@ def _restore_from_frappe_cloud(bench_root: Path, name: str, parts: list[str], da
     from pilot.exceptions import FrappeCloudError
 
     if not is_bench_scoped():
-        return error_response("forbidden", "Restoring from Frappe Cloud needs a bench session.", 403)
+        return localized_error_response("forbidden", "Restoring from Frappe Cloud needs a bench session.", 403)
     backup = data["frappe_cloud_backup"]
     if not isinstance(backup, str):
         return _invalid("Choose a Frappe Cloud backup.")
@@ -183,7 +183,7 @@ def _signed_in_remote(data: dict):
 
     # The admin calls out to the given host, so a site token must not choose one.
     if not is_bench_scoped():
-        return None, error_response("forbidden", "Restoring from a remote site needs a bench session.", 403)
+        return None, localized_error_response("forbidden", "Restoring from a remote site needs a bench session.", 403)
     remote_site, password = data.get("remote_site"), data.get("password")
     if not isinstance(remote_site, str) or not isinstance(password, str) or not password:
         return None, _invalid("Enter the site and its Administrator password.")

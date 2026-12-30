@@ -3,7 +3,7 @@ from __future__ import annotations
 from quart import jsonify
 
 from admin.backend.api.requests import ApiRequest
-from admin.backend.api.responses import error_response
+from admin.backend.api.responses import error_response, localized_error_response
 from admin.backend.api.v1.sites import sites_bp
 from admin.backend.api.v1.sites.shared import site_not_found
 from pilot.config.site_access import ACCESS_FIELDS, ACCESS_METHODS, SiteAccess
@@ -44,7 +44,7 @@ def test_vpn_access(name: str):
     data = ApiRequest.get_json_body()
     method, path = data.get("method"), data.get("path")
     if method not in ACCESS_METHODS or not isinstance(path, str) or not path.startswith("/"):
-        return error_response("invalid_fields", "Enter a path that starts with /.", 422)
+        return localized_error_response("invalid_fields", "Enter a path that starts with /.", 422)
     try:
         access = SiteAccess.from_dict(data.get("rules"))
     except BenchError as error:

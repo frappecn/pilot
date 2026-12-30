@@ -4,7 +4,7 @@ import logging
 from pathlib import Path
 
 from admin.backend.api.requests import ApiRequest
-from admin.backend.api.responses import error_response
+from admin.backend.api.responses import error_response, localized_error_response
 from pilot.exceptions import InsufficientDiskSpaceError, TaskConflictError
 
 
@@ -15,17 +15,17 @@ def site_name(kwargs: dict) -> str:
 
 def site_not_found():
     """A 404 response for a missing site."""
-    return error_response("site_not_found", "Site not found.", 404)
+    return localized_error_response("site_not_found", "Site not found.", 404)
 
 
 def malformed_body():
     """A 400 response for a body that is not a JSON object."""
-    return error_response("malformed_body", "Request body must be a JSON object.", 400)
+    return localized_error_response("malformed_body", "Request body must be a JSON object.", 400)
 
 
 def invalid_fields():
     """A 422 response for invalid fields."""
-    return error_response("invalid_fields", "One or more request fields are invalid.", 422)
+    return localized_error_response("invalid_fields", "One or more request fields are invalid.", 422)
 
 
 def text_fields(data: dict, *names: str) -> dict[str, str] | None:
@@ -41,7 +41,7 @@ def text_fields(data: dict, *names: str) -> dict[str, str] | None:
 
 def database_unreachable():
     """A 503 response for a site database that does not answer."""
-    return error_response("database_unreachable", "Cannot connect to the site database.", 503)
+    return localized_error_response("database_unreachable", "Cannot connect to the site database.", 503)
 
 
 def internal_error(message: str):
@@ -52,7 +52,7 @@ def internal_error(message: str):
 def task_failure(error: Exception):
     """The error response for a task that could not be queued."""
     if isinstance(error, TaskConflictError):
-        return error_response("task_conflict", "A conflicting task is already active.", 409)
+        return localized_error_response("task_conflict", "A conflicting task is already active.", 409)
     if isinstance(error, ValueError):
         return error_response("invalid_task", str(error), 422)
     if isinstance(error, InsufficientDiskSpaceError):
@@ -79,17 +79,17 @@ def server_access_locked_response():
     # Without Central's answer the server may be a trial, so the request waits.
     except CentralClientError:
         logging.exception("Could not read the server access lock from Central")
-        return error_response("central_unavailable", "Could not check your plan. Try again in a minute.", 503)
+        return localized_error_response("central_unavailable", "Could not check your plan. Try again in a minute.", 503)
 
     if is_locked:
-        return error_response("upgrade_required", "Not in the free trial. Upgrade to use it.", 403)
+        return localized_error_response("upgrade_required", "Not in the free trial. Upgrade to use it.", 403)
     return None
 
 
 def site_name_failure(message: str):
     """The error response for an invalid or taken site name."""
     if "already" in message or "clashes" in message:
-        return error_response("site_name_conflict", "The site name is already in use.", 409)
+        return localized_error_response("site_name_conflict", "The site name is already in use.", 409)
     return error_response("invalid_site_name", message, 422)
 
 

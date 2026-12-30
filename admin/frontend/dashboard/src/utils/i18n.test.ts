@@ -64,6 +64,16 @@ test('cloud site administration translations preserve DNS, deletion and typed co
   assert.equal(translateMessage('maintenance_mode', [], 'zh-CN'), 'maintenance_mode')
 })
 
+test('cloud marketplace distinguishes disabling from destructive uninstall', () => {
+  const title = 'ERPNext'
+  const translate = (m: string) => translateMessage(m, [title], 'zh-CN')
+  assert.match(translate('{0} stops working on the site. Its data stays, so installing it again brings it back.'), /ERPNext.*数据会保留.*重新安装/)
+  assert.match(translate('{0} stops working, and all of its data is deleted.'), /ERPNext.*所有数据.*删除/)
+  assert.match(translate('Everything {0} stores on this site is deleted. Back the site up first if you need the data.'), /所有数据.*删除.*先备份/)
+  assert.match(zhCN['Your site is read-only until the update finishes.'], /更新完成之前.*只读/)
+  assert.equal(translateMessage('Needs Version {0}', ['15.1'], 'zh-CN'), '需要版本 15.1')
+})
+
 test('login translations have matching keys and switch without reloading', () => {
   assert.deepEqual(Object.keys(messages.en.login), Object.keys(messages['zh-CN'].login))
   i18n.global.locale.value = 'zh-CN'

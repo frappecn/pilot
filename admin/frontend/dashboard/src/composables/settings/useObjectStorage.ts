@@ -1,5 +1,6 @@
 import { computed, ref, watch } from 'vue'
 import { toast } from 'frappe-ui'
+import { useI18n } from 'vue-i18n'
 
 import { apiErrorMessage, hasApiError } from '@/api/client'
 import { settingsApi } from '@/api/settings'
@@ -8,6 +9,7 @@ import { errorMessage } from '@/utils/error'
 import { regionOptionsFor } from '@/utils/objectStorage'
 
 export const useObjectStorage = () => {
+  const { t } = useI18n()
   const loading = ref(true)
   const saving = ref(false)
   const disconnecting = ref(false)
@@ -50,7 +52,7 @@ export const useObjectStorage = () => {
       if (hasApiError(regions)) {
         error.value = apiErrorMessage(
           regions,
-          'Could not read Frappe storage regions from the dashboard.',
+          t('objectStorage.regionsFailed'),
         )
 
         return
@@ -58,7 +60,7 @@ export const useObjectStorage = () => {
 
       frappe.regions = regions
     } catch (e) {
-      error.value = errorMessage(e, 'Could not read Frappe storage regions from the dashboard.')
+      error.value = errorMessage(e, t('objectStorage.regionsFailed'))
     } finally {
       loadingRegions.value = false
     }
@@ -102,7 +104,7 @@ export const useObjectStorage = () => {
       endpointUrl.value = s3.endpoint_url || ''
       secretKeySet.value = !!s3.secret_key_set
     } catch (e) {
-      error.value = errorMessage(e, 'Could not load settings.')
+      error.value = errorMessage(e, t('settingsBench.loadFailed'))
     } finally {
       loading.value = false
     }
@@ -125,12 +127,12 @@ export const useObjectStorage = () => {
       })
 
       secretKey.value = ''
-      toast.success('Object storage settings saved')
+      toast.success(t('objectStorage.saved'))
       await load()
 
       return true
     } catch (e) {
-      error.value = errorMessage(e, 'Could not save object storage settings.')
+      error.value = errorMessage(e, t('objectStorage.saveFailed'))
 
       return false
     } finally {
@@ -152,9 +154,9 @@ export const useObjectStorage = () => {
       endpointUrl.value = ''
       secretKeySet.value = false
 
-      toast.success('Object storage disconnected')
+      toast.success(t('objectStorage.disconnected'))
     } catch (e) {
-      toast.error(errorMessage(e, 'Could not disconnect object storage.'))
+      toast.error(errorMessage(e, t('objectStorage.disconnectFailed')))
     } finally {
       disconnecting.value = false
     }

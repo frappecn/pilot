@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Alert, Button, Dialog, ErrorMessage, Select, Spinner, TextInput } from 'frappe-ui'
 import { onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import { useObjectStorage } from '@/composables/settings/useObjectStorage'
 
@@ -27,6 +28,7 @@ const {
   disconnect,
 } = useObjectStorage()
 
+const { t } = useI18n()
 const showDisconnect = ref(false)
 
 const confirmDisconnect = async () => {
@@ -47,12 +49,12 @@ onMounted(load)
     <Alert
       v-if="!connected"
       theme="blue"
-      title="Why connect object storage?"
+      :title="t('objectStorage.why')"
       :dismissible="false"
     >
       <template #description>
         <p class="text-ink-gray-6 text-p-sm">
-          Connect S3-compatible object storage to send offsite backups and snapshots.
+          {{ t('objectStorage.whyDesc') }}
         </p>
       </template>
     </Alert>
@@ -71,18 +73,18 @@ onMounted(load)
 
           <span class="flex items-center gap-1.5 text-ink-gray-6 text-sm">
             <span class="bg-surface-green-5 rounded-full size-1.5" />
-            Connected
+            {{ t('gitSettings.connected') }}
           </span>
         </p>
 
         <p class="text-ink-gray-5 text-p-sm truncate">
           {{ providerLabel }}
-          · Access key {{ accessKey }}
+          · {{ t('objectStorage.accessKeySummary', { key: accessKey }) }}
         </p>
       </div>
 
       <Button
-        label="Disconnect"
+        :label="t('gitSettings.disconnect')"
         theme="red"
         icon-left="lucide-unplug"
         :loading="disconnecting"
@@ -94,7 +96,7 @@ onMounted(load)
       <div class="flex sm:flex-row flex-col gap-4">
         <Select
           side="bottom"
-          label="Provider"
+          :label="t('objectStorage.provider')"
           required
           v-model="provider"
           :options="providerOptions"
@@ -102,38 +104,38 @@ onMounted(load)
         />
         <Select
           side="bottom"
-          label="Region"
+          :label="t('objectStorage.region')"
           required
           v-model="region"
           :options="regionOptions"
           :disabled="loadingRegions"
-          :placeholder="loadingRegions ? 'Loading regions…' : undefined"
+          :placeholder="loadingRegions ? t('objectStorage.loadingRegions') : undefined"
           class="w-full"
         />
       </div>
 
-      <TextInput label="Bucket" required v-model="bucket" placeholder="storage-bucket" />
+      <TextInput :label="t('objectStorage.bucket')" required v-model="bucket" placeholder="storage-bucket" />
       <TextInput
-        label="Endpoint URL"
+        :label="t('objectStorage.endpoint')"
         v-model="endpointUrl"
-        placeholder="Optional for AWS, DigitalOcean, and Hetzner"
+        :placeholder="t('objectStorage.endpointHint')"
       />
 
       <div class="flex sm:flex-row flex-col gap-4">
         <TextInput
-          label="Access Key"
+          :label="t('objectStorage.accessKey')"
           required
           v-model="accessKey"
           placeholder="AKIA…"
           class="w-full"
         />
         <TextInput
-          label="Secret Key"
+          :label="t('objectStorage.secretKey')"
           :required="!secretKeySet"
           type="password"
           autocomplete="new-password"
           v-model="secretKey"
-          :placeholder="secretKeySet ? '********' : 'Secret key'"
+          :placeholder="secretKeySet ? '********' : t('objectStorage.secretPlaceholder')"
           class="w-full"
         />
       </div>
@@ -141,25 +143,25 @@ onMounted(load)
       <ErrorMessage v-if="error" :message="error" />
       <div class="flex justify-end">
         <Button variant="solid" :loading="saving" :disabled="!canSave" @click="save">
-          {{ connected ? 'Update' : 'Connect' }}
+          {{ t(connected ? 'sites.update' : 'gitSettings.connect') }}
         </Button>
       </div>
     </div>
   </div>
 
-  <Dialog v-model="showDisconnect" title="Disconnect object storage" size="sm">
+  <Dialog v-model="showDisconnect" :title="t('objectStorage.disconnectTitle')" size="sm">
     <p class="text-ink-gray-7 text-p-base">
-      Backups stop going to this bucket until you connect storage again.
+      {{ t('objectStorage.disconnectWarning') }}
     </p>
 
     <template #actions>
       <div class="flex justify-end gap-2">
-        <Button variant="ghost" label="Cancel" @click="showDisconnect = false" />
+        <Button variant="ghost" :label="t('sites.cancel')" @click="showDisconnect = false" />
 
         <Button
           variant="solid"
           theme="red"
-          label="Disconnect"
+          :label="t('gitSettings.disconnect')"
           :loading="disconnecting"
           @click="confirmDisconnect"
         />

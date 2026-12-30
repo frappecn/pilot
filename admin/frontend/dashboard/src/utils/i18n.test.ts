@@ -294,3 +294,13 @@ test('Git settings translation retains token masking, repo scope and read-only a
   assert.equal(i18n.global.t('gitSettings.connectedAs', { username: 'octocat' }), '已连接为 octocat')
   i18n.global.locale.value = 'en'
 })
+
+test('object storage translations retain S3 endpoint and backup-disconnect semantics', () => {
+  assert.deepEqual(Object.keys(messages.en.objectStorage), Object.keys(messages['zh-CN'].objectStorage))
+  i18n.global.locale.value = 'zh-CN'
+  assert.match(i18n.global.t('objectStorage.whyDesc'), /S3.*异地备份.*快照/)
+  assert.match(i18n.global.t('objectStorage.disconnectWarning'), /重新连接.*备份.*不再.*存储桶/)
+  assert.match(i18n.global.t('objectStorage.endpointHint'), /AWS.*DigitalOcean.*Hetzner/)
+  assert.equal(i18n.global.t('objectStorage.accessKeySummary', { key: 'TEST-ACCESS-ID' }), '访问密钥 TEST-ACCESS-ID')
+  i18n.global.locale.value = 'en'
+})

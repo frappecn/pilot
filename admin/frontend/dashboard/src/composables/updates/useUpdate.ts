@@ -1,4 +1,5 @@
 import { computed, onUnmounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import { isActive, isPending, needsAttention, updatesApi } from '@/api/updates'
 import { useAppUpdates } from '@/composables/apps/useAppUpdates'
@@ -11,6 +12,7 @@ const POLL_INTERVAL_MS = 3000
 let timer: ReturnType<typeof setTimeout> | undefined
 
 export const useUpdate = () => {
+  const { t } = useI18n()
   const { updatesAvailable, checked, check } = useAppUpdates()
 
   const load = async () => {
@@ -51,7 +53,7 @@ export const useUpdate = () => {
       if (isPending(operation)) {
         return {
           kind: 'active',
-          label: pendingActionLabel(operation.pending_action),
+          label: pendingActionLabel(operation.pending_action, t),
           operationId: operation.id,
         }
       }
@@ -59,7 +61,7 @@ export const useUpdate = () => {
       if (needsAttention(operation)) {
         return {
           kind: 'failed',
-          label: operation.kind === 'update' ? 'Update failed' : 'Migration failed',
+          label: t(operation.kind === 'update' ? 'updateFlow.updateFailed' : 'updateFlow.migrationFailed'),
           operationId: operation.id,
           icon: 'lucide-circle-alert',
         }
@@ -68,14 +70,14 @@ export const useUpdate = () => {
       if (isActive(operation)) {
         return {
           kind: 'active',
-          label: stateLabel(operation.state),
+          label: stateLabel(operation.state, t),
           operationId: operation.id,
         }
       }
     }
 
     if (updatesAvailable.value) {
-      return { kind: 'update_available', label: 'Update available', icon: 'lucide-circle-arrow-up' }
+      return { kind: 'update_available', label: t('updateFlow.available'), icon: 'lucide-circle-arrow-up' }
     }
 
     return null

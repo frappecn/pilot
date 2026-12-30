@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Button, Spinner, Tooltip } from 'frappe-ui'
 import { type Component, computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import Collapsable from '@/components/common/Collapsable.vue'
 import MigrateIcon from '@/components/icons/MigrateIcon.vue'
@@ -31,6 +32,7 @@ type Stage = {
 }
 
 const props = defineProps<{ op: MigrationSummary }>()
+const { t } = useI18n()
 
 const { titleMap } = useAppRegistry()
 
@@ -161,7 +163,7 @@ const siteRow = (command: string, site: string, status: Status): Row => {
       links.length > 1
         ? links.map((link, index) => ({
             id: link.task_id,
-            label: `Attempt ${index + 1}`,
+            label: t('updateFlow.attempt', { count: index + 1 }),
             status: index === last ? settle(status) : fromLog(link.task_id),
             taskId: retained(link.task_id),
             time: span([link]),
@@ -233,7 +235,7 @@ const appsStage = computed<Stage>(() => {
   const panels = isTracked.value
     ? (['validate', 'update'] as const).map((step) => ({
         key: `update-${step}`,
-        title: step === 'validate' ? 'Validate' : 'Update',
+        title: t(step === 'validate' ? 'updateFlow.validate' : 'updates.update'),
         noun: 'apps',
         rows: appRows(step),
       }))
@@ -241,7 +243,7 @@ const appsStage = computed<Stage>(() => {
 
   return {
     key: 'update',
-    name: 'Update apps',
+    name: t('updateFlow.updateApps'),
     status: appsStatus.value,
     time: span(linksOf('update')),
     panels,
@@ -283,7 +285,7 @@ const runStages = computed(() => {
     list.push(
       siteStage(
         'backup',
-        'Back up',
+        t('updateFlow.backup'),
         'migration-backup',
         (site) =>
           props.op.state === 'stopped' && site.backup_status === 'backing_up'
@@ -295,17 +297,17 @@ const runStages = computed(() => {
 
   if (props.op.kind === 'update' && props.op.apps.length) list.push(appsStage.value)
 
-  if (props.op.sites.length) list.push(siteStage('migrate', 'Migrate', 'migrate', migratedStatus))
+  if (props.op.sites.length) list.push(siteStage('migrate', t('updateFlow.migrate'), 'migrate', migratedStatus))
 
   if (isRestoring.value) return list
 
   list.push({
     key: 'restart',
-    name: 'Restart',
+    name: t('updateFlow.restart'),
     status: restartStatus.value,
     time: span(linksOf('complete-migration')),
     panels: [],
-    summary: 'Web and workers',
+    summary: t('updateFlow.webWorkers'),
     taskId: retained(linksOf('complete-migration').at(-1)?.task_id),
   })
 
@@ -344,7 +346,7 @@ const restoreStages = computed<Stage[]>(() => {
 
     list.push({
       key: 'revert-apps',
-      name: 'Revert apps',
+      name: t('updateFlow.revertApps'),
       status,
       time: span(linksOf('revert-apps')),
       panels: [{ key: 'revert-apps', title: '', noun: 'apps', rows }],
@@ -367,7 +369,7 @@ const restoreStages = computed<Stage[]>(() => {
 
     list.push({
       key: 'restore-backups',
-      name: 'Restore backups',
+      name: t('updateFlow.restoreBackups'),
       status: aggregate(rows.map((row) => row.status)),
       time: span(revertSites),
       panels: [{ key: 'restore-backups', title: '', noun: 'sites', rows }],
@@ -377,14 +379,14 @@ const restoreStages = computed<Stage[]>(() => {
 
   list.push({
     key: 'restart-services',
-    name: 'Restart services',
+    name: t('updateFlow.restartServices'),
     status: step(
       !!checkpoints.restarted || props.op.state === 'reverted',
       props.op.state === 'restarting',
     ),
     time: span(linksOf('restart-services')),
     panels: [],
-    summary: 'Web and workers',
+    summary: t('updateFlow.webWorkers'),
     taskId: retained(linksOf('restart-services').at(-1)?.task_id),
   })
 
@@ -394,18 +396,18 @@ const restoreStages = computed<Stage[]>(() => {
 const stages = computed(() => [...runStages.value, ...restoreStages.value])
 
 const stageNote = (stage: Stage) => {
-  if (stage.status === 'skipped') return 'Skipped'
-  if (stage.status === 'waiting') return 'Waiting'
+  if (stage.status === 'skipped') return t('updateFlow.skipped')
+  if (stage.status === 'waiting') return t('updateFlow.waiting')
 
   return stage.time
 }
 
 const pastTense: Record<string, string> = {
-  backup: 'backed up',
-  update: 'updated',
-  migrate: 'migrated',
-  'revert-apps': 'reverted',
-  'restore-backups': 'restored',
+  backup: 'updateFlow.backedUp',
+  update: 'updateFlow.updated',
+  migrate: 'updateFlow.migrated',
+  'revert-apps': 'updateFlow.reverted',
+  'restore-backups': 'updateFlow.restored',
 }
 
 const stageRows = (stage: Stage) => {
@@ -416,22 +418,23 @@ const stageRows = (stage: Stage) => {
 
 const outcome = (stage: Stage) => {
   if (stage.key === 'restart' || stage.key === 'restart-services') {
-    if (stage.status === 'done') return 'Web and workers restarted'
-    if (stage.status === 'running') return 'Restarting web and workers'
-    if (stage.status === 'failed') return 'Web and workers did not restart'
+    if (stage.status === 'done') return t('updateFlow.webRestarted')
+    if (stage.status === 'running') return t('updateFlow.webRestarting')
+    if (stage.status === 'failed') return t('updateFlow.webFailed')
 
-    return 'Web and workers'
+    return t('updateFlow.webWorkers')
   }
 
   const rows = stageRows(stage)
-  const noun = stage.key === 'update' || stage.key === 'revert-apps' ? 'app' : 'site'
-  const subject = `${rows.length} ${noun}${rows.length === 1 ? '' : 's'}`
+  const noun = stage.key === 'update' || stage.key === 'revert-apps' ? 'updateFlow.appCount' : 'updateFlow.siteCount'
+  const subject = t(noun, { count: rows.length })
   const finished = rows.filter((row) => row.status === 'done').length
 
-  if (stage.status === 'done') return `${subject} ${pastTense[stage.key]}`
-  if (stage.status === 'running') return `${finished} of ${subject} ${pastTense[stage.key]}`
+  const action = t(pastTense[stage.key])
+  if (stage.status === 'done') return t('updateFlow.outcomeDone', { subject, action })
+  if (stage.status === 'running') return t('updateFlow.outcomeRunning', { finished, subject, action })
   if (stage.status === 'failed' || stage.status === 'stopped') {
-    return `${finished} of ${subject} ${pastTense[stage.key]}, then stopped`
+    return t('updateFlow.outcomeStopped', { finished, subject, action })
   }
 
   return subject
@@ -446,14 +449,14 @@ const matrixLine = (panel: Panel) => {
   const total = panel.rows.length
   const failed = panel.rows.filter((row) => row.status === 'failed').length
 
-  if (failed) return `${done} of ${total}, ${failed} failed`
-  if (panel.rows.some((row) => row.status === 'running')) return `${done} of ${total} done`
+  if (failed) return t('updateFlow.matrixFailed', { done, total, failed })
+  if (panel.rows.some((row) => row.status === 'running')) return t('updateFlow.matrixRunning', { done, total })
 
-  const noun = total === 1 ? panel.noun.slice(0, -1) : panel.noun
+  const subject = t(panel.noun === 'apps' ? 'updateFlow.appCount' : 'updateFlow.siteCount', { count: total })
 
-  if (panel.rows.every((row) => isIdle(row.status))) return `${total} ${noun}`
+  if (panel.rows.every((row) => isIdle(row.status))) return subject
 
-  return `${total} ${noun} done`
+  return t('updateFlow.matrixDone', { subject })
 }
 
 const rowInk = (status: Status) => {
@@ -544,11 +547,11 @@ watch(
                   {{ stage.name }}
                 </button>
 
-                <Tooltip v-if="stage.taskId" text="Open task">
+                <Tooltip v-if="stage.taskId" :text="t('updateFlow.openTask')">
                   <RouterLink
                     :to="{ name: 'TaskDetail', params: { taskId: stage.taskId } }"
                     class="relative text-ink-gray-5 hover:text-ink-gray-8 shrink-0"
-                    aria-label="Open task"
+                    :aria-label="t('updateFlow.openTask')"
                   >
                     <span class="size-3.5 lucide-arrow-up-right" aria-hidden="true" />
                   </RouterLink>
@@ -595,11 +598,11 @@ watch(
                     <span v-else class="size-3.5 shrink-0" :class="mark[row.status]" />
                     <span class="min-w-0 truncate" :class="rowInk(row.status)">{{ row.label }}</span>
 
-                    <Tooltip v-if="row.taskId" text="Open task">
+                    <Tooltip v-if="row.taskId" :text="t('updateFlow.openTask')">
                       <RouterLink
                         :to="{ name: 'TaskDetail', params: { taskId: row.taskId } }"
                         class="text-ink-gray-5 hover:text-ink-gray-8 shrink-0"
-                        aria-label="Open task"
+                        :aria-label="t('updateFlow.openTask')"
                       >
                         <span class="size-3.5 lucide-arrow-up-right" aria-hidden="true" />
                       </RouterLink>
@@ -648,11 +651,11 @@ watch(
                       {{ child.label }}
                     </span>
 
-                    <Tooltip v-if="child.taskId" text="Open task">
+                    <Tooltip v-if="child.taskId" :text="t('updateFlow.openTask')">
                       <RouterLink
                         :to="{ name: 'TaskDetail', params: { taskId: child.taskId } }"
                         class="text-ink-gray-5 hover:text-ink-gray-8 shrink-0"
-                        aria-label="Open task"
+                        :aria-label="t('updateFlow.openTask')"
                       >
                         <span class="size-3.5 lucide-arrow-up-right" aria-hidden="true" />
                       </RouterLink>

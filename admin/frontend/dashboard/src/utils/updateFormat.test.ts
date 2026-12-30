@@ -18,6 +18,7 @@ import {
 import { fmtDateTime } from './taskFormat.ts'
 import { i18n } from '../i18n/index.ts'
 import { messages } from '../i18n/messages.ts'
+import { knownErrorMessage } from './knownErrors.ts'
 
 test('opTitle names the operation', () => {
   assert.equal(opTitle({ kind: 'update', apps_filter: ['erpnext'] }), 'Update erpnext')
@@ -71,6 +72,20 @@ test('update confirmations retain irreversibility and backup-loss scope', () => 
   assert.match(i18n.global.t('updateDetail.stopWarning'), /尚未更改.*删除.*备份.*维护模式/)
   i18n.global.locale.value = 'en'
   assert.match(i18n.global.t('updateDetail.skipWarning', { patch: 'app.patches.fix', site: 'demo.local' }), /without running.*can't be undone/)
+})
+
+test('update-stage summaries preserve counts, outcomes and known error meaning', () => {
+  assert.deepEqual(Object.keys(messages.en.updateFlow), Object.keys(messages['zh-CN'].updateFlow))
+  i18n.global.locale.value = 'zh-CN'
+  const subject = i18n.global.t('updateFlow.siteCount', { count: 3 })
+  const action = i18n.global.t('updateFlow.backedUp')
+  assert.equal(i18n.global.t('updateFlow.outcomeStopped', { subject, finished: 2, action }), '3 个站点中 2 个已备份，随后停止')
+  assert.match(knownErrorMessage('Error', 'ENOSPC', i18n.global.t) ?? '', /磁盘空间不足.*扩容存储/)
+  assert.match(knownErrorMessage('ENOMEM', undefined, i18n.global.t) ?? '', /内存不足/)
+  assert.equal(knownErrorMessage('custom error', undefined, i18n.global.t), null)
+  i18n.global.locale.value = 'en'
+  assert.equal(i18n.global.t('updateFlow.siteCount', { count: 1 }), '1 site')
+  assert.equal(knownErrorMessage('ENOSPC', undefined, i18n.global.t), knownErrorMessage('ENOSPC'))
 })
 
 test('patchSkipped detects a matching bypass_patch decision for the current diagnosis', () => {

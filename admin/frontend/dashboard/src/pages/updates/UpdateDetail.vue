@@ -90,7 +90,7 @@ const showsFailure = computed(
 const failureMessage = computed(() => {
   const diagnosis = op.value?.diagnosis
 
-  return knownErrorMessage(diagnosis?.message, diagnosis?.output_excerpt) ?? diagnosis?.message
+  return knownErrorMessage(diagnosis?.message, diagnosis?.output_excerpt, t) ?? diagnosis?.message
 })
 
 const showOutput = ref(false)

@@ -404,3 +404,15 @@ test('database analyzer translations retain process ID, transaction rollback and
   i18n.global.locale.value = 'en'
   assert.equal(t('analyzer.deleteCount', { count: 2 }), 'Delete 2 files')
 })
+
+test('database reports retain deadlock setting, transaction IDs and restart notices', () => {
+  assert.deepEqual(Object.keys(messages.en.dbReports), Object.keys(messages['zh-CN'].dbReports))
+  i18n.global.locale.value = 'zh-CN'
+  const t = i18n.global.t
+  assert.match(t('dbReports.deadlockOffDesc'), /innodb_print_all_deadlocks.*ON.*InnoDB/)
+  assert.match(t('dbReports.noErrorLogDesc'), /MariaDB.*journal.*重启数据库/)
+  assert.match(t('dbReports.slowOffDesc'), /重启数据库.*MariaDB/)
+  assert.equal(t('dbReports.transaction', { id: 'TX-77' }), '事务 TX-77')
+  assert.match(t('dbReports.waited', { mode: 'X', table: 'tabSales Invoice' }), /tabSales Invoice.*X/)
+  i18n.global.locale.value = 'en'
+})

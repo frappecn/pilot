@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Button, Dialog, ErrorMessage, TabButtons } from 'frappe-ui'
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import EmptyState from '@/components/common/EmptyState.vue'
 import SqlCodeBlock from '@/components/common/SqlCodeBlock.vue'
@@ -40,6 +41,7 @@ const props = withDefaults(defineProps<Props>(), {
   siteByDatabase: () => ({}),
 })
 
+const { t } = useI18n()
 const pageSize = 20
 
 const tab = ref('slow_queries')
@@ -55,7 +57,7 @@ const siteLabel = (database: string | null) =>
   props.siteByDatabase[database ?? ''] || database || '—'
 
 const withSite = (columns: Column[]) =>
-  props.showSite ? [{ key: 'database', label: 'Site' }, ...columns] : columns
+  props.showSite ? [{ key: 'database', label: t('dbReports.site') }, ...columns] : columns
 
 const percentOf = (row: PerformanceRow) => ('percent' in row ? row.percent : 0)
 const callsOf = (row: PerformanceRow) => ('calls' in row ? row.calls : 0)
@@ -64,53 +66,53 @@ const rowsExaminedOf = (row: PerformanceRow) => ('rows_examined' in row ? row.ro
 const averageTimeOf = (row: PerformanceRow) => ('average_time_ms' in row ? row.average_time_ms : 0)
 const queryOf = (row: PerformanceRow) => ('query' in row ? (row.query ?? '') : '')
 
-const tabOptions = [
-  { label: 'Slow queries', value: 'slow_queries' },
-  { label: 'Time consuming', value: 'time_consuming_queries' },
-  { label: 'Full table scans', value: 'full_table_scan_queries' },
-]
+const tabOptions = computed(() => [
+  { label: t('dbReports.slow'), value: 'slow_queries' },
+  { label: t('dbReports.timeConsuming'), value: 'time_consuming_queries' },
+  { label: t('dbReports.fullScans'), value: 'full_table_scan_queries' },
+])
 
-const columnsByTab: Record<string, Column[]> = {
+const columnsByTab = computed<Record<string, Column[]>>(() => ({
   slow_queries: [
-    { key: 'rows_examined', label: 'Rows Examined' },
-    { key: 'rows_sent', label: 'Rows Sent' },
-    { key: 'calls', label: 'Calls' },
-    { key: 'duration_seconds', label: 'Duration' },
-    { key: 'query', label: 'Query' },
+    { key: 'rows_examined', label: t('dbReports.rowsExamined') },
+    { key: 'rows_sent', label: t('dbReports.rowsSent') },
+    { key: 'calls', label: t('dbReports.calls') },
+    { key: 'duration_seconds', label: t('dbReports.duration') },
+    { key: 'query', label: t('analyzer.query') },
   ],
   time_consuming_queries: [
-    { key: 'percent', label: 'Percentage' },
-    { key: 'calls', label: 'Calls' },
-    { key: 'average_time_ms', label: 'Avg Time' },
-    { key: 'query', label: 'Query' },
+    { key: 'percent', label: t('dbReports.percentage') },
+    { key: 'calls', label: t('dbReports.calls') },
+    { key: 'average_time_ms', label: t('dbReports.average') },
+    { key: 'query', label: t('analyzer.query') },
   ],
   full_table_scan_queries: [
-    { key: 'rows_examined', label: 'Rows Examined' },
-    { key: 'rows_sent', label: 'Rows Sent' },
-    { key: 'calls', label: 'Calls' },
-    { key: 'query', label: 'Query' },
+    { key: 'rows_examined', label: t('dbReports.rowsExamined') },
+    { key: 'rows_sent', label: t('dbReports.rowsSent') },
+    { key: 'calls', label: t('dbReports.calls') },
+    { key: 'query', label: t('analyzer.query') },
   ],
-}
+}))
 
-const columns = computed(() => withSite(columnsByTab[tab.value]))
+const columns = computed(() => withSite(columnsByTab.value[tab.value]))
 
 const isSlowTab = computed(() => tab.value === 'slow_queries')
 
 const slowEmptyState = computed(() =>
   slowReport.value?.log_path
     ? {
-        title: 'No slow queries',
-        description: `None over ${slowReport.value.long_query_time}s in the recent slow log`,
+        title: t('dbReports.noSlow'),
+        description: t('dbReports.noSlowDesc', { seconds: slowReport.value.long_query_time }),
       }
     : {
-        title: 'Slow query log is off',
-        description: 'Restart the database so MariaDB writes slow queries to a file Pilot can read.',
+        title: t('dbReports.slowOff'),
+        description: t('dbReports.slowOffDesc'),
       },
 )
 
 const loadSlowQueries = async () => {
   const result = await databaseApi.slowQueries(props.site)
-  if (hasApiError(result)) throw new Error(apiErrorMessage(result, 'Could not load slow queries.'))
+  if (hasApiError(result)) throw new Error(apiErrorMessage(result, t('dbReports.slowLoad')))
   slowReport.value = result
   loaded.value = true
 }
@@ -122,14 +124,14 @@ const load = async (offset = 0) => {
     if (isSlowTab.value) return await loadSlowQueries()
     const result = await databaseApi.performanceReport(tab.value, props.site, pageSize, offset)
     if (hasApiError(result)) {
-      throw new Error(apiErrorMessage(result, 'Could not load the query report.'))
+      throw new Error(apiErrorMessage(result, t('dbReports.queryLoad')))
     }
 
     rows.value = offset ? [...rows.value, ...result.data] : result.data
     hasNextPage.value = result.has_next_page
     loaded.value = true
   } catch (caught) {
-    error.value = errorMessage(caught, 'Could not load the query report.')
+    error.value = errorMessage(caught, t('dbReports.queryLoad'))
   } finally {
     loading.value = false
   }
@@ -191,8 +193,8 @@ const openQuery = ref('')
       <EmptyState
         v-else-if="!rows.length"
         icon="lucide-scan-search"
-        :title="tab === 'full_table_scan_queries' ? 'No full table scans' : 'No queries yet'"
-        :description="tab === 'full_table_scan_queries' ? 'No query has read a whole table' : 'Nothing recorded since the server started'"
+        :title="t(tab === 'full_table_scan_queries' ? 'dbReports.noFullScans' : 'dbReports.noQueries')"
+        :description="t(tab === 'full_table_scan_queries' ? 'dbReports.noFullDesc' : 'dbReports.noQueriesDesc')"
         :bordered="false"
         class="flex-1 justify-center pb-16"
       />
@@ -220,7 +222,7 @@ const openQuery = ref('')
 
         <div class="flex justify-end">
           <Button v-if="hasNextPage" :loading="loading" @click="load(rows.length)">
-            Load more
+            {{ t('activity.loadMore') }}
           </Button>
         </div>
       </template>
@@ -229,7 +231,7 @@ const openQuery = ref('')
 
   <Dialog
     :model-value="Boolean(openQuery)"
-    title="Query"
+    :title="t('analyzer.query')"
     size="2xl"
     @update:model-value="openQuery = ''"
   >

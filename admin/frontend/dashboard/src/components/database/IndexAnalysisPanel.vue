@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Button, ErrorMessage, TabButtons } from 'frappe-ui'
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import EmptyState from '@/components/common/EmptyState.vue'
 import Table from '@/components/common/Table.vue'
@@ -37,6 +38,7 @@ const props = withDefaults(defineProps<Props>(), {
   siteByDatabase: () => ({}),
 })
 
+const { t } = useI18n()
 const pageSize = 20
 
 const tab = ref('unused_indexes')
@@ -51,28 +53,28 @@ const siteLabel = (database: string | null) =>
   props.siteByDatabase[database ?? ''] || database || '—'
 
 const withSite = (columns: Column[]) =>
-  props.showSite ? [{ key: 'database', label: 'Site' }, ...columns] : columns
+  props.showSite ? [{ key: 'database', label: t('dbReports.site') }, ...columns] : columns
 
-const tabOptions = [
-  { label: 'Unused', value: 'unused_indexes' },
-  { label: 'Redundant', value: 'redundant_indexes' },
-]
+const tabOptions = computed(() => [
+  { label: t('dbReports.unused'), value: 'unused_indexes' },
+  { label: t('dbReports.redundant'), value: 'redundant_indexes' },
+])
 
-const columnsByTab: Record<string, Column[]> = {
+const columnsByTab = computed<Record<string, Column[]>>(() => ({
   unused_indexes: [
-    { key: 'table', label: 'Table Name' },
-    { key: 'index', label: 'Index Name' },
+    { key: 'table', label: t('dbReports.tableName') },
+    { key: 'index', label: t('dbReports.indexName') },
   ],
   redundant_indexes: [
-    { key: 'table', label: 'Table Name' },
-    { key: 'dominant_index', label: 'Dominant Index' },
-    { key: 'dominant_index_columns', label: 'Dominant Index Columns' },
-    { key: 'redundant_index', label: 'Redundant Index' },
-    { key: 'redundant_index_columns', label: 'Redundant Index Columns' },
+    { key: 'table', label: t('dbReports.tableName') },
+    { key: 'dominant_index', label: t('dbReports.dominant') },
+    { key: 'dominant_index_columns', label: t('dbReports.dominantColumns') },
+    { key: 'redundant_index', label: t('dbReports.redundantIndex') },
+    { key: 'redundant_index_columns', label: t('dbReports.redundantColumns') },
   ],
-}
+}))
 
-const columns = computed(() => withSite(columnsByTab[tab.value]))
+const columns = computed(() => withSite(columnsByTab.value[tab.value]))
 
 // Redundant indexes come from information_schema, so they read fine with
 // Performance Schema off; unused indexes do not.
@@ -84,14 +86,14 @@ const load = async (offset = 0) => {
   try {
     const result = await databaseApi.performanceReport(tab.value, props.site, pageSize, offset)
     if (hasApiError(result)) {
-      throw new Error(apiErrorMessage(result, 'Could not load the index report.'))
+      throw new Error(apiErrorMessage(result, t('dbReports.indexLoad')))
     }
 
     rows.value = offset ? [...rows.value, ...result.data] : result.data
     hasNextPage.value = result.has_next_page
     loaded.value = true
   } catch (caught) {
-    error.value = errorMessage(caught, 'Could not load the index report.')
+    error.value = errorMessage(caught, t('dbReports.indexLoad'))
   } finally {
     loading.value = false
   }
@@ -125,8 +127,8 @@ watch(
       <EmptyState
         v-else-if="!rows.length"
         icon="lucide-list-tree"
-        :title="tab === 'redundant_indexes' ? 'No redundant indexes' : 'No unused indexes'"
-        :description="tab === 'redundant_indexes' ? 'No index repeats another' : 'Every index has been used'"
+        :title="t(tab === 'redundant_indexes' ? 'dbReports.noRedundant' : 'dbReports.noUnused')"
+        :description="t(tab === 'redundant_indexes' ? 'dbReports.noRepeat' : 'dbReports.allUsed')"
         :bordered="false"
         class="flex-1 justify-center pb-16"
       />
@@ -138,7 +140,7 @@ watch(
 
         <div class="flex justify-end">
           <Button v-if="hasNextPage" :loading="loading" @click="load(rows.length)">
-            Load more
+            {{ t('activity.loadMore') }}
           </Button>
         </div>
       </template>

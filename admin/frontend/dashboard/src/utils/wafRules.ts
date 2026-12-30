@@ -1,3 +1,5 @@
+type Translate = (key: string, values?: Record<string, string | number>) => string
+
 export type WafCondition = {
   field: string
   operator: string
@@ -52,19 +54,19 @@ export const ruleProblem = (rule: WafRule) => {
  * separately so it never clips. Spelling out every condition outgrows the row at
  * three of them, so past one the count is what a glance gets.
  */
-export const ruleSummary = (rule: WafRule) => {
+export const ruleSummary = (rule: WafRule, t?: Translate) => {
   const count = rule.conditions?.length || 0
   if (!rule.conditions || count !== 1)
-    return `When ${rule.match === 'any' ? 'any' : 'all'} of ${count} conditions match`
+    return t ? t(rule.match === 'any' ? 'waf.summaryAny' : 'waf.summaryAll', { count }) : `When ${rule.match === 'any' ? 'any' : 'all'} of ${count} conditions match`
   const [condition] = rule.conditions
   const field =
     condition.field === 'header'
-      ? `Header ${condition.header_name || '?'}`
-      : FIELD_LABELS[condition.field] || condition.field
-  const operator = OPERATOR_LABELS[condition.operator] || condition.operator
-  return `When ${field} ${operator} "${condition.value || '…'}"`
+      ? (t ? t('waf.summaryHeader', { name: condition.header_name || '?' }) : `Header ${condition.header_name || '?'}`)
+      : (t && Object.hasOwn(FIELD_LABELS, condition.field) ? t(`waf.field_${condition.field}`) : FIELD_LABELS[condition.field] || condition.field)
+  const operator = t && Object.hasOwn(OPERATOR_LABELS, condition.operator) ? t(`waf.operator_${condition.operator}`) : OPERATOR_LABELS[condition.operator] || condition.operator
+  return t ? t('waf.summary', { field, operator, value: condition.value || '…' }) : `When ${field} ${operator} "${condition.value || '…'}"`
 }
 
-export const actionLabel = (rule: { action: string }) => {
-  return ACTION_LABELS[rule.action] || rule.action
+export const actionLabel = (rule: { action: string }, t?: Translate) => {
+  return t && Object.hasOwn(ACTION_LABELS, rule.action) ? t(`waf.action_${rule.action}`) : ACTION_LABELS[rule.action] || rule.action
 }

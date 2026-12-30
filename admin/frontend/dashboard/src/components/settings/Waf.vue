@@ -11,6 +11,7 @@ import {
   toast,
 } from 'frappe-ui'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 import { settingsApi } from '@/api/settings'
 import SettingsSwitch from '@/components/settings/SettingsSwitch.vue'
@@ -22,29 +23,22 @@ import { ruleProblem } from '@/utils/wafRules'
 
 // "Paused" leaves the module loaded and idle; the Enable switch drops it from
 // the server config. The stored value stays "Off" - only the label differs.
-const ACTION_OPTIONS = [
-  { label: 'Paused', value: 'Off' },
-  { label: 'Log only', value: 'DetectionOnly' },
-  { label: 'Block', value: 'On' },
-]
-const SENSITIVITY_OPTIONS = [
-  { label: 'Low', value: 1 },
-  { label: 'Medium', value: 2 },
-  { label: 'High', value: 3 },
-  { label: 'Very High', value: 4 },
-]
-// CRS paranoia levels.
-const SENSITIVITY_HINTS: Record<number, string> = {
-  1: 'Very few false positives. Start here.',
-  2: 'Admin tooling may start tripping it.',
-  3: 'Expect to add exclusions.',
-  4: 'Most coverage, most false positives.',
-}
-// DetectionOnly's hint lives in the template - it carries a link.
-const ACTION_HINTS: Record<string, string> = {
-  Off: 'Loaded but idle. Nothing is inspected.',
-  On: 'Matching requests are rejected.',
-}
+const { t, te } = useI18n()
+const ACTION_OPTIONS = computed(() => [
+  { label: t('waf.paused'), value: 'Off' },
+  { label: t('waf.logOnly'), value: 'DetectionOnly' },
+  { label: t('waf.block'), value: 'On' },
+])
+const SENSITIVITY_OPTIONS = computed(() => [
+  { label: t('waf.low'), value: 1 },
+  { label: t('waf.medium'), value: 2 },
+  { label: t('waf.high'), value: 3 },
+  { label: t('waf.veryHigh'), value: 4 },
+])
+const ACTION_HINTS = computed<Record<string, string>>(() => ({
+  Off: t('waf.hintOff'),
+  On: t('waf.hintOn'),
+}))
 
 const loading = ref(true)
 const saving = ref(false)
@@ -65,15 +59,18 @@ const ruleFields = ref<string[]>([])
 const ruleOperators = ref<string[]>([])
 const ruleActions = ref<string[]>([])
 
-const sensitivityHint = computed(() => SENSITIVITY_HINTS[Number(paranoia.value)] || '')
+const sensitivityHint = computed(() => {
+  const key = `waf.sensitivity${Number(paranoia.value)}`
+  return te(key) ? t(key) : ''
+})
 
 // `installed` only means anything in production, so at most one applies.
 const setupNote = computed(() => {
   if (!enabled.value) return ''
   if (!production.value)
-    return "Enforced in production only. This bench isn't deployed - run pilot setup production first."
+    return t('waf.production', { command: 'pilot setup production' })
   if (!installed.value)
-    return 'ModSecurity is not installed on this host. Redeploy production to install it.'
+    return t('waf.modSecurity')
   return ''
 })
 
@@ -123,7 +120,7 @@ const blurSummary = (event: MouseEvent) => {
 const thresholdError = computed(() => {
   const threshold = Number(inboundThreshold.value)
   if (Number.isInteger(threshold) && threshold >= 1) return ''
-  return 'Must be a positive whole number.'
+  return t('waf.positiveInteger')
 })
 const canSave = computed(
   () =>
@@ -139,10 +136,10 @@ const save = async () => {
     const result = await settingsApi.update({ waf: payload })
 
     savedPayload.value = JSON.stringify(payload)
-    toast.success('Web application firewall updated')
+    toast.success(t('waf.updated'))
     if (result.waf_warning) toast.error(result.waf_warning)
   } catch (e) {
-    error.value = errorMessage(e, 'Failed to save.')
+    error.value = errorMessage(e, t('firewall.saveFailed'))
   } finally {
     saving.value = false
   }
@@ -170,7 +167,7 @@ onMounted(async () => {
     // Same builder as the save payload, so normalisation is not an edit.
     savedPayload.value = JSON.stringify(buildPayload())
   } catch (e) {
-    error.value = errorMessage(e, 'Could not load settings.')
+    error.value = errorMessage(e, t('firewall.loadFailed'))
   } finally {
     loading.value = false
   }
@@ -185,8 +182,8 @@ onMounted(async () => {
   <div v-else class="flex flex-col gap-8">
     <section class="space-y-6">
       <SettingsSwitch
-        label="Enable web application firewall"
-        description="Inspects request contents for SQLi, XSS and path traversal, across all sites and the admin."
+        :label="t('waf.enable')"
+        :description="t('waf.enableDesc')"
         :model-value="enabled"
         @update:model-value="(v: boolean) => (enabled = v)"
       />
@@ -198,18 +195,16 @@ onMounted(async () => {
 
       <div class="items-start gap-4 grid md:grid-cols-2">
         <div class="space-y-1.5">
-          <Select side="bottom" label="Action" :options="ACTION_OPTIONS" v-model="mode" />
-          <p v-if="mode === 'DetectionOnly'" class="text-ink-gray-5 text-p-sm">
-            Matches are logged, not blocked. Review
-            <RouterLink :to="analyticsRoute" class="analytics-link">firewall analytics</RouterLink>,
-            then switch to Block.
-          </p>
+          <Select side="bottom" :label="t('firewall.action')" :options="ACTION_OPTIONS" v-model="mode" />
+          <i18n-t v-if="mode === 'DetectionOnly'" keypath="waf.detectionHint" tag="p" class="text-ink-gray-5 text-p-sm">
+            <template #analytics><RouterLink :to="analyticsRoute" class="analytics-link">{{ t('waf.analytics') }}</RouterLink></template>
+          </i18n-t>
 
           <p v-else class="text-ink-gray-5 text-p-sm">{{ ACTION_HINTS[mode] }}</p>
         </div>
 
         <div class="space-y-1.5">
-          <FormLabel label="Sensitivity" />
+          <FormLabel :label="t('waf.sensitivity')" />
           <TabButtons :options="SENSITIVITY_OPTIONS" v-model="paranoia" />
           <p class="text-ink-gray-5 text-p-sm">{{ sensitivityHint }}</p>
         </div>
@@ -231,7 +226,7 @@ onMounted(async () => {
         class="flex items-center gap-1.5 rounded-1 w-fit text-base-medium text-ink-gray-8 cursor-pointer select-none"
         @click="blurSummary"
       >
-        Advanced
+        {{ t('waf.advanced') }}
         <span
           class="size-4 text-ink-gray-5 transition-transform group-open:rotate-90 lucide-chevron-right"
         />
@@ -242,50 +237,50 @@ onMounted(async () => {
           <div class="space-y-1.5">
             <TextInput
               type="number"
-              label="Anomaly threshold"
+              :label="t('waf.threshold')"
               required
               min="1"
               v-model="inboundThreshold"
             />
             <p v-if="thresholdError" class="text-ink-red-5 text-p-sm">{{ thresholdError }}</p>
             <p v-else class="text-ink-gray-5 text-p-sm">
-              Score needed before Action applies. Sensitivity raises scores, so the two compound.
+              {{ t('waf.thresholdDesc') }}
             </p>
           </div>
 
           <div class="space-y-1.5">
-            <TextInput label="Max inspected body size" required v-model="bodyLimit" />
-            <p class="text-ink-gray-5 text-p-sm">Number with a k, m or g suffix, e.g. 50m.</p>
+            <TextInput :label="t('waf.bodySize')" required v-model="bodyLimit" />
+            <p class="text-ink-gray-5 text-p-sm">{{ t('waf.bodyDesc') }}</p>
           </div>
         </div>
 
         <div class="space-y-1.5">
           <Textarea
-            label="Exempt paths"
+            :label="t('waf.exemptPaths')"
             :rows="3"
             placeholder="/api/method/frappe.ping"
             v-model="exemptPathsText"
           />
           <p class="text-ink-gray-5 text-p-sm">
-            One path prefix per line. Requests under these skip the firewall entirely.
+            {{ t('waf.exemptDesc') }}
           </p>
         </div>
 
         <div class="space-y-1.5">
           <Textarea
-            label="Rule exclusions (SecLang)"
+            :label="t('waf.exclusions')"
             :rows="3"
             placeholder="SecRuleRemoveById 942100"
             v-model="exclusionsText"
           />
           <p class="text-ink-gray-5 text-p-sm">
-            One SecLang directive per line. Turns a managed rule off everywhere.
+            {{ t('waf.exclusionDesc') }}
           </p>
         </div>
 
         <SettingsSwitch
-          label="Inspect responses"
-          description="Scan outbound responses for leaks. Adds latency."
+          :label="t('waf.inspect')"
+          :description="t('waf.inspectDesc')"
           :model-value="inspectResponses"
           @update:model-value="(v: boolean) => (inspectResponses = v)"
         />
@@ -296,7 +291,7 @@ onMounted(async () => {
 
     <div v-if="dirty" class="flex justify-end">
       <Button variant="solid" :loading="saving" :disabled="!canSave" @click="save">
-        Save changes
+        {{ t('firewall.save') }}
       </Button>
     </div>
   </div>

@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { Badge, Button, Dialog, Select, Switch, TextInput } from 'frappe-ui'
 import { computed, onUnmounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import EmptyState from '@/components/common/EmptyState.vue'
 import SettingsIllustration from '@/components/settings/SettingsIllustration.vue'
 import type { WafConditionSettings, WafRuleSettings } from '@/types/settings'
 import {
-  ACTION_LABELS,
+
   actionLabel,
   FIELD_LABELS,
   OPERATOR_LABELS,
@@ -35,23 +36,24 @@ const PLACEHOLDERS: Record<string, string> = {
   uri_path: '/admin',
   host: 'example.com',
 }
-const MATCH_OPTIONS = [
-  { label: 'All', value: 'all' },
-  { label: 'Any', value: 'any' },
-]
+const { t } = useI18n()
+const MATCH_OPTIONS = computed(() => [
+  { label: t('waf.all'), value: 'all' },
+  { label: t('waf.any'), value: 'any' },
+])
 
 const fieldOptions = computed(() =>
-  props.fields.map((f) => ({ label: FIELD_LABELS[f] || f, value: f })),
+  props.fields.map((f) => ({ label: Object.hasOwn(FIELD_LABELS, f) ? t(`waf.field_${f}`) : f, value: f })),
 )
 const operatorOptions = computed(() =>
-  props.operators.map((o) => ({ label: OPERATOR_LABELS[o] || o, value: o })),
+  props.operators.map((o) => ({ label: Object.hasOwn(OPERATOR_LABELS, o) ? t(`waf.operator_${o}`) : o, value: o })),
 )
 const actionOptions = computed(() =>
-  props.actions.map((a) => ({ label: ACTION_LABELS[a] || a, value: a })),
+  props.actions.map((a) => ({ label: actionLabel({ action: a }, t), value: a })),
 )
 
 const placeholder = (field: string) => {
-  return PLACEHOLDERS[field] || 'value'
+  return PLACEHOLDERS[field] || t('waf.value')
 }
 
 // Identity-based :key. Index keys re-key rows on delete and Vue patches the
@@ -141,7 +143,7 @@ const removeCondition = (rule: WafRuleSettings, index: number) => {
 
 const showRemove = ref(false)
 const removingRule = ref<WafRuleSettings | null>(null)
-const removingLabel = computed(() => removingRule.value?.name || 'this rule')
+const removingLabel = computed(() => removingRule.value?.name || t('waf.thisRule'))
 const promptRemove = (rule: WafRuleSettings) => {
   removingRule.value = rule
   showRemove.value = true
@@ -160,20 +162,20 @@ const confirmRemove = () => {
   <div class="space-y-6" ref="root">
     <div class="flex justify-between items-center gap-3">
       <div class="flex flex-col gap-1 min-w-0">
-        <p class="text-base-medium text-ink-gray-8">Custom rules</p>
+        <p class="text-base-medium text-ink-gray-8">{{ t('waf.custom') }}</p>
         <p class="text-ink-gray-6 text-p-sm">
-          Checked before the managed rules, top to bottom.
+          {{ t('waf.customDesc') }}
         </p>
       </div>
 
-      <Button class="shrink-0" icon-left="lucide-plus" @click="addRule"> Add rule </Button>
+      <Button class="shrink-0" icon-left="lucide-plus" @click="addRule">{{ t('firewall.addRule') }}</Button>
     </div>
 
     <EmptyState
       v-if="!rules.length"
       compact
-      title="No custom rules"
-      description="Block or log requests by path, IP, method or header."
+      :title="t('waf.noCustom')"
+      :description="t('waf.noCustomDesc')"
     >
       <template #illustration>
         <SettingsIllustration kind="waf-rules" />
@@ -207,7 +209,7 @@ const confirmRemove = () => {
             type="button"
             draggable="true"
             class="text-ink-gray-4 hover:text-ink-gray-6 cursor-grab shrink-0"
-            aria-label="Drag to reorder"
+            :aria-label="t('waf.drag')"
             @click.stop
             @dragstart="onDragStart(rule, $event)"
             @dragend="onDragEnd"
@@ -225,21 +227,21 @@ const confirmRemove = () => {
               class="min-w-0 font-medium truncate"
               :class="rule.enabled ? 'text-ink-gray-8' : 'text-ink-gray-5'"
             >
-              {{ rule.name || 'Untitled rule' }}
+              {{ rule.name || t('waf.untitled') }}
             </span>
 
             <span class="min-w-0 text-ink-gray-6 text-p-sm truncate">
-              {{ ruleSummary(rule) }}
+              {{ ruleSummary(rule, t) }}
             </span>
 
-            <span class="shrink-0 text-ink-gray-6 text-p-sm">→ {{ actionLabel(rule) }}</span>
+            <span class="shrink-0 text-ink-gray-6 text-p-sm">→ {{ actionLabel(rule, t) }}</span>
           </button>
 
           <!-- The nginx renderer silently drops broken rules. -->
-          <Badge v-if="ruleProblem(rule)" class="shrink-0" theme="amber">Incomplete</Badge>
+          <Badge v-if="ruleProblem(rule)" class="shrink-0" theme="amber">{{ t('waf.incomplete') }}</Badge>
           <Switch
             class="shrink-0 [&_[data-slot='label']]:sr-only [&>div]:!gap-x-0 [&>div]:!py-0"
-            label="Rule enabled"
+            :label="t('waf.enabled')"
             :model-value="rule.enabled"
             @click.stop
             @update:model-value="(v: boolean) => (rule.enabled = v)"
@@ -248,20 +250,18 @@ const confirmRemove = () => {
 
         <div v-if="isOpen(rule)" class="space-y-4 pt-1 pr-2.5 pb-5 pl-[2.375rem]">
           <TextInput
-            label="Rule name"
+            :label="t('waf.ruleName')"
             v-model="rule.name"
-            placeholder="Block /admin from outside the office"
+            :placeholder="t('waf.namePlaceholder')"
           />
 
           <div class="space-y-3">
             <div class="flex flex-wrap items-center gap-1 text-ink-gray-7">
-              <template v-if="rule.conditions.length > 1">
-                <span>When</span>
-                <Select side="bottom" v-model="rule.match" :options="MATCH_OPTIONS" />
-                <span>of the following match:</span>
-              </template>
+              <i18n-t v-if="rule.conditions.length > 1" keypath="waf.when" tag="span" class="flex flex-wrap items-center gap-1">
+                <template #mode><Select side="bottom" v-model="rule.match" :options="MATCH_OPTIONS" /></template>
+              </i18n-t>
 
-              <span v-else>When this matches:</span>
+              <span v-else>{{ t('waf.oneMatch') }}</span>
             </div>
 
             <div class="relative space-y-3">
@@ -286,7 +286,7 @@ const confirmRemove = () => {
                     <TextInput
                       v-if="cond.field === 'header'"
                       v-model="cond.header_name"
-                      placeholder="Header name"
+                      :placeholder="t('waf.headerName')"
                       class="w-full"
                     />
                   </div>
@@ -306,8 +306,8 @@ const confirmRemove = () => {
                   <Button
                     variant="ghost"
                     icon="lucide-x"
-                    label="Remove condition"
-                    tooltip="Remove condition"
+                    :label="t('waf.removeCondition')"
+                    :tooltip="t('waf.removeCondition')"
                     :disabled="rule.conditions.length === 1"
                     @click="removeCondition(rule, ci)"
                   />
@@ -320,7 +320,7 @@ const confirmRemove = () => {
                 icon-left="lucide-plus"
                 @click="addCondition(rule)"
               >
-                Add condition
+                {{ t('waf.addCondition') }}
               </Button>
             </div>
           </div>
@@ -331,7 +331,7 @@ const confirmRemove = () => {
               class="absolute left-1 -top-4 h-[1.875rem] w-2.5 border-l border-b rounded-bl-6 border-outline-gray-3"
             />
             <div class="flex flex-wrap items-center gap-2 text-ink-gray-7">
-              <span>Then</span>
+              <span>{{ t('waf.then') }}</span>
               <Select side="bottom" v-model="rule.action" :options="actionOptions" class="w-48" />
               <Button
                 class="ml-auto"
@@ -340,7 +340,7 @@ const confirmRemove = () => {
                 icon-left="lucide-trash-2"
                 @click="promptRemove(rule)"
               >
-                Delete rule
+                {{ t('waf.deleteRule') }}
               </Button>
             </div>
 
@@ -349,23 +349,22 @@ const confirmRemove = () => {
               class="flex items-start gap-1.5 text-ink-amber-6 text-p-sm"
             >
               <span class="shrink-0 mt-0.5 size-3.5 lucide-triangle-alert" />
-              Matching requests bypass the firewall entirely - no managed rules, no inspection.
+              {{ t('waf.skipWarning') }}
             </p>
           </div>
         </div>
       </div>
     </div>
 
-    <Dialog v-model="showRemove" title="Delete rule" size="md">
-      <p class="text-ink-gray-7 text-p-base">
-        Delete <strong>{{ removingLabel }}</strong>? Requests it was matching fall through to the
-        managed ruleset.
-      </p>
+    <Dialog v-model="showRemove" :title="t('waf.deleteRule')" size="md">
+      <i18n-t keypath="waf.deleteWarning" tag="p" class="text-ink-gray-7 text-p-base">
+        <template #rule><strong>{{ removingLabel }}</strong></template>
+      </i18n-t>
 
       <template #actions>
         <div class="flex justify-end gap-2">
-          <Button variant="ghost" @click="showRemove = false">Cancel</Button>
-          <Button variant="solid" theme="red" @click="confirmRemove">Delete</Button>
+          <Button variant="ghost" @click="showRemove = false">{{ t('waf.cancel') }}</Button>
+          <Button variant="solid" theme="red" @click="confirmRemove">{{ t('waf.delete') }}</Button>
         </div>
       </template>
     </Dialog>

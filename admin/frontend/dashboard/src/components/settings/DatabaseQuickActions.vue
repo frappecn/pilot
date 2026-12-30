@@ -13,6 +13,7 @@ import {
   Tooltip,
 } from 'frappe-ui'
 import { computed, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { databaseApi } from '@/api/database'
 import BinlogSettingsDialog from '@/components/settings/BinlogSettingsDialog.vue'
@@ -69,6 +70,7 @@ interface PendingSizing {
 }
 
 const router = useRouter()
+const { t } = useI18n()
 
 const loading = ref(false)
 const capabilities = ref<DatabaseCapabilities | null>(null)
@@ -86,19 +88,19 @@ const confirmationOpen = computed({
     if (!value && !activeAction.value) confirmation.value = null
   },
 })
-const confirmationTitle = computed(() => confirmation.value?.title || 'Database action')
+const confirmationTitle = computed(() => t(confirmation.value?.title || 'databaseQuick.action'))
 const sizingValidationError = computed(() => {
   const pending = sizingAction.value
   if (!pending) return ''
 
   const value = sizingValue.value
 
-  if (typeof value !== 'number' || !Number.isInteger(value)) return 'Enter a whole number.'
+  if (typeof value !== 'number' || !Number.isInteger(value)) return t('databaseConfig.wholeNumber')
   if (
     (pending.min !== null && value < pending.min) ||
     (pending.max !== null && value > pending.max)
   ) {
-    return `Enter a value between ${pending.min} and ${pending.max}.`
+    return t('databaseConfig.range', { min: String(pending.min), max: String(pending.max) })
   }
   return ''
 })
@@ -125,7 +127,7 @@ const action = (name: keyof DatabaseActionCapabilities): ActionCapability => {
   return (
     capabilities.value?.actions?.[name] || {
       available: false,
-      reason: 'Database capabilities are unavailable.',
+      reason: t('databaseQuick.unavailable'),
     }
   )
 }
@@ -152,10 +154,9 @@ const confirmRestart = () => {
   actionError.value = ''
   confirmation.value = {
     action: 'restart',
-    title: 'Restart MariaDB',
-    buttonLabel: 'Restart MariaDB',
-    message:
-      'Sites, web requests, workers, and scheduled jobs may briefly lose their database connection.',
+    title: 'databaseQuick.restart',
+    buttonLabel: 'databaseQuick.restart',
+    message: 'databaseQuick.restartWarning',
     idempotencyKey: idempotencyKey('restart'),
   }
 }
@@ -166,9 +167,9 @@ const confirmPerformanceSchema = (enabled: boolean) => {
   confirmation.value = {
     action: 'performance_schema',
     enabled,
-    title: `${enabled ? 'Enable' : 'Disable'} Performance Schema`,
-    buttonLabel: `${enabled ? 'Enable' : 'Disable'} and restart`,
-    message: `Pilot will ${enabled ? 'enable' : 'disable'} Performance Schema and restart MariaDB. Sites, web requests, workers, and scheduled jobs may briefly lose their database connection.`,
+    title: enabled ? 'databaseQuick.enableSchema' : 'databaseQuick.disableSchema',
+    buttonLabel: enabled ? 'databaseQuick.enableRestart' : 'databaseQuick.disableRestart',
+    message: enabled ? 'databaseQuick.enableWarning' : 'databaseQuick.disableWarning',
     idempotencyKey: idempotencyKey(`performance-${enabled ? 'on' : 'off'}`),
   }
 }
@@ -182,8 +183,8 @@ const openSizingAction = (actionName: 'innodb_buffer_pool_size' | 'max_connectio
     sizingValue.value = capability.current_mb ?? ''
     sizingAction.value = {
       action: actionName,
-      title: 'Update InnoDB Buffer Pool Size',
-      inputLabel: 'Buffer Pool size (MB)',
+      title: 'databaseQuick.updateBuffer',
+      inputLabel: 'databaseQuick.bufferSize',
       current: capability.current_mb ?? null,
       recommended: capability.recommended_mb ?? null,
       min: capability.min_mb ?? null,
@@ -197,8 +198,8 @@ const openSizingAction = (actionName: 'innodb_buffer_pool_size' | 'max_connectio
   sizingValue.value = capability.current ?? ''
   sizingAction.value = {
     action: actionName,
-    title: 'Update Max DB Connections',
-    inputLabel: 'Maximum connections',
+    title: 'databaseQuick.updateConnections',
+    inputLabel: 'databaseQuick.maxConnectionsLabel',
     current: capability.current ?? null,
     recommended: capability.recommended ?? null,
     min: capability.min ?? null,
@@ -225,7 +226,7 @@ const runConfirmedAction = async () => {
     confirmation.value = null
     openTaskDetailPage(router, task.task_id)
   } catch (e) {
-    actionError.value = errorMessage(e, 'Could not start the database action.')
+    actionError.value = errorMessage(e, t('databaseQuick.startFailed'))
   } finally {
     activeAction.value = ''
   }
@@ -253,7 +254,7 @@ const runSizingAction = async () => {
     sizingAction.value = null
     openTaskDetailPage(router, task.task_id)
   } catch (e) {
-    actionError.value = errorMessage(e, 'Could not start the database action.')
+    actionError.value = errorMessage(e, t('databaseQuick.startFailed'))
   } finally {
     activeAction.value = ''
   }
@@ -301,27 +302,27 @@ const stats = computed(() => {
   return [
     {
       key: 'memory_share',
-      label: 'Database memory',
+      label: t('databaseQuick.databaseMemory'),
       icon: 'lucide-memory-stick',
       available: Boolean(memoryShare.value?.available),
       amount: memoryShare.value?.available ? String(memoryPercent.value) : '-',
       unit: memoryShare.value?.available ? '%' : '',
-      note: total ? `${formatGB((total * memoryPercent.value) / 100)} of ${formatGB(total)}` : '',
+      note: total ? t('databaseQuick.totalMemory', { size: formatGB((total * memoryPercent.value) / 100), total: formatGB(total) }) : '',
       percent: memoryBreakdown.value ? memoryPercent.value : null,
-      detail: total ? `Apps get ${formatGB((total * (100 - memoryPercent.value)) / 100)}` : '',
+      detail: total ? t('databaseQuick.appsMemory', { size: formatGB((total * (100 - memoryPercent.value)) / 100) }) : '',
       edit: openMemorySplit,
     },
     {
       key: 'innodb_buffer_pool_size',
-      label: 'Buffer pool',
+      label: t('databaseQuick.buffer'),
       icon: 'lucide-database',
       available: bufferPool.available,
       ...(bufferPool.current_mb == null
         ? { amount: '-', unit: '' }
         : formatMegabytes(bufferPool.current_mb)),
-      note: databaseLimit ? `of ${formatGB(databaseLimit)}` : '',
+      note: databaseLimit ? t('databaseQuick.ofLimit', { limit: formatGB(databaseLimit) }) : '',
       detail: bufferPool.dynamic_max_mb
-        ? `No restart up to ${Object.values(formatMegabytes(bufferPool.dynamic_max_mb)).join(' ')}`
+        ? t('databaseQuick.dynamicMax', { limit: Object.values(formatMegabytes(bufferPool.dynamic_max_mb)).join(' ') })
         : '',
       percent:
         databaseLimit && bufferPool.current_mb != null
@@ -331,13 +332,13 @@ const stats = computed(() => {
     },
     {
       key: 'max_connections',
-      label: 'Max connections',
+      label: t('databaseQuick.connections'),
       icon: 'lucide-cable',
       available: connections.available,
       amount: connections.current == null ? '-' : String(connections.current),
       unit: '',
-      note: connections.recommended == null ? '' : `${connections.recommended} advised`,
-      detail: connections.requires_restart ? 'Needs a restart' : 'No restart needed',
+      note: connections.recommended == null ? '' : t('databaseQuick.advised', { value: connections.recommended }),
+      detail: t(connections.requires_restart ? 'databaseQuick.needsRestart' : 'databaseQuick.noRestart'),
       percent:
         connections.current != null && connections.recommended
           ? Math.min((connections.current / connections.recommended) * 100, 100)
@@ -365,22 +366,22 @@ const memorySplitReadout = computed(() => {
 
   return [
     {
-      label: 'Database',
+      label: t('databaseQuick.database'),
       color: 'text-ink-gray-8',
       percent: database,
       size: formatGB((total * database) / 100),
       change: change(memoryPercent.value, database),
       detail: memorySplitStep.value
-        ? `Buffer pool ${formatGB(memorySplitStep.value.innodb_buffer_pool_mb)}`
+        ? t('databaseQuick.bufferReadout', { size: formatGB(memorySplitStep.value.innodb_buffer_pool_mb) })
         : '',
     },
     {
-      label: 'Apps',
+      label: t('databaseQuick.apps'),
       color: 'text-ink-gray-4',
       percent: 100 - database,
       size: formatGB((total * (100 - database)) / 100),
       change: change(100 - memoryPercent.value, 100 - database),
-      detail: 'Web, workers, Redis',
+      detail: t('databaseQuick.appsReadout'),
     },
   ]
 })
@@ -392,12 +393,12 @@ const editNote = computed(() => {
 
   // The card header is narrow, so the note leaves out the label the icon already stands for.
   if (sizingValidationError.value)
-    return { text: `Use ${pending.min} to ${pending.max}`, class: 'text-ink-red-5' }
+    return { text: t('databaseQuick.useRange', { min: String(pending.min), max: String(pending.max) }), class: 'text-ink-red-5' }
   if (actionError.value) return { text: actionError.value, class: 'text-ink-red-5' }
-  if (sizingRequiresRestart.value) return { text: 'Restarts MariaDB', class: 'text-ink-amber-6' }
+  if (sizingRequiresRestart.value) return { text: t('databaseQuick.restarts'), class: 'text-ink-amber-6' }
 
-  const limit = pending.max === null ? '' : ` · up to ${pending.max}`
-  return { text: `${pending.recommended} advised${limit}`, class: 'text-ink-gray-5' }
+  const limit = pending.max === null ? '' : t('databaseQuick.upperLimit', { max: pending.max })
+  return { text: t('databaseQuick.advised', { value: String(pending.recommended) }) + limit, class: 'text-ink-gray-5' }
 })
 
 const memorySplitSlider = computed({
@@ -439,7 +440,7 @@ const applyMemorySplit = async () => {
     memorySplitOpen.value = false
     openTaskDetailPage(router, task.task_id)
   } catch (e) {
-    actionError.value = errorMessage(e, 'Could not change the memory split.')
+    actionError.value = errorMessage(e, t('databaseQuick.memoryFailed'))
   } finally {
     activeAction.value = ''
   }
@@ -453,7 +454,7 @@ const load = async () => {
     capabilities.value = await databaseApi.quickActions.capabilities()
   } catch (e) {
     capabilities.value = null
-    error.value = errorMessage(e, 'Could not load database capabilities.')
+    error.value = errorMessage(e, t('databaseQuick.capabilitiesFailed'))
   } finally {
     loading.value = false
   }
@@ -464,12 +465,12 @@ onMounted(load)
 
 <template>
   <Teleport defer to="#settings-header-actions">
-    <Tooltip text="Refresh database capabilities">
+    <Tooltip :text="t('databaseQuick.refresh')">
       <Button
         variant="ghost"
         icon="lucide-refresh-cw"
         :loading="loading"
-        aria-label="Refresh database capabilities"
+        :aria-label="t('databaseQuick.refresh')"
         @click="load"
       />
     </Tooltip>
@@ -484,7 +485,7 @@ onMounted(load)
 
     <Alert
       v-if="showManagedMariaDBDisclaimer"
-      title="Database actions only work on MariaDB that Pilot manages."
+      :title="t('databaseQuick.managedDisclaimer')"
       :dismissible="false"
     />
 
@@ -517,7 +518,7 @@ onMounted(load)
               size="sm"
               class="!text-ink-gray-5 hover:!text-ink-gray-7 -my-1"
               icon="lucide-chevron-right"
-              :aria-label="`Edit ${stat.label}`"
+              :aria-label="t('databaseConfig.edit', { name: stat.label })"
               :disabled="Boolean(activeAction)"
               @click="editStat(stat.edit)"
             />
@@ -534,7 +535,7 @@ onMounted(load)
               step="1"
               autocomplete="off"
               autofocus
-              :aria-label="sizingAction.inputLabel"
+              :aria-label="t(sizingAction.inputLabel)"
               @keydown.enter="runSizingAction"
               @keydown.esc="cancelSizing"
             >
@@ -547,7 +548,7 @@ onMounted(load)
               variant="ghost"
               size="sm"
               icon="lucide-x"
-              aria-label="Cancel"
+              :aria-label="t('waf.cancel')"
               :disabled="Boolean(activeAction)"
               @click="cancelSizing"
             />
@@ -555,7 +556,7 @@ onMounted(load)
             <Button
               size="sm"
               icon="lucide-check"
-              :aria-label="sizingRequiresRestart ? 'Update and restart' : 'Update'"
+              :aria-label="t(sizingRequiresRestart ? 'databaseConfig.updateRestart' : 'databaseConfig.update')"
               :loading="Boolean(activeAction)"
               :disabled="Boolean(sizingValidationError) || sizingUnchanged"
               @click="runSizingAction"
@@ -598,7 +599,7 @@ onMounted(load)
             <span class="text-base text-ink-gray-8">Performance Schema</span>
 
             <span class="text-ink-gray-6 text-p-sm">
-              Collect database instrumentation for deeper performance diagnostics.
+              {{ t('databaseQuick.schemaDesc') }}
             </span>
           </div>
 
@@ -613,12 +614,12 @@ onMounted(load)
 
         <div class="flex justify-between items-center gap-3 px-3 py-3">
           <div class="flex flex-col gap-1 min-w-0">
-            <span class="text-base text-ink-gray-8">Binary logs</span>
-            <span class="text-ink-gray-6 text-p-sm">Retention, size limit and purging.</span>
+            <span class="text-base text-ink-gray-8">{{ t('databaseConfig.binaryLogs') }}</span>
+            <span class="text-ink-gray-6 text-p-sm">{{ t('databaseQuick.binlogsDesc') }}</span>
           </div>
 
           <Button
-            label="Manage"
+            :label="t('databaseQuick.manage')"
             :disabled="!action('manage_binlogs').available"
             @click="binlogsOpen = true"
           />
@@ -626,15 +627,15 @@ onMounted(load)
 
         <div class="flex justify-between items-center gap-3 px-3 py-3">
           <div class="flex flex-col gap-1 min-w-0">
-            <span class="text-base text-ink-gray-8">MariaDB service</span>
+            <span class="text-base text-ink-gray-8">{{ t('databaseQuick.service') }}</span>
 
             <span class="text-ink-gray-6 text-p-sm">
-              Restart the database service and verify that it accepts connections.
+              {{ t('databaseQuick.serviceDesc') }}
             </span>
           </div>
 
           <Button
-            label="Restart"
+            :label="t('databaseQuick.restartButton')"
             :disabled="!action('restart').available || Boolean(activeAction)"
             :loading="activeAction === 'restart'"
             @click="confirmRestart"
@@ -648,11 +649,10 @@ onMounted(load)
 
   <BinlogSettingsDialog v-model="binlogsOpen" />
 
-  <Dialog v-model="memorySplitOpen" title="Memory split" size="lg">
+  <Dialog v-model="memorySplitOpen" :title="t('databaseQuick.memorySplit')" size="lg">
     <div v-if="memoryShare?.total_memory_mb" class="flex flex-col gap-5">
       <p class="-mt-2 text-ink-gray-6 text-p-sm">
-        Share {{ formatGB(memoryShare.total_memory_mb) }} of server memory between MariaDB and your
-        apps.
+        {{ t('databaseQuick.memoryDesc', { total: formatGB(memoryShare.total_memory_mb) }) }}
       </p>
 
       <div class="flex items-center gap-5 bg-surface-gray-1 p-4 rounded-6 tabular-nums">
@@ -678,7 +678,7 @@ onMounted(load)
 
           <span class="flex flex-col items-center gap-0.5">
             <span class="text-base-medium text-ink-gray-9">{{ memorySplitPercent }}%</span>
-            <span class="text-ink-gray-5 text-xs">memory</span>
+            <span class="text-ink-gray-5 text-xs">{{ t('databaseQuick.memory') }}</span>
           </span>
         </div>
 
@@ -716,7 +716,7 @@ onMounted(load)
             :min="sharePercent(memoryShare.min ?? 0.2)"
             :max="sharePercent(memoryShare.max ?? 0.8)"
             :step="5"
-            aria-label="Database share of server memory"
+            :aria-label="t('databaseQuick.memoryAria')"
           />
         </div>
       </div>
@@ -726,14 +726,14 @@ onMounted(load)
       <div class="flex justify-end gap-2">
         <Button
           variant="ghost"
-          label="Cancel"
+          :label="t('waf.cancel')"
           :disabled="Boolean(activeAction)"
           @click="memorySplitOpen = false"
         />
 
         <Button
           variant="solid"
-          :label="memoryShare?.requires_restart ? 'Apply and restart' : 'Apply'"
+          :label="t(memoryShare?.requires_restart ? 'databaseQuick.applyRestart' : 'databaseQuick.apply')"
           :loading="activeAction === 'memory_share'"
           :disabled="sharePercent(memoryShare?.current ?? 0) === memorySplitPercent"
           @click="applyMemorySplit"
@@ -744,7 +744,7 @@ onMounted(load)
 
   <Dialog v-model="confirmationOpen" :title="confirmationTitle" size="sm">
     <p v-if="confirmation?.message" class="text-ink-gray-7 text-p-base">
-      {{ confirmation.message }}
+      {{ t(confirmation.message) }}
     </p>
 
     <ErrorMessage v-if="actionError" :message="actionError" class="mt-3" />
@@ -752,11 +752,11 @@ onMounted(load)
     <template #actions>
       <div class="flex justify-end gap-2">
         <Button variant="ghost" :disabled="Boolean(activeAction)" @click="confirmationOpen = false">
-          Cancel
+          {{ t('waf.cancel') }}
         </Button>
 
         <Button variant="solid" :loading="Boolean(activeAction)" @click="runConfirmedAction">
-          {{ confirmation?.buttonLabel }}
+          {{ confirmation ? t(confirmation.buttonLabel) : '' }}
         </Button>
       </div>
     </template>

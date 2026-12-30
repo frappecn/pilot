@@ -368,3 +368,16 @@ test('database configuration translations preserve bounds, restart and binlog re
   assert.equal(t('databaseConfig.edit', { name: 'innodb_snapshot_isolation' }), '编辑 innodb_snapshot_isolation')
   i18n.global.locale.value = 'en'
 })
+
+test('database quick actions retain service disruption warning and memory limits', () => {
+  assert.deepEqual(Object.keys(messages.en.databaseQuick), Object.keys(messages['zh-CN'].databaseQuick))
+  i18n.global.locale.value = 'zh-CN'
+  const t = i18n.global.t
+  for (const key of ['restartWarning', 'enableWarning', 'disableWarning']) {
+    assert.match(t(`databaseQuick.${key}`), /站点.*Web.*Worker.*计划任务.*短暂.*失去数据库连接/)
+  }
+  assert.match(t('databaseQuick.dynamicMax', { limit: '2 GB' }), /2 GB.*无需重启/)
+  assert.match(t('databaseQuick.managedDisclaimer'), /仅适用于.*Pilot.*MariaDB/)
+  assert.match(t('databaseQuick.memoryDesc', { total: '16 GB' }), /MariaDB.*应用.*16 GB/)
+  i18n.global.locale.value = 'en'
+})

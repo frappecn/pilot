@@ -1,18 +1,14 @@
 <script setup lang="ts">
 import { Select } from 'frappe-ui'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import SiteInsights from '@/components/dashboard/SiteInsights.vue'
 
 defineProps<{ siteName: string }>()
 
-const windowOptions = [
-  { value: '1h', label: '1 hour' },
-  { value: '6h', label: '6 hours' },
-  { value: '12h', label: '12 hours' },
-  { value: '24h', label: '24 hours' },
-  { value: '1w', label: '1 week' },
-]
+const { t } = useI18n()
+const windowOptions = computed(() => ['1h', '6h', '12h', '24h', '1w'].map(value => ({ value, label: t(`analytics.${value}`) })))
 
 const window = ref('24h')
 </script>

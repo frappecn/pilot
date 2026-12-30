@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { ErrorMessage, Skeleton } from 'frappe-ui'
 import { AreaChart } from 'frappe-ui/charts'
 import type {
@@ -29,6 +30,7 @@ const props = withDefaults(defineProps<Props>(), {
   window: '1h',
 })
 
+const { t } = useI18n()
 const TIME_GRAIN: Record<string, TimeGrain> = {
   '30m': 'minute',
   '1h': 'minute',
@@ -67,12 +69,12 @@ const areaSeries = (color: string): SeriesStyle => ({
   echartOptions: { lineStyle: { width: 1.5 }, areaStyle: { opacity: 0.2 } },
 })
 
-const bytesAxis = {
+const bytesAxis = computed(() => ({
   min: 0,
-  title: 'bytes',
+  title: t('databaseConfig.bytes'),
   format: formatBytes,
   echartOptions: { splitLine: GRID },
-}
+}))
 
 const thresholds = (entries: [number, string][]): ReferenceLine[] =>
   entries.map(([value, label]) => ({ value, label, color: '#ef4444', dashed: true }))
@@ -80,67 +82,67 @@ const thresholds = (entries: [number, string][]): ReferenceLine[] =>
 const chartCard = (title: string, config: AreaChartProps) => ({ title, config })
 
 const charts = computed(() => [
-  chartCard('Queries', {
+  chartCard(t('insights.queries'), {
     data: points.value,
     x: 'time',
     y: QUERY_SERIES,
     xAxis: xAxis.value,
-    yAxis: { min: 0, title: 'count', echartOptions: { splitLine: GRID } },
-    seriesConfig: Object.fromEntries(QUERY_SERIES.map((n, i) => [n, areaSeries(PALETTE[i])])),
+    yAxis: { min: 0, title: t('insights.count'), echartOptions: { splitLine: GRID } },
+    seriesConfig: Object.fromEntries(QUERY_SERIES.map((n, i) => [n, { ...areaSeries(PALETTE[i]), label: t(`dbMetricSeries.${n}`) }])),
   }),
 
-  chartCard('DB connections', {
+  chartCard(t('insights.connections'), {
     data: points.value,
     x: 'time',
     y: ['Connected', 'Max Connections'],
     xAxis: xAxis.value,
-    yAxis: { min: 0, title: 'connections', echartOptions: { splitLine: GRID } },
+    yAxis: { min: 0, title: t('insights.connectionUnit'), echartOptions: { splitLine: GRID } },
     seriesConfig: {
-      Connected: areaSeries(PALETTE[0]),
-      'Max Connections': areaSeries(PALETTE[2]),
+      Connected: { ...areaSeries(PALETTE[0]), label: t('dbMetricSeries.Connected') },
+      'Max Connections': { ...areaSeries(PALETTE[2]), label: t('dbMetricSeries.Max Connections') },
     },
   }),
 
-  chartCard('Average row lock time (ms)', {
+  chartCard(t('insights.avgLock'), {
     data: points.value,
     x: 'time',
     y: 'Avg Row Lock Wait',
     xAxis: xAxis.value,
     yAxis: { min: 0, title: 'ms', echartOptions: { splitLine: GRID } },
-    seriesConfig: { 'Avg Row Lock Wait': areaSeries(PALETTE[3]) },
+    seriesConfig: { 'Avg Row Lock Wait': { ...areaSeries(PALETTE[3]), label: t('dbMetricSeries.Avg Row Lock Wait') } },
   }),
 
-  chartCard('Buffer pool size', {
+  chartCard(t('insights.poolSize'), {
     data: points.value,
     x: 'time',
     y: 'Buffer Pool Size',
     xAxis: xAxis.value,
-    yAxis: bytesAxis,
-    seriesConfig: { 'Buffer Pool Size': areaSeries(PALETTE[5]) },
+    yAxis: bytesAxis.value,
+    seriesConfig: { 'Buffer Pool Size': { ...areaSeries(PALETTE[5]), label: t('dbMetricSeries.Buffer Pool Size') } },
   }),
 
-  chartCard('Buffer pool size of total RAM', {
+  chartCard(t('insights.poolRam'), {
     data: points.value,
     x: 'time',
     y: 'Buffer Pool % RAM',
     xAxis: xAxis.value,
     yAxis: { min: 0, max: 100, title: '%', echartOptions: { splitLine: GRID } },
-    seriesConfig: { 'Buffer Pool % RAM': areaSeries(PALETTE[0]) },
+    seriesConfig: { 'Buffer Pool % RAM': { ...areaSeries(PALETTE[0]), label: t('dbMetricSeries.Buffer Pool % RAM') } },
 
     referenceLines: thresholds([
-      [65, 'Too High InnoDB Buffer Pool (65%)'],
-      [15, 'Too Low InnoDB Buffer Pool (15%)'],
+      [65, t('insights.highPool')],
+      [15, t('insights.lowPool')],
     ]),
   }),
 
-  chartCard('Buffer pool miss percent', {
+  chartCard(t('insights.poolMiss'), {
     data: points.value,
     x: 'time',
     y: 'Buffer Pool Miss %',
     xAxis: xAxis.value,
     yAxis: { min: 0, title: '%', echartOptions: { splitLine: GRID } },
-    seriesConfig: { 'Buffer Pool Miss %': areaSeries(PALETTE[1]) },
-    referenceLines: thresholds([[1, 'Too High Buffer Pool Miss (1%)']]),
+    seriesConfig: { 'Buffer Pool Miss %': { ...areaSeries(PALETTE[1]), label: t('dbMetricSeries.Buffer Pool Miss %') } },
+    referenceLines: thresholds([[1, t('insights.highMiss')]]),
   }),
 ])
 
@@ -155,14 +157,14 @@ const load = async () => {
     const result = await monitorApi.dbHistory(props.window)
     if (generation !== loadGeneration) return
     if (hasApiError(result)) {
-      throw new Error(apiErrorMessage(result, 'Could not load database metrics.'))
+      throw new Error(apiErrorMessage(result, t('insights.dbFailed')))
     }
 
     data.value = result
   } catch (caught) {
     if (generation !== loadGeneration) return
 
-    error.value = errorMessage(caught, 'Could not load database metrics.')
+    error.value = errorMessage(caught, t('insights.dbFailed'))
   } finally {
     if (generation === loadGeneration) loading.value = false
   }
@@ -195,13 +197,13 @@ onUnmounted(() => clearInterval(refreshTimer))
   <EmptyState
     v-else-if="unsupported"
     icon="lucide-database"
-    title="DB analyzer supports MariaDB only"
+    :title="t('insights.unsupported')"
   />
   <EmptyState
     v-else-if="empty"
     icon="lucide-database"
-    title="No data for the selected range"
-    description="The monitor hasn't sampled the database in this range yet."
+    :title="t('insights.noData')"
+    :description="t('insights.noDataDesc')"
   />
 
   <div v-else class="gap-4 grid md:grid-cols-2">

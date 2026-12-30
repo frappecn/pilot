@@ -450,3 +450,16 @@ test('system analytics translation retains metric series IDs, alert threshold an
   assert.equal(t('analytics.wouldBlock'), '将被阻止')
   i18n.global.locale.value = 'en'
 })
+
+test('insight labels preserve buffer pool thresholds and uptime endpoint', () => {
+  assert.deepEqual(Object.keys(messages.en.insights), Object.keys(messages['zh-CN'].insights))
+  assert.deepEqual(Object.keys(messages.en.dbMetricSeries), Object.keys(messages['zh-CN'].dbMetricSeries))
+  i18n.global.locale.value = 'zh-CN'
+  const t = i18n.global.t
+  assert.match(t('insights.highPool'), /65%/)
+  assert.match(t('insights.lowPool'), /15%/)
+  assert.match(t('insights.highMiss'), /1%/)
+  assert.match(t('insights.pingHint', { path: '/api/method/ping' }), /\/api\/method\/ping/)
+  assert.match(t('insights.prodDesc'), /生产环境.*探测/)
+  i18n.global.locale.value = 'en'
+})

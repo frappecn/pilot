@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { ErrorMessage, Skeleton } from 'frappe-ui'
 
 import ChartCard from '@/components/common/ChartCard.vue'
@@ -18,6 +19,7 @@ const props = withDefaults(defineProps<Props>(), {
   window: '1h',
 })
 
+const { t, locale } = useI18n()
 const loading = ref(true)
 const error = ref('')
 const data = ref<SiteUptime | null>(null)
@@ -41,7 +43,7 @@ const percentTextStyle = (percent: number | null) => {
 }
 
 const formatPercent = (percent: number | null) => {
-  return percent === null || percent === undefined ? 'No data' : `${percent.toFixed(2)}%`
+  return percent === null || percent === undefined ? t('insights.noUptimeData') : `${percent.toFixed(2)}%`
 }
 
 // "Mon, Jun 27 2026, 08:45 pm" - Intl never emits exactly this, so the date
@@ -63,7 +65,7 @@ const formatTimeOnly = (date: Date) => {
 
 const formatFullTime = (ms: number) => {
   const date = new Date(ms)
-  return `${DATE_FORMAT.format(date)} ${date.getFullYear()}, ${formatTimeOnly(date)}`
+  return locale.value === 'en' ? `${DATE_FORMAT.format(date)} ${date.getFullYear()}, ${formatTimeOnly(date)}` : new Intl.DateTimeFormat(locale.value, { dateStyle: 'medium', timeStyle: 'short' }).format(date)
 }
 
 const load = async () => {
@@ -71,10 +73,10 @@ const load = async () => {
   error.value = ''
   try {
     const result = await sitesApi.uptime.get(props.siteName, props.window)
-    if (hasApiError(result)) throw new Error(apiErrorMessage(result, 'Could not load uptime data.'))
+    if (hasApiError(result)) throw new Error(apiErrorMessage(result, t('insights.uptimeFailed')))
     data.value = result
   } catch (caught) {
-    error.value = errorMessage(caught, 'Could not load uptime data.')
+    error.value = errorMessage(caught, t('insights.uptimeFailed'))
   } finally {
     loading.value = false
   }
@@ -86,17 +88,16 @@ onMounted(load)
 
 <template>
   <Skeleton v-if="loading" class="rounded-4 h-full min-h-[340px]" />
-  <ChartCard v-else title="Uptime">
+  <ChartCard v-else :title="t('insights.uptime')">
     <ErrorMessage v-if="error" :message="error" class="my-4" />
     <div
       v-else-if="data && !data.production_enabled"
       class="flex flex-col flex-1 justify-center items-center gap-1 py-10 text-center"
     >
       <span class="size-6 text-ink-gray-3 lucide-server-off" />
-      <p class="text-base-medium text-ink-gray-7">Uptime monitoring is production-only</p>
+      <p class="text-base-medium text-ink-gray-7">{{ t('insights.prodOnly') }}</p>
       <p class="max-w-xs text-ink-gray-5 text-p-xs">
-        This bench isn't in production, so its sites are never pinged. Deploy to production to start
-        tracking uptime.
+        {{ t('insights.prodDesc') }}
       </p>
     </div>
 
@@ -105,7 +106,7 @@ onMounted(load)
       class="flex flex-col flex-1 justify-center items-center gap-1 py-10 text-center"
     >
       <span class="size-6 text-ink-gray-3 lucide-activity" />
-      <p class="text-base-medium text-ink-gray-7">No uptime data yet</p>
+      <p class="text-base-medium text-ink-gray-7">{{ t('insights.noUptime') }}</p>
     </div>
 
     <div v-else class="flex flex-col flex-1 justify-center gap-2 py-6">
@@ -122,10 +123,10 @@ onMounted(load)
         <div class="flex items-center gap-1 ml-auto shrink-0">
           <span>{{ formatPercent(data.overall_percent) }}</span>
           <span class="text-base leading-none">·</span>
-          <span>Overall Uptime</span>
+          <span>{{ t('insights.overall') }}</span>
           <span
             class="size-3.5 text-ink-gray-4 lucide-circle-help"
-            title="Percentage of successful pings to /api/method/ping in this window"
+            :title="t('insights.pingHint', { path: '/api/method/ping' })"
           />
         </div>
       </div>

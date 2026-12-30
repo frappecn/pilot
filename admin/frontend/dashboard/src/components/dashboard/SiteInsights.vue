@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { ErrorMessage, Skeleton } from 'frappe-ui'
 import type { BarChartProps, TimeGrain } from 'frappe-ui/charts'
 import { AreaChart, BarChart } from 'frappe-ui/charts'
@@ -36,6 +37,7 @@ const props = withDefaults(defineProps<Props>(), {
   window: '24h',
 })
 
+const { t } = useI18n()
 const TIME_GRAIN: Record<string, TimeGrain> = {
   '30m': 'minute',
   '1h': 'minute',
@@ -74,28 +76,28 @@ const timelineConfig = (timeline: Timeline | undefined, valueLabel: string): Bar
   }
 }
 
-const CHARTS: [TimelineKey, string, string, string?][] = [
-  ['requests_over_time', 'Requests', 'Requests', 'line'],
-  ['top_ips', 'Requests by IP', 'Requests'],
-  ['background_jobs_over_time', 'Background jobs', 'Runs', 'line'],
-  ['top_paths', 'Frequent requests', 'Requests'],
-  ['slowest_requests', 'Slowest requests', 'Duration (s)'],
-  ['avg_request_duration', 'Individual request time (average)', 'Duration (s)'],
-  ['top_jobs', 'Frequent background jobs', 'Runs'],
-  ['avg_job_duration', 'Individual background job (average)', 'Duration (s)'],
-  ['frequent_slow_queries', 'Frequent slow queries', 'Count'],
-  ['slowest_queries', 'Top slow queries', 'Duration (s)'],
-  ['slowest_jobs', 'Slowest background jobs', 'Duration (s)'],
-  ['slowest_reports', 'Slowest reports', 'Duration (s)'],
+const CHARTS: [TimelineKey, string, string?][] = [
+  ['requests_over_time', 'requests', 'line'],
+  ['top_ips', 'requests'],
+  ['background_jobs_over_time', 'runs', 'line'],
+  ['top_paths', 'requests'],
+  ['slowest_requests', 'duration'],
+  ['avg_request_duration', 'duration'],
+  ['top_jobs', 'runs'],
+  ['avg_job_duration', 'duration'],
+  ['frequent_slow_queries', 'Count'],
+  ['slowest_queries', 'duration'],
+  ['slowest_jobs', 'duration'],
+  ['slowest_reports', 'duration'],
 ]
 
 const charts = computed(() =>
-  CHARTS.map(([key, title, valueLabel, chartType]) => ({
+  CHARTS.map(([key, valueLabel, chartType]) => ({
     key,
-    title,
+    title: t(`insights.${key}`),
     line: chartType === 'line',
     empty: !data.value?.[key]?.categories.length || !data.value?.[key]?.points.length,
-    config: timelineConfig(data.value?.[key], valueLabel),
+    config: timelineConfig(data.value?.[key], t(`insights.${valueLabel}`)),
   })).filter((chart) => chart.key !== 'slowest_reports' || chart.config.y.length),
 )
 
@@ -111,14 +113,14 @@ const load = async () => {
     const result = await sitesApi.monitoring.get(props.siteName, props.window)
     if (generation !== loadGeneration) return
     if (hasApiError(result)) {
-      throw new Error(apiErrorMessage(result, 'Could not load monitoring data.'))
+      throw new Error(apiErrorMessage(result, t('insights.monitorFailed')))
     }
 
     data.value = result
   } catch (caught) {
     if (generation !== loadGeneration) return
 
-    error.value = errorMessage(caught, 'Could not load monitoring data.')
+    error.value = errorMessage(caught, t('insights.monitorFailed'))
   } finally {
     if (generation === loadGeneration) loading.value = false
   }
@@ -145,8 +147,8 @@ onMounted(load)
           class="flex flex-col flex-1 justify-center items-center gap-1 min-h-[300px] text-center"
         >
           <span class="size-6 text-ink-gray-3 lucide-chart-bar" />
-          <p class="text-base-medium text-ink-gray-7">No usage yet</p>
-          <p class="text-p-xs text-ink-gray-5">Data will appear here once activity is tracked</p>
+          <p class="text-base-medium text-ink-gray-7">{{ t('insights.noUsage') }}</p>
+          <p class="text-p-xs text-ink-gray-5">{{ t('insights.noUsageDesc') }}</p>
         </div>
 
         <component

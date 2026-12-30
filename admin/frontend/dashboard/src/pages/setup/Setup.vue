@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import {
   Button,
   Combobox,
@@ -18,6 +19,8 @@ import LanguageSelector from '@/components/common/LanguageSelector.vue'
 import TaskStream from '@/components/tasks/TaskStream.vue'
 
 import { useSetup } from '@/composables/setup/useSetup'
+
+const { t } = useI18n()
 
 const {
   currentStep,
@@ -100,15 +103,15 @@ const submit = () => (isLastConfigStep.value ? startSetup() : goToNextStep())
     <div v-if="currentStep === 'country'" class="mt-8 flex flex-col gap-4">
       <Combobox
         v-model="country"
-        label="Country"
+        :label="t('setup.country')"
         :options="countryOptions"
-        placeholder="Search countries…"
+        :placeholder="t('setup.searchCountries')"
       />
       <ErrorMessage v-show="errorMessage" :message="errorMessage" />
     </div>
 
     <div v-else-if="currentStep === 'database'" class="mt-8 flex flex-col gap-5">
-      <Select v-model="dbType" side="bottom" label="Engine" :options="dbTypeOptions" />
+      <Select v-model="dbType" side="bottom" :label="t('setup.engine')" :options="dbTypeOptions" />
 
       <RadioGroup v-model="dbMode" padded size="md" class="-mx-3">
         <Radio
@@ -125,26 +128,26 @@ const submit = () => (isLastConfigStep.value ? startSetup() : goToNextStep())
           <TextInput
             v-model="dbHost"
             class="flex-1"
-            label="Host"
+            :label="t('setup.host')"
             required
             placeholder="db.example.com"
           />
 
-          <TextInput v-model="dbPort" class="w-24" label="Port" :placeholder="dbPortPlaceholder" />
+          <TextInput v-model="dbPort" class="w-24" :label="t('setup.port')" :placeholder="dbPortPlaceholder" />
         </div>
 
         <TextInput
           v-model="dbUser"
-          label="Root username"
+          :label="t('setup.rootUsername')"
           required
           :placeholder="rootUserPlaceholder"
         />
 
         <Password
           v-model="dbPassword"
-          label="Root password"
+          :label="t('setup.rootPassword')"
           required
-          placeholder="password"
+          :placeholder="t('setup.passwordPlaceholder')"
           autocomplete="off"
           data-lpignore="true"
           data-1p-ignore
@@ -158,26 +161,26 @@ const submit = () => (isLastConfigStep.value ? startSetup() : goToNextStep())
     <div v-else-if="currentStep === 'customize'" class="mt-8 flex flex-col gap-4">
       <Combobox
         v-model="appBranch"
-        label="Frappe branch"
+        :label="t('setup.branch')"
         :options="branchOptions"
         trigger="button"
-        placeholder="Search or type a branch…"
+        :placeholder="t('setup.searchBranch')"
       >
-        <template #item-typed-branch="{ query }">Use branch “{{ query }}”</template>
+        <template #item-typed-branch="{ query }">{{ t('setup.useBranch', { branch: query }) }}</template>
       </Combobox>
 
-      <TextInput v-model="appRepo" label="Frappe repository" required />
+      <TextInput v-model="appRepo" :label="t('setup.repository')" required />
 
       <ErrorMessage v-if="errorMessage" :message="errorMessage" />
 
       <span v-else-if="validatingFramework" class="flex items-center gap-2 text-ink-gray-5 text-sm">
         <Spinner class="size-3.5" />
-        Checking repository
+        {{ t('setup.checking') }}
       </span>
 
       <span v-else-if="frameworkIsValid" class="flex items-center gap-1.5 text-ink-green-6 text-sm">
         <span class="size-3.5 lucide-check" aria-hidden="true" />
-        Found frappe
+        {{ t('setup.found') }}
       </span>
     </div>
 
@@ -195,33 +198,33 @@ const submit = () => (isLastConfigStep.value ? startSetup() : goToNextStep())
         :guard-hidden-tab="true"
         @line="updateStreamStatus"
         @done="onStreamDone"
-        @error="failInstall('Lost connection to the setup process.')"
+        @error="failInstall(t('setup.lostConnection'))"
       />
     </div>
 
     <div v-if="isDone && isProductionHandoff" class="mt-8 flex flex-col gap-2">
       <span class="flex items-center gap-2 text-ink-gray-8 text-base">
         <Spinner class="size-4 text-ink-gray-5" />
-        Finishing production setup
+        {{ t('setup.finishingProduction') }}
       </span>
 
-      <p class="text-ink-gray-6 text-p-sm">This page reloads once your bench is live.</p>
+      <p class="text-ink-gray-6 text-p-sm">{{ t('setup.reloadLive') }}</p>
     </div>
 
     <div v-if="isDone && !isProductionHandoff" class="mt-8 flex flex-col gap-4">
       <div class="flex flex-col gap-1.5">
-        <span class="text-ink-gray-6 text-sm">Develop locally</span>
+        <span class="text-ink-gray-6 text-sm">{{ t('setup.developLocally') }}</span>
         <CodeBlock :code="`${pilotCommand} start`" />
       </div>
 
       <div class="flex flex-col gap-1.5">
-        <span class="text-ink-gray-6 text-sm">Deploy to production</span>
+        <span class="text-ink-gray-6 text-sm">{{ t('setup.deployProduction') }}</span>
         <CodeBlock
           :code="`${pilotCommand} setup production --admin-domain <your-domain> --tls --letsencrypt-email <you@example.com>`"
         />
       </div>
 
-      <p class="text-ink-gray-5 text-p-sm">This page reloads once the bench starts.</p>
+      <p class="text-ink-gray-5 text-p-sm">{{ t('setup.reloadStarted') }}</p>
     </div>
 
     <template v-if="isConfiguring">
@@ -234,10 +237,10 @@ const submit = () => (isLastConfigStep.value ? startSetup() : goToNextStep())
         :disabled="isLastConfigStep && !frameworkIsValid"
         :label="
           isLastConfigStep
-            ? 'Set up bench'
+            ? t('setup.setUp')
             : currentStep === 'database' && dbMode === 'external'
-              ? 'Verify credentials'
-              : 'Next'
+              ? t('setup.verifyCredentials')
+              : t('setup.next')
         "
       />
 
@@ -246,7 +249,7 @@ const submit = () => (isLastConfigStep.value ? startSetup() : goToNextStep())
         class="mt-2 w-full"
         variant="ghost"
         size="md"
-        label="Back"
+        :label="t('setup.back')"
         @click="goToPreviousStep"
       />
     </template>
@@ -256,7 +259,7 @@ const submit = () => (isLastConfigStep.value ? startSetup() : goToNextStep())
       class="mt-8 w-full"
       variant="subtle"
       size="md"
-      label="Back to configuration"
+      :label="t('setup.backToConfig')"
       @click="backToConfiguration"
     />
   </form>

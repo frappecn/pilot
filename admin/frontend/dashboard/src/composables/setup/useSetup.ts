@@ -1,4 +1,5 @@
 import { computed, onMounted, ref, useTemplateRef, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import { apiErrorMessage, hasApiError } from '@/api/client'
 import { gitApi } from '@/api/git'
@@ -25,19 +26,20 @@ const DB_TYPE_OPTIONS = [
   { label: 'PostgreSQL', value: 'postgres' },
 ]
 const STEP_TITLES: Record<string, string> = {
-  country: 'Country',
-  database: 'Database',
-  customize: 'Customize your bench',
-  running: 'Setting up your bench',
-  done: 'Your bench is ready',
+  country: 'setup.country',
+  database: 'setup.database',
+  customize: 'setup.customize',
+  running: 'setup.running',
+  done: 'setup.done',
 }
 const STEP_SUBTITLES: Record<string, string> = {
-  country: 'Choose the country for this bench',
-  database: 'Choose and configure your database',
-  customize: 'Pick the Frappe branch and repository',
+  country: 'setup.countrySubtitle',
+  database: 'setup.databaseSubtitle',
+  customize: 'setup.customizeSubtitle',
 }
 
 export const useSetup = () => {
+  const { t } = useI18n()
   const { awaitingTerminal } = useSetupHandoff()
 
   // Wizard state
@@ -58,7 +60,7 @@ export const useSetup = () => {
   const terminal = useTemplateRef<TerminalHandle>('terminal')
   const setupTaskId = ref('')
   const streamUrl = ref('')
-  const streamStatus = ref('Starting…')
+  const streamStatus = ref('')
 
   // User inputs
   const dbType = ref('mariadb')
@@ -79,19 +81,19 @@ export const useSetup = () => {
   const dbModeOptions = computed(() => [
     localAvailable.value
       ? {
-          label: 'Use existing database',
+          label: t('setup.existing'),
           value: 'existing_local',
-          description: 'Already running on this server',
+          description: t('setup.existingDescription'),
         }
       : {
-          label: 'Create new database',
+          label: t('setup.newDatabase'),
           value: 'new',
-          description: 'Installed and managed on this server',
+          description: t('setup.newDescription'),
         },
     {
-      label: 'Connect to external database',
+      label: t('setup.external'),
       value: 'external',
-      description: 'Use a server you already run',
+      description: t('setup.externalDescription'),
     },
   ])
   watch(
@@ -140,10 +142,14 @@ export const useSetup = () => {
   const isDone = computed(() => currentStep.value === 'done')
   const pilotCommand = computed(() => (benchName.value ? `pilot -b ${benchName.value}` : 'pilot'))
   const stepTitle = computed(() => {
-    if (isDone.value && isProductionHandoff.value) return 'Finishing setup'
-    return STEP_TITLES[currentStep.value] || benchName.value
+    if (isDone.value && isProductionHandoff.value) return t('setup.finishing')
+    const key = STEP_TITLES[currentStep.value]
+    return key ? t(key) : benchName.value
   })
-  const stepSubtitle = computed(() => STEP_SUBTITLES[currentStep.value] || null)
+  const stepSubtitle = computed(() => {
+    const key = STEP_SUBTITLES[currentStep.value]
+    return key ? t(key) : null
+  })
 
   // Loading
   const loadConfig = async () => {
@@ -206,7 +212,7 @@ export const useSetup = () => {
   // Stream
   const startStream = (taskId: string) => {
     setupTaskId.value = taskId
-    streamStatus.value = 'Starting…'
+    streamStatus.value = ''
     streamUrl.value = setupApi.streamUrl(taskId)
     currentStep.value = 'running'
   }
@@ -218,7 +224,7 @@ export const useSetup = () => {
 
   const onStreamDone = (success: boolean) => {
     if (!success) {
-      failInstall('Setup failed. Open the details to see what went wrong, then try again.')
+      failInstall(t('setup.failed'))
       return
     }
     currentStep.value = 'done'
@@ -247,11 +253,11 @@ export const useSetup = () => {
       )
         return false
       if (!result.name) {
-        errorMessage.value = apiErrorMessage(result, 'Could not validate the Frappe branch.')
+        errorMessage.value = apiErrorMessage(result, t('setup.branchValidation'))
         return false
       }
       if (result.name !== 'frappe') {
-        errorMessage.value = 'The repository does not contain the Frappe app.'
+        errorMessage.value = t('setup.wrongRepo')
         return false
       }
       resolvedFramework.value = { repo, branch }
@@ -259,7 +265,7 @@ export const useSetup = () => {
     } catch (error) {
       if (request === frameworkRequest) {
         errorMessage.value =
-          (error instanceof Error && error.message) || 'Could not validate the Frappe branch.'
+          (error instanceof Error && error.message) || t('setup.branchValidation')
       }
       return false
     } finally {
@@ -278,14 +284,14 @@ export const useSetup = () => {
     if (selectedRepo && selectedBranch) validateFramework(selectedRepo, selectedBranch)
   })
 
-  const validateCountryStep = async () => (country.value ? null : 'Choose a country')
+  const validateCountryStep = async () => (country.value ? null : t('setup.chooseCountry'))
 
   const validateDatabaseStep = async () => {
     if (dbMode.value !== 'external') return null
     const databaseName = dbType.value === 'postgres' ? 'PostgreSQL' : 'MariaDB'
-    if (!dbHost.value) return 'Host is required for an external database'
+    if (!dbHost.value) return t('setup.hostRequired')
     if (!dbPassword.value && !dbPasswordConfigured.value)
-      return `${databaseName} password is required`
+      return t('setup.passwordRequired', { database: databaseName })
     if (!dbPassword.value) return null
     isSubmitting.value = true
     try {
@@ -298,16 +304,16 @@ export const useSetup = () => {
         port: Number(dbPort.value) || Number(dbPortPlaceholder.value) || undefined,
       })
       if (hasApiError(result)) {
-        return apiErrorMessage(result, `Could not validate the ${databaseName} configuration.`)
+        return apiErrorMessage(result, t('setup.validateDb', { database: databaseName }))
       }
-      if (result.state === 'invalid') return `Incorrect ${databaseName} credentials.`
+      if (result.state === 'invalid') return t('setup.incorrectCredentials', { database: databaseName })
       if (result.state !== 'valid') {
-        return `Could not validate the ${databaseName} configuration.`
+        return t('setup.validateDb', { database: databaseName })
       }
     } catch (error) {
       return (
         (error instanceof Error && error.message) ||
-        `Could not validate the ${databaseName} configuration.`
+        t('setup.validateDb', { database: databaseName })
       )
     } finally {
       isSubmitting.value = false
@@ -381,7 +387,7 @@ export const useSetup = () => {
   const saveConfig = async () => {
     const result = await setupApi.save(buildPayload())
     if (hasApiError(result))
-      throw new Error(apiErrorMessage(result, 'Failed to save configuration.'))
+      throw new Error(apiErrorMessage(result, t('setup.saveFailed')))
   }
 
   const startSetup = async () => {
@@ -390,13 +396,13 @@ export const useSetup = () => {
     isSubmitting.value = true
     errorMessage.value = ''
     try {
-      if (!repo) throw new Error('Frappe repository is required.')
-      if (!branch) throw new Error('Frappe branch is required.')
+      if (!repo) throw new Error(t('setup.repoRequired'))
+      if (!branch) throw new Error(t('setup.branchRequired'))
       if (!(await validateFramework(repo, branch))) return
       await saveConfig()
       const result = await setupApi.start()
-      if (hasApiError(result)) throw new Error(apiErrorMessage(result, 'Failed to start setup.'))
-      if (!result.task_id) throw new Error('Setup did not return a task to follow.')
+      if (hasApiError(result)) throw new Error(apiErrorMessage(result, t('setup.startFailed')))
+      if (!result.task_id) throw new Error(t('setup.noTask'))
       startStream(result.task_id)
     } catch (error) {
       errorMessage.value = error instanceof Error ? error.message : String(error)
@@ -434,7 +440,7 @@ export const useSetup = () => {
     pilotCommand,
     terminal,
     streamUrl,
-    streamStatus,
+    streamStatus: computed(() => streamStatus.value || t('setup.starting')),
     dbType,
     dbUser,
     dbPassword,

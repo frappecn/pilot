@@ -38,3 +38,12 @@ test('search matches both languages without modifying resource names or routes',
   }
   assert.deepEqual(filterIndex(index, 'site.example.com'), { Sites: index.Sites })
 })
+
+test('setup messages have matching keys and retain technical parameters', () => {
+  assert.deepEqual(Object.keys(messages.en.setup), Object.keys(messages['zh-CN'].setup))
+  i18n.global.locale.value = 'zh-CN'
+  assert.equal(i18n.global.t('setup.useBranch', { branch: 'version-16' }), '使用分支“version-16”')
+  assert.equal(i18n.global.t('setup.passwordRequired', { database: 'PostgreSQL' }), '必须填写 PostgreSQL 密码')
+  i18n.global.locale.value = 'en'
+  assert.equal(i18n.global.t('setup.incorrectCredentials', { database: 'MariaDB' }), 'Incorrect MariaDB credentials.')
+})

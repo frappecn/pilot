@@ -13,6 +13,7 @@ import {
   Tooltip,
 } from 'frappe-ui'
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import Table from '@/components/common/Table.vue'
 
@@ -22,6 +23,7 @@ import type { BenchResource } from '@/types/benches'
 import { canOpenBench, isCurrentBench, openBench } from '@/utils/benchLinks'
 
 const show = defineModel<boolean>({ default: false })
+const { t } = useI18n()
 
 const { session, showNewBench, cloneBenchSource, showCloneBench } = useAppMenu()
 const { benches, loading, controlLoading, error, load, control, drop } = useBenches()
@@ -29,16 +31,16 @@ const { benches, loading, controlLoading, error, load, control, drop } = useBenc
 const search = ref('')
 const filter = ref('all')
 
-const filters = [
-  { label: 'All', value: 'all' },
-  { label: 'Running', value: 'running' },
-  { label: 'Stopped', value: 'stopped' },
-]
+const filters = computed(() => [
+  { label: t('benches.all'), value: 'all' },
+  { label: t('benches.running'), value: 'running' },
+  { label: t('benches.stopped'), value: 'stopped' },
+])
 
 const statuses = {
-  running: { label: 'Running', dot: 'bg-surface-green-7' },
-  admin: { label: 'Admin active', dot: 'bg-surface-blue-7' },
-  stopped: { label: 'Stopped', dot: 'bg-surface-gray-5' },
+  running: { label: 'benches.running', dot: 'bg-surface-green-7' },
+  admin: { label: 'benches.adminActive', dot: 'bg-surface-blue-7' },
+  stopped: { label: 'benches.stopped', dot: 'bg-surface-gray-5' },
 }
 
 const benchState = (bench: BenchResource) => {
@@ -49,13 +51,13 @@ const benchState = (bench: BenchResource) => {
   return 'stopped'
 }
 
-const columns = [
-  { label: 'Bench', key: 'name', class: 'w-2/5' },
-  { label: 'Status', key: 'status', class: 'text-ink-gray-7' },
-  { label: 'Mode', key: 'mode', class: 'text-ink-gray-6' },
-  { label: 'Sites', key: 'sites', class: 'text-ink-gray-6' },
+const columns = computed(() => [
+  { label: t('nav.bench'), key: 'name', class: 'w-2/5' },
+  { label: t('sites.status'), key: 'status', class: 'text-ink-gray-7' },
+  { label: t('benches.mode'), key: 'mode', class: 'text-ink-gray-6' },
+  { label: t('nav.sites'), key: 'sites', class: 'text-ink-gray-6' },
   { label: '', key: 'actions', class: 'w-10 text-right' },
-]
+])
 
 const shown = computed(() => {
   const query = search.value.trim().toLowerCase()
@@ -79,7 +81,7 @@ const rows = computed(() =>
   shown.value.map((bench) => ({
     id: bench.name,
     name: bench.name,
-    mode: bench.production ? 'Production' : 'Development',
+    mode: t(bench.production ? 'benches.production' : 'benches.development'),
     sites: bench.site_count ?? 0,
     bench,
   })),
@@ -98,9 +100,10 @@ const cloneBench = (bench: BenchResource) => {
 
 const confirmDrop = (bench: BenchResource) => {
   dialog.danger({
-    title: `Drop ${bench.name}`,
-    message: 'Its services, nginx config, MariaDB instance and folder are deleted for good.',
-    confirmLabel: 'Drop bench',
+    title: t('benches.dropTitle', { bench: bench.name }),
+    message: t('benches.dropWarning'),
+    confirmLabel: t('benches.drop'),
+    cancelLabel: t('sites.cancel'),
     onConfirm: async () => {
       if (!(await drop(bench.name))) throw new Error(error.value)
     },
@@ -109,9 +112,10 @@ const confirmDrop = (bench: BenchResource) => {
 
 const confirmStop = (bench: BenchResource) => {
   dialog.danger({
-    title: `Stop ${bench.name}`,
-    message: 'Its sites go offline until you start it again.',
-    confirmLabel: 'Stop bench',
+    title: t('benches.stopTitle', { bench: bench.name }),
+    message: t('benches.stopWarning'),
+    confirmLabel: t('benches.stopBench'),
+    cancelLabel: t('sites.cancel'),
     onConfirm: async () => {
       if (!(await control(bench.name, 'stop'))) throw new Error(error.value)
     },
@@ -124,22 +128,22 @@ const benchActions = (bench: BenchResource) => {
 
   return [
     canOpenBench(bench, session.benchName)
-      ? { label: 'Open', icon: 'lucide-external-link', onClick: () => openBench(bench) }
+      ? { label: t('siteDetail.open'), icon: 'lucide-external-link', onClick: () => openBench(bench) }
       : null,
-    { label: 'Clone bench', icon: 'lucide-copy', onClick: () => cloneBench(bench) },
+    { label: t('clone.bench'), icon: 'lucide-copy', onClick: () => cloneBench(bench) },
     bench.production && running !== true && !current
-      ? { label: 'Start', icon: 'lucide-play', onClick: () => control(bench.name, 'start') }
+      ? { label: t('benches.start'), icon: 'lucide-play', onClick: () => control(bench.name, 'start') }
       : null,
     bench.production && running !== false
       ? {
-          label: 'Restart',
+          label: t('benches.restart'),
           icon: 'lucide-rotate-cw',
           onClick: () => control(bench.name, 'restart'),
         }
       : null,
     bench.production && running !== false && !current
       ? {
-          label: 'Stop',
+          label: t('benches.stop'),
           icon: 'lucide-square',
           theme: 'red' as const,
           onClick: () => confirmStop(bench),
@@ -147,7 +151,7 @@ const benchActions = (bench: BenchResource) => {
       : null,
     !current && !bench.site_count
       ? {
-          label: 'Drop bench',
+          label: t('benches.drop'),
           icon: 'lucide-trash-2',
           theme: 'red' as const,
           onClick: () => confirmDrop(bench),
@@ -171,10 +175,10 @@ watch(show, (open) => {
 </script>
 
 <template>
-  <Dialog v-model="show" title="Manage benches" size="2xl">
+  <Dialog v-model="show" :title="t('nav.manageBenches')" size="2xl">
     <div class="flex flex-col gap-4">
       <div class="flex flex-wrap items-center gap-2">
-        <TextInput v-model="search" placeholder="Search benches" autocomplete="off" class="w-56">
+        <TextInput v-model="search" :placeholder="t('benches.search')" autocomplete="off" class="w-56">
           <template #prefix>
             <span class="size-4 text-ink-gray-5 lucide-search" />
           </template>
@@ -182,18 +186,18 @@ watch(show, (open) => {
 
         <TabButtons v-model="filter" :options="filters" />
 
-        <Tooltip text="Refresh">
+        <Tooltip :text="t('benches.refresh')">
           <Button
             variant="ghost"
             icon="lucide-refresh-cw"
-            label="Refresh"
+            :label="t('benches.refresh')"
             class="ml-auto"
             :loading="loading"
             @click="load"
           />
         </Tooltip>
 
-        <Button variant="subtle" icon-left="lucide-plus" label="New bench" @click="newBench" />
+        <Button variant="subtle" icon-left="lucide-plus" :label="t('nav.newBench')" @click="newBench" />
       </div>
 
       <ErrorMessage v-if="error" :message="error" />
@@ -208,10 +212,10 @@ watch(show, (open) => {
       >
         <span class="mb-1 size-5 text-ink-gray-4 lucide-layers" />
         <p class="text-base-medium text-ink-gray-8">
-          {{ benches.length ? 'No matching benches' : 'No benches yet' }}
+          {{ t(benches.length ? 'benches.noneMatching' : 'benches.none') }}
         </p>
 
-        <Button v-if="benches.length" variant="ghost" label="Clear filters" @click="resetFilters" />
+        <Button v-if="benches.length" variant="ghost" :label="t('benches.clearFilters')" @click="resetFilters" />
       </div>
 
       <Table
@@ -228,7 +232,7 @@ watch(show, (open) => {
               v-if="isCurrentBench(row.bench, session.benchName)"
               theme="gray"
               size="sm"
-              label="Current"
+              :label="t('benches.current')"
             />
           </div>
         </template>
@@ -240,7 +244,7 @@ watch(show, (open) => {
               :class="statuses[benchState(row.bench)].dot"
             />
 
-            {{ statuses[benchState(row.bench)].label }}
+            {{ t(statuses[benchState(row.bench)].label) }}
           </div>
         </template>
 
@@ -251,7 +255,7 @@ watch(show, (open) => {
             v-else
             :options="benchActions(row.bench)"
             align="end"
-            :button="{ variant: 'ghost', icon: 'lucide-ellipsis', label: 'Bench actions' }"
+            :button="{ variant: 'ghost', icon: 'lucide-ellipsis', label: t('benches.actions') }"
           />
         </template>
       </Table>

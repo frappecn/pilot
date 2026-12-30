@@ -1,4 +1,5 @@
 import { ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import { benchesApi } from '@/api/benches'
 import { apiErrorMessage, hasApiError } from '@/api/client'
@@ -8,6 +9,7 @@ import { errorMessage } from '@/utils/error'
 type BenchControlAction = 'start' | 'stop' | 'restart'
 
 export const useBenches = () => {
+  const { t } = useI18n()
   const benches = ref<BenchResource[]>([])
   const loading = ref(false)
   const controlLoading = ref('')
@@ -29,17 +31,17 @@ export const useBenches = () => {
       const result = await action()
       if (result instanceof Response) {
         if (!result.ok) {
-          error.value = apiErrorMessage(await result.json())
+          error.value = apiErrorMessage(await result.json(), t('benches.actionFailed'))
           return false
         }
       } else if (hasApiError(result)) {
-        error.value = apiErrorMessage(result)
+        error.value = apiErrorMessage(result, t('benches.actionFailed'))
         return false
       }
       await load()
       return true
     } catch (caught) {
-      error.value = errorMessage(caught, 'Bench action failed')
+      error.value = errorMessage(caught, t('benches.actionFailed'))
       return false
     }
   }
@@ -47,7 +49,7 @@ export const useBenches = () => {
   const control = async (name: string, action: BenchControlAction) => {
     const operation = benchesApi[action]
     if (!operation) {
-      error.value = 'Unsupported bench action.'
+      error.value = t('benches.unsupported')
       return false
     }
     controlLoading.value = name

@@ -78,3 +78,12 @@ test('clone dialog includes both safety warnings and explicit paused states', ()
   assert.equal(i18n.global.t('clone.mailDisabled'), '已禁用外发邮件')
   i18n.global.locale.value = 'en'
 })
+
+test('bench management preserves name and irreversible deletion warning', () => {
+  assert.deepEqual(Object.keys(messages.en.benches), Object.keys(messages['zh-CN'].benches))
+  i18n.global.locale.value = 'zh-CN'
+  assert.equal(i18n.global.t('benches.dropTitle', { bench: 'test-bench' }), '删除 test-bench')
+  assert.match(i18n.global.t('benches.dropWarning'), /永久删除/)
+  assert.match(i18n.global.t('benches.stopWarning'), /站点将离线/)
+  i18n.global.locale.value = 'en'
+})

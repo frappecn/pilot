@@ -58,6 +58,17 @@ def error_response(
     )
 
 
+def localized_error_response(
+    code: str, message: str, status: int, details: dict | None = None
+):
+    """Translate a known presentation message, never arbitrary exception details."""
+    from admin.backend.i18n import request_gettext
+
+    response, status = error_response(code, request_gettext(message), status, details)
+    response.vary.add("Accept-Language")
+    return response, status
+
+
 def created_response(resource: dict, location: str):
     """A 201 response with the resource and its location."""
     return _resource_response(resource, 201, location)

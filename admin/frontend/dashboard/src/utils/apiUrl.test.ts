@@ -47,6 +47,9 @@ test('a revoked or expired session is recognised as signed out', async () => {
   assert.equal(await isSessionExpired(response), true)
   // The hook clones before reading, so the caller still gets an unconsumed body.
   assert.equal(response.bodyUsed, false)
+  assert.equal(await isSessionExpired(jsonResponse(401, {
+    error: { code: 'authentication_required', message: '需要登录。' },
+  })), true)
 })
 
 test('a rejected credential is not treated as being signed out', async () => {

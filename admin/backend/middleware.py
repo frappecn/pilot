@@ -8,7 +8,7 @@ from urllib.parse import urlsplit
 
 from quart import Quart, current_app, g, request
 
-from admin.backend.api.responses import error_response
+from admin.backend.api.responses import localized_error_response
 from admin.backend.api.routes import is_api_path
 from admin.backend.internal.rate_limiter import SlidingWindow, client_key
 from pilot.core.bench import Bench
@@ -173,7 +173,7 @@ def _check_auth_request(app: Quart, bench_root):
         bench,
         g.jwt_token or "",
     )
-    return error_response("forbidden", error, 403) if error else None
+    return localized_error_response("forbidden", error, 403) if error else None
 
 
 def _vpn_response(bench):
@@ -190,7 +190,7 @@ def _vpn_response(bench):
     scheme, _, token = request.headers.get("Authorization", "").partition(" ")
     if scheme == "Bearer" and Session(bench).is_from_central(token):
         return None
-    return error_response("vpn_required", "Connect to the VPN to use Pilot.", 403)
+    return localized_error_response("vpn_required", "Connect to the VPN to use Pilot.", 403)
 
 
 def _resolve_site_route(bench):
@@ -203,7 +203,7 @@ def _resolve_site_route(bench):
     try:
         resolved = bench.resolve_site_name(name)
     except Exception:
-        return error_response(
+        return localized_error_response(
             "configuration_unavailable",
             "Site configuration is unavailable.",
             503,
@@ -218,7 +218,7 @@ def _auth_config(bench_root):
     try:
         return Bench(bench_root), None
     except Exception:
-        return None, error_response(
+        return None, localized_error_response(
             "configuration_unavailable",
             "Bench configuration is unavailable.",
             503,
@@ -229,11 +229,11 @@ def _auth_config(bench_root):
 def _admin_session_response(bench):
     """The error response when the Admin is off or not set up, or None."""
     if not bench.config.admin.enabled:
-        return error_response("admin_disabled", "Admin is disabled.", 503, {"enabled": False})
+        return localized_error_response("admin_disabled", "Admin is disabled.", 503, {"enabled": False})
     if not is_request_authenticated(bench):
-        return error_response("authentication_required", "Authentication is required.", 401)
+        return localized_error_response("authentication_required", "Authentication is required.", 401)
     if is_cross_site_cookie_request():
-        return error_response(
+        return localized_error_response(
             "cross_site_request", "Requests from another site cannot use this session.", 403
         )
     return None
@@ -318,7 +318,7 @@ def rate_limit(attempts: int, seconds: int, user_ip: bool = True):
             """Answer 429 above the limit, else call the view."""
             window = _get_window(wrapper, attempts, seconds)
             if not window.allow(client_key(client_ip()) if user_ip else "*"):
-                return error_response(
+                return localized_error_response(
                     "rate_limit_exceeded",
                     "Too many attempts. Try again later.",
                     429,

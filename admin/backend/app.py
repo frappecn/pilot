@@ -7,7 +7,7 @@ from werkzeug.exceptions import NotFound
 
 from admin.backend.api.body import install_body_reader
 from admin.backend.api.errors import install_api_error_handlers
-from admin.backend.api.responses import error_response
+from admin.backend.api.responses import error_response, localized_error_response
 from admin.backend.api.routes import API_V1_PREFIX
 from admin.backend.middleware import allow_unauthenticated, install_auth_guard, is_site_mount
 
@@ -183,7 +183,7 @@ def register_frontend(app: Quart) -> None:
     async def serve_frontend(path):
         """Serve the dashboard frontend."""
         if path == "api" or path.startswith("api/"):
-            return error_response("not_found", "API route not found.", 404)
+            return localized_error_response("not_found", "API route not found.", 404)
         dashboard_dir = STATIC_DIR / "dashboard"
         if path:
             try:

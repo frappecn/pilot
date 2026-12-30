@@ -3,7 +3,7 @@ from __future__ import annotations
 from quart import current_app, request
 from werkzeug.exceptions import HTTPException, InternalServerError
 
-from admin.backend.api.responses import error_response
+from admin.backend.api.responses import error_response, localized_error_response
 from admin.backend.api.routes import is_api_path
 from pilot.exceptions import (
     ConfigError,
@@ -81,14 +81,14 @@ def _handle_method_not_allowed(error: HTTPException):
     """Answer 405 as JSON for API paths."""
     if not is_api_path(request.path):
         return error
-    return error_response("method_not_allowed", "Method not allowed.", 405)
+    return localized_error_response("method_not_allowed", "Method not allowed.", 405)
 
 
 def _handle_config_unavailable(_error: ConfigError):
     """Answer 503 as JSON for API paths when the config cannot be read."""
     if not is_api_path(request.path):
         return InternalServerError()
-    return error_response(
+    return localized_error_response(
         "configuration_unavailable",
         "Bench configuration is unavailable.",
         503,
@@ -100,8 +100,12 @@ def _handle_http_error(error: HTTPException):
     if not is_api_path(request.path):
         return error
     status = error.code or 500
-    message = "Request payload is too large." if status == 413 else error.description or "Request failed."
-    return error_response(_HTTP_ERROR_CODES.get(status, "http_error"), message, status)
+    code = _HTTP_ERROR_CODES.get(status, "http_error")
+    if status == 413:
+        return localized_error_response(code, "Request payload is too large.", status)
+    if not error.description:
+        return localized_error_response(code, "Request failed.", status)
+    return error_response(code, error.description, status)
 
 
 def _handle_unexpected_error(error: Exception):
@@ -112,4 +116,4 @@ def _handle_unexpected_error(error: Exception):
     )
     if not is_api_path(request.path):
         return InternalServerError()
-    return error_response("internal_error", "An internal error occurred.", 500)
+    return localized_error_response("internal_error", "An internal error occurred.", 500)

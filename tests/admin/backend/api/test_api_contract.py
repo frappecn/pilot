@@ -71,6 +71,19 @@ def test_unknown_api_route_returns_json_404(tmp_path: Path) -> None:
     }
 
 
+def test_api_error_messages_follow_each_request_language(tmp_path: Path) -> None:
+    client = create_app(tmp_path).test_client()
+    route = "/api/v1/not-a-route"
+    chinese = client.get(route, headers={"Accept-Language": "zh-CN"})
+    english = client.get(route, headers={"Accept-Language": "en"})
+    assert chinese.status_code == english.status_code == 404
+    assert chinese.get_json()["error"] == {
+        "code": "not_found", "message": "未找到 API 路由。", "details": {}
+    }
+    assert english.get_json()["error"]["message"] == "API route not found."
+    assert "Accept-Language" in chinese.headers["Vary"]
+
+
 def test_wrong_api_method_returns_json_405(tmp_path: Path) -> None:
     response = create_app(tmp_path).test_client().post("/api/v1/health")
 

@@ -1,4 +1,5 @@
 import ky from 'ky'
+import { i18n } from '../i18n/index.ts'
 import type { ErrorResponse } from '@/types/common'
 import { isSignedOut, reportSignedOut } from '../composables/auth/useSignedOut.ts'
 
@@ -71,6 +72,7 @@ export const request = ky.create({
   throwHttpErrors: false,
   timeout: 60_000,
   hooks: {
+    beforeRequest: [({ request }) => { request.headers.set('Accept-Language', i18n.global.locale.value) }],
     afterResponse: [
       async ({ response }) => {
         if (await isSessionExpired(response)) reportSignedOut()

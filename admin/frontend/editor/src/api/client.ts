@@ -1,4 +1,5 @@
 import ky from 'ky'
+import { i18n } from '../i18n/index.ts'
 
 import { API_PREFIX, MOUNT, SEARCH_PARAMS } from '@/scope'
 
@@ -37,6 +38,7 @@ export const request = ky.create({
   throwHttpErrors: false,
   timeout: 60_000,
   hooks: {
+    beforeRequest: [({ request }) => { request.headers.set('Accept-Language', i18n.global.locale.value) }],
     afterResponse: [
       ({ response }) => {
         if (response.status === 401 || isLoginRedirect(response)) redirectToLogin()

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Spinner, toast } from 'frappe-ui'
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import FileIcon from '@/components/FileIcon.vue'
 import TreeInput from '@/components/TreeInput.vue'
@@ -18,6 +19,7 @@ interface Entry {
 }
 
 const props = defineProps<{ entry: Entry }>()
+const { t } = useI18n()
 
 const tree = useTreeStore()
 const editor = useEditorStore()
@@ -95,9 +97,9 @@ const onContext = (e: MouseEvent | Touch) => {
 
   const p = props.entry.path
   const baseItems = [
-    { label: 'Rename', icon: 'lucide-pencil', action: () => ops.rename(p) },
+    { label: t('editor.rename'), icon: 'lucide-pencil', action: () => ops.rename(p) },
     {
-      label: 'Delete',
+      label: t('editor.delete'),
       icon: 'lucide-trash-2',
       danger: true,
       action: () => ops.remove(p, isDir.value),
@@ -105,8 +107,8 @@ const onContext = (e: MouseEvent | Touch) => {
   ]
   const items = isDir.value
     ? [
-        { label: 'New File', icon: 'lucide-file-plus', action: () => ops.newFile(p) },
-        { label: 'New Folder', icon: 'lucide-folder-plus', action: () => ops.newFolder(p) },
+        { label: t('editor.newFile'), icon: 'lucide-file-plus', action: () => ops.newFile(p) },
+        { label: t('editor.newFolder'), icon: 'lucide-folder-plus', action: () => ops.newFolder(p) },
         ...baseItems,
       ]
     : baseItems
@@ -218,7 +220,7 @@ const onDrop = (e: DragEvent) => {
       />
       <div v-if="node.loading" class="ed-row cursor-default gap-2 text-xs hover:bg-transparent">
         <Spinner class="h-3 w-3" />
-        Loading…
+        {{ t('editor.loading') }}
       </div>
       <TreeNode v-for="c in node.children" :key="c.path" :entry="c" />
     </div>

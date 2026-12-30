@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { dialog } from 'frappe-ui'
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import { type SearchMatch, type SearchOptions, searchApi } from '@/api/search'
 import FileIcon from '@/components/FileIcon.vue'
@@ -18,6 +19,7 @@ interface FileResult {
 }
 
 const emit = defineEmits<{ close: [] }>()
+const { t } = useI18n()
 
 const page = 40
 
@@ -44,7 +46,7 @@ const summary = computed(() => {
   const files = results.value.length
   const hits = totalMatches.value
 
-  return `${hits} ${hits === 1 ? 'result' : 'results'} in ${files} ${files === 1 ? 'file' : 'files'}`
+  return t('editor.resultSummary', { hits: t('editor.resultCount', { count: hits }), files: t('editor.fileCount', { count: files }) })
 })
 
 // Colorizing every hit at once is wasteful on a broad query; grow on scroll.
@@ -129,7 +131,7 @@ const run = async () => {
     results.value = found.map((f) => ({ path: f.file, matches: f.matches }))
   } catch (e) {
     results.value = []
-    error.value = (e as Error).message || 'Search failed.'
+    error.value = (e as Error).message || t('editor.searchFailed')
   }
 
   rendered.value = page
@@ -167,9 +169,9 @@ const replaceAll = () => {
   if (!query.value || !results.value.length) return
 
   dialog.confirm({
-    title: 'Replace all',
-    message: `Replace ${totalMatches.value} occurrence(s) across ${results.value.length} file(s)?`,
-    confirmLabel: 'Replace all',
+    title: t('editor.replaceAll'),
+    message: t('editor.replaceWarning', { hits: totalMatches.value, files: results.value.length }),
+    confirmLabel: t('editor.replaceAll'),
     onConfirm: async () => {
       const files = results.value.map((f) => f.path)
 
@@ -196,12 +198,12 @@ onMounted(() => {
 
 <template>
   <div class="flex h-full flex-col">
-    <PanelHeader title="Search" @close="emit('close')" />
+    <PanelHeader :title="t('editor.search')" @close="emit('close')" />
 
     <div class="flex items-start gap-1 px-3">
       <button
         class="ed-icon-button"
-        :title="showReplace ? 'Hide replace' : 'Toggle replace'"
+        :title="t(showReplace ? 'editor.hideReplace' : 'editor.toggleReplace')"
         @click="showReplace = !showReplace"
       >
         <span
@@ -216,7 +218,7 @@ onMounted(() => {
           <input
             ref="queryInput"
             v-model="query"
-            placeholder="Search"
+            :placeholder="t('editor.search')"
             class="min-w-0 flex-1 border-0 bg-transparent px-2 text-sm text-ink-gray-8 outline-none focus:ring-0"
             @keydown.down.prevent="move(1)"
             @keydown.up.prevent="move(-1)"
@@ -230,14 +232,14 @@ onMounted(() => {
         >
           <input
             v-model="replace"
-            placeholder="Replace"
+            :placeholder="t('editor.replace')"
             class="min-w-0 flex-1 border-0 bg-transparent px-2 text-sm text-ink-gray-8 outline-none focus:ring-0"
             @keydown.enter="run"
           />
           <button
             class="ed-icon-button"
             :disabled="!results.length || !query"
-            title="Replace all"
+            :title="t('editor.replaceAll')"
             @click="replaceAll"
           >
             <span class="lucide-repeat h-4 w-4 text-current"></span>
@@ -247,7 +249,7 @@ onMounted(() => {
     </div>
 
     <div class="flex h-7 shrink-0 items-center px-3 text-xs text-ink-gray-5">
-      <span v-if="loading">Searching…</span>
+      <span v-if="loading">{{ t('editor.searching') }}</span>
       <span v-else-if="error" class="truncate text-ink-red-7" :title="error">{{ error }}</span>
       <span v-else-if="results.length">{{ summary }}</span>
     </div>
@@ -285,10 +287,10 @@ onMounted(() => {
         </div>
       </div>
       <div v-if="query && !loading && !results.length" class="ed-empty">
-        {{ error || 'No matches' }}
+        {{ error || t('editor.noMatches') }}
       </div>
       <div v-else-if="rendered < results.length" class="ed-empty">
-        Showing {{ rendered }} of {{ results.length }} files
+        {{ t('editor.shownFiles', { shown: rendered, total: results.length }) }}
       </div>
     </div>
   </div>

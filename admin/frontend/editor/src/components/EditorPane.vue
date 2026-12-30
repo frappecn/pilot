@@ -4,6 +4,7 @@ import { foldGutter } from '@codemirror/language'
 import { Annotation, Compartment, EditorState } from '@codemirror/state'
 import { EditorView, lineNumbers } from '@codemirror/view'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import { blame, gitGutter, type LineChanges, setBlame, setLineChanges } from '@/codemirror/git'
 import { loadLanguage } from '@/codemirror/languages'
@@ -13,6 +14,7 @@ import { useMobile } from '@/composables/useMobile'
 import { type Reveal, useEditorStore } from '@/stores/editor'
 import { useGitStore } from '@/stores/git'
 
+const { t } = useI18n()
 const store = useEditorStore()
 const git = useGitStore()
 const { isMobile } = useMobile()
@@ -226,8 +228,7 @@ watch(
       class="flex items-center gap-2 border-b border-outline-gray-2 bg-surface-amber-1 px-3 py-2 text-sm-medium text-ink-amber-5"
     >
       <span class="lucide-alert-triangle h-4 w-4" />
-      {{ conflicts }}
-      unresolved conflict{{ conflicts > 1 ? 's' : '' }}
+      {{ t('editor.conflicts', { count: conflicts }) }}
     </p>
 
     <div v-show="store.active" ref="host" class="min-h-0 flex-1" @wheel.capture="zoom" />
@@ -237,7 +238,7 @@ watch(
       class="flex h-full flex-col items-center justify-center gap-2 text-sm text-ink-gray-4"
     >
       <span class="lucide-file-text h-8 w-8" />
-      Open a file to start editing
+      {{ t('editor.openStart') }}
     </p>
   </div>
 </template>

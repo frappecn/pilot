@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
+const { t } = useI18n()
 defineProps<{ sizeClass?: string }>()
 
 const emit = defineEmits<{ close: [] }>()
@@ -21,7 +23,7 @@ const emit = defineEmits<{ close: [] }>()
         <span class="lucide-search h-4 w-4 shrink-0 text-ink-gray-4"></span>
         <slot name="input" />
         <slot name="actions" />
-        <button class="ed-icon-button" aria-label="Close" @click="emit('close')">
+        <button class="ed-icon-button" :aria-label="t('editor.close')" @click="emit('close')">
           <span class="lucide-x h-[18px] w-[18px] text-current sm:h-4 sm:w-4"></span>
         </button>
       </div>

@@ -30,6 +30,13 @@ test('editor and dashboard use the same locale preference and preserve unsaved-f
   assert.equal(editorMessages['zh-CN'].editor.readOnly, '切换至只读')
 })
 
+test('editor file operation and search messages preserve filenames and replacement counts', () => {
+  const zh = editorMessages['zh-CN'].editor
+  assert.match(zh.deleteMsg.replace('{name}', 'config.json'), /删除 config\.json/)
+  assert.match(zh.replaceWarning.replace('{files}', '2').replace('{hits}', '17'), /2.*17/)
+  assert.match(zh.conflicts.replace('{count}', '3'), /3.*冲突/)
+})
+
 test('login translations have matching keys and switch without reloading', () => {
   assert.deepEqual(Object.keys(messages.en.login), Object.keys(messages['zh-CN'].login))
   i18n.global.locale.value = 'zh-CN'

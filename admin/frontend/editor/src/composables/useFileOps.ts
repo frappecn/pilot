@@ -1,4 +1,5 @@
 import { dialog } from 'frappe-ui'
+import { useI18n } from 'vue-i18n'
 
 import { filesApi } from '@/api/files'
 import { useEditorStore } from '@/stores/editor'
@@ -7,6 +8,7 @@ import { parentOf, useTreeStore } from '@/stores/tree'
 import { baseName } from '@/utils'
 
 export const useFileOps = () => {
+  const { t } = useI18n()
   const tree = useTreeStore()
   const editor = useEditorStore()
   const git = useGitStore()
@@ -19,8 +21,8 @@ export const useFileOps = () => {
 
   const remove = (path: string, isDir: boolean) =>
     dialog.danger({
-      title: 'Delete',
-      message: `Delete ${baseName(path)}?`,
+      title: t('editor.delete'),
+      message: t('editor.deleteMsg', { name: baseName(path) }),
       onConfirm: async () => {
         await filesApi.del(path)
 

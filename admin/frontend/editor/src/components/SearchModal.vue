@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, nextTick, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import { filesApi } from '@/api/files'
 import { type SearchMatch, type SearchOptions, type SearchResult, searchApi } from '@/api/search'
@@ -14,6 +15,7 @@ import { baseName, dirName } from '@/utils'
 
 const CodePreview = defineAsyncComponent(() => import('@/components/ui/CodePreview.vue'))
 
+const { t } = useI18n()
 const editor = useEditorStore()
 const { state, close } = useSearchModal()
 const { isMobile } = useMobile()
@@ -90,7 +92,7 @@ const run = async () => {
     results.value = await searchApi.find(q, opts.value)
   } catch (e) {
     results.value = []
-    error.value = (e as Error).message || 'Search failed.'
+    error.value = (e as Error).message || t('editor.searchFailed')
   }
 
   sel.value = 0
@@ -195,7 +197,7 @@ watch(
       <input
         ref="input"
         v-model="query"
-        placeholder="Search across files…"
+        :placeholder="t('editor.searchAcross')"
         class="min-w-0 flex-1 border-0 bg-transparent text-sm text-ink-gray-8 outline-none focus:ring-0"
         @keydown.down.prevent="move(1)"
         @keydown.up.prevent="move(-1)"
@@ -243,29 +245,29 @@ watch(
           </div>
         </div>
         <div v-if="!flat.length" class="ed-empty m-auto" :class="{ 'text-ink-red-7': error }">
-          {{ loading ? 'Searching…' : error || (query ? 'No matches' : 'Type to search') }}
+          {{ loading ? t('editor.searching') : error || t(query ? 'editor.noMatches' : 'editor.typeSearch') }}
         </div>
         <div v-else-if="limit < flat.length" class="ed-empty">
-          Showing {{ limit }} of {{ flat.length }} matches
+          {{ t('editor.shownMatches', { shown: limit, total: flat.length }) }}
         </div>
       </div>
 
       <div class="hidden min-w-0 flex-1 flex-col sm:flex">
         <div v-if="!current" class="ed-empty m-auto">
-          {{ loading ? 'Searching…' : 'No results to preview.' }}
+          {{ t(loading ? 'editor.searching' : 'editor.noPreview') }}
         </div>
         <template v-else>
           <div class="flex h-9 shrink-0 items-center gap-2 border-b border-outline-gray-1 px-3">
             <FileIcon :name="baseName(current.file)" class="ed-lane" />
             <span class="ed-name text-ink-gray-8">{{ baseName(current.file) }}</span>
             <span class="ed-path">{{ dirName(current.file) }}</span>
-            <span class="ed-meta">Line {{ current.line }}</span>
-            <button class="ed-icon-button ml-auto" title="Open file" @click="choose()">
+            <span class="ed-meta">{{ t('editor.line', { number: current.line }) }}</span>
+            <button class="ed-icon-button ml-auto" :title="t('editor.openFile')" @click="choose()">
               <span class="lucide-external-link h-4 w-4 text-current"></span>
             </button>
           </div>
           <div class="min-h-0 flex-1">
-            <div v-if="previewLoading" class="ed-empty">Loading…</div>
+            <div v-if="previewLoading" class="ed-empty">{{ t('editor.loading') }}</div>
             <CodePreview
               v-else
               :content="previewContent"

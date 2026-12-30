@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { Dialog, FormControl } from 'frappe-ui'
+import { useI18n } from 'vue-i18n'
 import { usePrompt } from '@/composables/usePrompt'
 
+const { t } = useI18n()
 const { state, submit, cancel } = usePrompt()
 </script>
 
@@ -10,8 +12,8 @@ const { state, submit, cancel } = usePrompt()
     :open="state.visible"
     :title="state.title"
     :actions="[
-      { label: 'Cancel', onClick: cancel },
-      { label: 'OK', variant: 'solid', onClick: submit },
+      { label: t('editor.cancel'), onClick: cancel },
+      { label: t('editor.ok'), variant: 'solid', onClick: submit },
     ]"
     @update:open="(v: boolean) => !v && cancel()"
   >

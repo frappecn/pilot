@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import type { SearchOptions } from '@/api/search'
+import { useI18n } from 'vue-i18n'
+const { t } = useI18n()
 
 type Option = keyof SearchOptions
 
@@ -8,9 +10,9 @@ const props = defineProps<{ modelValue: SearchOptions }>()
 const emit = defineEmits<{ 'update:modelValue': [value: SearchOptions]; change: [] }>()
 
 const options: { id: Option; label: string; title: string }[] = [
-  { id: 'case', label: 'Aa', title: 'Match case' },
-  { id: 'word', label: 'ab', title: 'Whole word' },
-  { id: 'regex', label: '.*', title: 'Use regular expression' },
+  { id: 'case', label: 'Aa', title: 'editor.matchCase' },
+  { id: 'word', label: 'ab', title: 'editor.wholeWord' },
+  { id: 'regex', label: '.*', title: 'editor.regex' },
 ]
 
 const toggle = (id: Option) => {
@@ -30,7 +32,8 @@ const toggle = (id: Option) => {
           ? 'bg-surface-gray-4 text-ink-gray-9'
           : 'text-ink-gray-5 hover:bg-surface-gray-2 hover:text-ink-gray-8'
       "
-      :title="option.title"
+      :title="t(option.title)"
+      :aria-label="t(option.title)"
       :aria-pressed="!!modelValue[option.id]"
       @click="toggle(option.id)"
     >

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Button, ErrorMessage, Spinner, Switch, toast } from 'frappe-ui'
 import { onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { benchesApi } from '@/api/benches'
 import { apiErrorMessage, hasApiError } from '@/api/client'
 import { settingsApi } from '@/api/settings'
@@ -14,6 +15,7 @@ import type { GunicornSettings, WorkerGroupSettings } from '@/types/settings'
 import { errorMessage } from '@/utils/error'
 
 const { session } = useSession()
+const { t } = useI18n()
 
 const loading = ref(true)
 const saving = ref(false)
@@ -38,9 +40,9 @@ const toggleCodeEditor = async (value: boolean) => {
     await settingsApi.update({ bench: { enable_code_editor: value } })
     codeEditor.value = value
     session.codeEditor = value
-    toast.success(`Code editor ${value ? 'turned on' : 'turned off'}`)
+    toast.success(t(value ? 'settingsBench.editorOn' : 'settingsBench.editorOff'))
   } catch (e) {
-    error.value = errorMessage(e, 'Could not update the code editor setting.')
+    error.value = errorMessage(e, t('settingsBench.editorFailed'))
   } finally {
     saving.value = false
   }
@@ -52,7 +54,7 @@ const reloadWorkers = async () => {
   try {
     workers.value = (await settingsApi.get()).workers ?? []
   } catch {
-    error.value = 'Could not reload the worker groups.'
+    error.value = t('settingsBench.workersFailed')
   }
 }
 
@@ -62,10 +64,10 @@ const toggleLiteMode = async (value: boolean) => {
   try {
     await settingsApi.update({ lite_mode: { enabled: value } })
     liteMode.value = value
-    toast.success(`Lite mode ${value ? 'enabled' : 'disabled'}. Rebuilding the process set.`)
+    toast.success(t(value ? 'settingsBench.liteOn' : 'settingsBench.liteOff'))
     await reloadWorkers()
   } catch (e) {
-    error.value = errorMessage(e, 'Could not update lite mode setting.')
+    error.value = errorMessage(e, t('settingsBench.liteFailed'))
   } finally {
     saving.value = false
   }
@@ -77,9 +79,9 @@ const toggleBucketBackups = async (value: boolean) => {
   try {
     await settingsApi.update({ s3: { upload_migration_backups: value } })
     bucketBackups.value = value
-    toast.success(`Update backups ${value ? 'go to object storage' : 'stay on the disk'}`)
+    toast.success(t(value ? 'settingsBench.backupObject' : 'settingsBench.backupDisk'))
   } catch (e) {
-    error.value = errorMessage(e, 'Could not update the backup setting.')
+    error.value = errorMessage(e, t('settingsBench.backupFailed'))
   } finally {
     saving.value = false
   }
@@ -96,13 +98,13 @@ const restartBench = async () => {
   try {
     const data = await benchesApi.restart(session.benchName)
     if (hasApiError(data)) {
-      restartError.value = apiErrorMessage(data, 'Could not restart the bench.')
+      restartError.value = apiErrorMessage(data, t('settingsBench.restartFailed'))
       return
     }
     restartOpen.value = false
-    toast.success('Bench restarted')
+    toast.success(t('settingsBench.restarted'))
   } catch (e) {
-    restartError.value = errorMessage(e, 'Could not restart the bench.')
+    restartError.value = errorMessage(e, t('settingsBench.restartFailed'))
   } finally {
     restarting.value = false
   }
@@ -120,7 +122,7 @@ onMounted(async () => {
     gunicorn.value = data?.gunicorn
     workers.value = data?.workers ?? []
   } catch {
-    error.value = 'Could not load settings.'
+    error.value = t('settingsBench.loadFailed')
   } finally {
     loading.value = false
   }
@@ -138,8 +140,8 @@ onMounted(async () => {
     <div class="-mx-3 -mt-3.5 inset-dividers">
       <SettingsRow
         v-if="liteModeSupported"
-        label="Lite mode"
-        description="One process for web, realtime and jobs. Less memory, best for small sites."
+        :label="t('settingsBench.liteMode')"
+        :description="t('settingsBench.liteDesc')"
         interactive
         @click="!saving && toggleLiteMode(!liteMode)"
       >
@@ -152,8 +154,8 @@ onMounted(async () => {
       </SettingsRow>
 
       <SettingsRow
-        label="Code editor"
-        description="Browse and edit the files of installed apps."
+        :label="t('settingsBench.editor')"
+        :description="t('settingsBench.editorDesc')"
         interactive
         @click="!saving && toggleCodeEditor(!codeEditor)"
       >
@@ -167,8 +169,8 @@ onMounted(async () => {
 
       <SettingsRow
         v-if="hasBucket"
-        label="Keep update backups in object storage"
-        description="Pilot backs up sites to the bucket before an update, not to the disk."
+        :label="t('settingsBench.bucketBackups')"
+        :description="t('settingsBench.bucketDesc')"
         interactive
         @click="!saving && toggleBucketBackups(!bucketBackups)"
       >
@@ -189,31 +191,31 @@ onMounted(async () => {
       </section>
 
       <SettingsRow
-        label="Bench processes"
+        :label="t('settingsBench.processes')"
         :description="
           production
-            ? 'Restart web, workers, scheduler and realtime. Sites stop for a few seconds.'
-            : 'Restart is for production benches. On a dev bench, stop the runner and run pilot start again.'
+            ? t('settingsBench.productionDesc')
+            : t('settingsBench.devDesc', { command: 'pilot start' })
         "
       >
-        <Button label="Restart" :disabled="!production" @click="openRestart" />
+        <Button :label="t('settingsBench.restart')" :disabled="!production" @click="openRestart" />
       </SettingsRow>
     </div>
   </template>
 
   <ActionDialog
     v-model:open="restartOpen"
-    title="Restart bench"
+    :title="t('settingsBench.restartBench')"
     :subject="{
       label: session.benchName,
-      description: 'Web, workers, scheduler and realtime',
+      description: t('settingsBench.restartScope'),
       icon: 'lucide-rotate-cw',
     }"
     :error="restartError"
-    confirm-label="Restart bench"
+    :confirm-label="t('settingsBench.restartBench')"
     :loading="restarting"
     @confirm="restartBench"
   >
-    <p class="text-p-base text-ink-gray-6">Sites stop for a few seconds and running jobs stop.</p>
+    <p class="text-p-base text-ink-gray-6">{{ t('settingsBench.restartWarning') }}</p>
   </ActionDialog>
 </template>

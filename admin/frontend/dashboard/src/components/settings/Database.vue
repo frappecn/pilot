@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import DatabaseConfigurations from '@/components/settings/DatabaseConfigurations.vue'
 import DatabaseQuickActions from '@/components/settings/DatabaseQuickActions.vue'
+import { useI18n } from 'vue-i18n'
 
 import { DATABASE_SECTIONS } from '@/components/settings/sections'
 
 const openSection = defineModel<{ id: string } | null>('openSection')
+const { t } = useI18n()
 const configurationSection = DATABASE_SECTIONS.find((section) => section.id === 'configurations')
 </script>
 
@@ -20,8 +22,8 @@ const configurationSection = DATABASE_SECTIONS.find((section) => section.id === 
       @click="openSection = configurationSection"
     >
       <span class="flex flex-col gap-1 min-w-0">
-        <span class="text-base text-ink-gray-8">{{ configurationSection.label }}</span>
-        <span class="text-ink-gray-6 text-p-sm">{{ configurationSection.description }}</span>
+        <span class="text-base text-ink-gray-8">{{ t('settingsNav.configurations') }}</span>
+        <span class="text-ink-gray-6 text-p-sm">{{ t('settingsNav.configDesc') }}</span>
       </span>
 
       <span

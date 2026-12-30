@@ -2,6 +2,7 @@
 import { Button, Dialog } from 'frappe-ui'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import Database from '@/components/settings/Database.vue'
 import General from '@/components/settings/General.vue'
 import Git from '@/components/settings/Git.vue'
@@ -27,6 +28,7 @@ const openModel = defineModel<boolean>()
 const isMobile = useIsMobile()
 const route = useRoute()
 const router = useRouter()
+const { t } = useI18n()
 
 // Every exit funnels through here. Panel switching is a route *param* change
 // on one record, so onBeforeRouteLeave never fires for it.
@@ -64,9 +66,10 @@ const activeSection = computed({
     router.push(id ? { name: 'Settings', params: { section: id } } : { name: 'Settings' }),
 })
 const currentSection = computed(() => activeSection.value ?? SETTINGS_PAGES[0].id)
-const activeSectionLabel = computed(
-  () => SETTINGS_PAGES.find((s) => s.id === currentSection.value)?.label,
-)
+const activeSectionLabel = computed(() => {
+  const page = SETTINGS_PAGES.find((s) => s.id === currentSection.value)
+  return page ? t(`settingsNav.${page.id}`) : ''
+})
 
 const subSectionOptions = computed(() => {
   if (currentSection.value === 'github') return GIT_SECTIONS
@@ -113,7 +116,7 @@ watch(currentSection, () => (nestedView.value = null))
 
 const headerTitle = computed(() => {
   if (sessionJti.value) return nestedView.value?.title ?? sessionJti.value
-  return nestedSubSection.value?.label ?? activeSectionLabel.value
+  return nestedSubSection.value ? t(`settingsNav.${nestedSubSection.value.id}`) : activeSectionLabel.value
 })
 
 const goBack = () => {
@@ -136,7 +139,7 @@ const goBack = () => {
           :class="activeSection ? 'hidden sm:flex' : 'flex'"
         >
           <h3 class="sm:hidden flex items-center mb-1 px-2 h-7 text-base-semibold text-ink-gray-9">
-            Settings
+            {{ t('settingsNav.settings') }}
           </h3>
 
           <!-- close btn only for mobile -->
@@ -145,8 +148,8 @@ const goBack = () => {
             class="sm:hidden top-3 right-3 absolute"
             variant="ghost"
             icon="lucide-x"
-            label="Close settings"
-            tooltip="Close"
+            :label="t('settingsNav.closeSettings')"
+            :tooltip="t('settingsNav.close')"
             @click="close"
           />
 
@@ -160,7 +163,7 @@ const goBack = () => {
                 v-if="group.label"
                 class="flex items-center px-2 h-7 text-ink-gray-8 text-base-semibold"
               >
-                {{ group.label }}
+                {{ t(`settingsNav.${group.label}`) }}
               </h4>
 
               <Button
@@ -179,7 +182,7 @@ const goBack = () => {
                 <template #prefix>
                   <span :class="page.icon" class="size-4" />
                 </template>
-                {{ page.label }}
+                {{ t(`settingsNav.${page.id}`) }}
               </Button>
             </section>
           </nav>
@@ -197,8 +200,8 @@ const goBack = () => {
               :class="{ 'sm:hidden': !nestedSubSection && !sessionJti }"
               variant="ghost"
               icon="lucide-arrow-left"
-              label="Back"
-              tooltip="Back"
+              :label="t('settingsNav.back')"
+              :tooltip="t('settingsNav.back')"
               @click="goBack"
             />
 
@@ -236,15 +239,15 @@ const goBack = () => {
     </template>
   </Dialog>
 
-  <Dialog v-model="showDiscard" title="Unsaved changes" size="sm">
+  <Dialog v-model="showDiscard" :title="t('settingsNav.unsaved')" size="sm">
     <p class="text-ink-gray-7 text-p-base">
-      You have changes here that have not been saved. Leaving loses them.
+      {{ t('settingsNav.discardWarning') }}
     </p>
 
     <template #actions>
       <div class="flex justify-end gap-2">
-        <Button @click="showDiscard = false">Keep editing</Button>
-        <Button variant="solid" theme="red" @click="discardAndGo">Discard</Button>
+        <Button @click="showDiscard = false">{{ t('settingsNav.keepEditing') }}</Button>
+        <Button variant="solid" theme="red" @click="discardAndGo">{{ t('settingsNav.discard') }}</Button>
       </div>
     </template>
   </Dialog>

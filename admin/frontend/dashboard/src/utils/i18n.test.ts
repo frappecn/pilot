@@ -10,6 +10,7 @@ import { picksToCron } from './cron.ts'
 import { castConfigValue, type ConfigKey } from './siteConfig.ts'
 import { filterIndex } from '../components/search/utils.ts'
 import { marketplaceCategoryLabel, matchesPill, PILLS } from './marketplaceCategories.ts'
+import { SETTINGS_GROUPS, SETTINGS_PAGES, GIT_SECTIONS, DATABASE_SECTIONS, SECURITY_SECTIONS } from '../components/settings/sections.ts'
 
 test('honors explicit language and defaults to browser preference or English', () => {
   assert.equal(resolveLocale('en', 'zh-Hans'), 'en')
@@ -248,4 +249,21 @@ test('SQL console localizes result metadata but never alters SQL values', () => 
   assert.equal(i18n.global.t('sqlConsole.truncated'), '（已截断）')
   i18n.global.locale.value = 'en'
   assert.equal(i18n.global.t('sqlConsole.writeWarning'), 'Changes this query makes will be saved to the database.')
+})
+
+test('server settings translations retain route IDs, restart consequences and unsaved-change warnings', () => {
+  assert.deepEqual(Object.keys(messages.en.settingsNav), Object.keys(messages['zh-CN'].settingsNav))
+  assert.deepEqual(Object.keys(messages.en.settingsBench), Object.keys(messages['zh-CN'].settingsBench))
+  const sections = [...SETTINGS_PAGES, ...GIT_SECTIONS, ...DATABASE_SECTIONS, ...SECURITY_SECTIONS]
+  i18n.global.locale.value = 'en'
+  for (const section of sections) assert.equal(i18n.global.t(`settingsNav.${section.id}`), section.label)
+  for (const group of SETTINGS_GROUPS.filter(({ label }) => label)) {
+    assert.equal(i18n.global.t(`settingsNav.${group.label}`), group.label)
+  }
+  i18n.global.locale.value = 'zh-CN'
+  assert.match(i18n.global.t('settingsBench.restartWarning'), /站点.*暂停.*任务.*停止/)
+  assert.match(i18n.global.t('settingsBench.devDesc', { command: 'pilot start' }), /pilot start/)
+  assert.match(i18n.global.t('settingsNav.discardWarning'), /未保存.*丢失/)
+  assert.equal(i18n.global.t('settingsNav.ssh-keys'), 'SSH 密钥')
+  i18n.global.locale.value = 'en'
 })

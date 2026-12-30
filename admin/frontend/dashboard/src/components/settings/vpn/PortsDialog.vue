@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { TextInput } from 'frappe-ui'
 import { ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { vpnApi } from '@/api/vpn'
 import ActionDialog from '@/components/common/ActionDialog.vue'
 import { useVpn } from '@/composables/vpn/useVpn'
@@ -12,6 +13,7 @@ interface Props {
 }
 
 const props = defineProps<Props>()
+const { t } = useI18n()
 const open = defineModel<boolean>('open', { required: true })
 
 const { vpn } = useVpn()
@@ -32,7 +34,7 @@ const save = async () => {
     vpn.value = await vpnApi.setPorts(parsePorts(text.value))
     open.value = false
   } catch (caught) {
-    error.value = errorMessage(caught, 'Could not save the ports.')
+    error.value = errorMessage(caught, t('vpn.portsFailed'))
   } finally {
     saving.value = false
   }
@@ -42,8 +44,8 @@ const save = async () => {
 <template>
   <ActionDialog
     v-model:open="open"
-    title="Open ports"
-    confirm-label="Save"
+    :title="t('vpn.ports')"
+    :confirm-label="t('sites.save')"
     :error="error"
     :loading="saving"
     :disabled="!text.trim()"
@@ -51,8 +53,8 @@ const save = async () => {
   >
     <TextInput
       v-model="text"
-      label="Ports"
-      description="Other ports than 80 and 443 see VPN devices as 127.0.0.1."
+      :label="t('vpn.portLabel')"
+      :description="t('vpn.portHint')"
       @keydown.enter.prevent="text.trim() && !saving && save()"
     />
   </ActionDialog>

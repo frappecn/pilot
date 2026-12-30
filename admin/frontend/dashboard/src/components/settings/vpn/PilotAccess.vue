@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { toast } from 'frappe-ui'
 import { ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { vpnApi } from '@/api/vpn'
 import ActionDialog from '@/components/common/ActionDialog.vue'
 import CopyBtn from '@/components/common/CopyBtn.vue'
@@ -15,6 +16,7 @@ interface Props {
 }
 
 defineProps<Props>()
+const { t } = useI18n()
 
 const RESCUE_COMMAND = 'pilot admin allow-public-access'
 const host = window.location.host
@@ -31,9 +33,9 @@ const set = async (isVpnOnly: boolean) => {
   try {
     vpn.value = await vpnApi.setPilotVpnOnly(isVpnOnly)
     isConfirming.value = false
-    toast.success(isVpnOnly ? 'Pilot is open only on the VPN' : 'Pilot is open to everyone')
+    toast.success(t(isVpnOnly ? 'vpn.onlyVpn' : 'vpn.everyone'))
   } catch (caught) {
-    error.value = errorMessage(caught, 'Could not change who can open Pilot.')
+    error.value = errorMessage(caught, t('vpn.changeAccessFailed'))
     if (!isVpnOnly) toast.error(error.value)
   } finally {
     saving.value = false
@@ -49,11 +51,11 @@ const toggle = (isVpnOnly: boolean) => {
 
 <template>
   <SettingsSwitch
-    label="Open Pilot only on the VPN"
+    :label="t('vpn.onlyVpnLabel')"
     :description="
       state.is_on_vpn || state.is_pilot_vpn_only
-        ? 'This also closes the Pilot sign-in on your sites.'
-        : `You are not on the VPN. Open ${host} through the VPN first.`
+        ? t('vpn.closeSignIn')
+        : t('vpn.notOnVpn', { host })
     "
     :disabled="saving || (!state.is_on_vpn && !state.is_pilot_vpn_only)"
     :model-value="state.is_pilot_vpn_only"
@@ -62,21 +64,21 @@ const toggle = (isVpnOnly: boolean) => {
 
   <ActionDialog
     v-model:open="isConfirming"
-    title="Close Pilot to the public?"
-    confirm-label="Close Pilot"
+    :title="t('vpn.closePilotQuestion')"
+    :confirm-label="t('vpn.closePilot')"
     :error="error"
     :loading="saving"
     @confirm="set(true)"
   >
     <div class="space-y-4 text-ink-gray-7 text-p-base">
       <p>
-        Only devices on your VPN can open <strong>{{ host }}</strong>.
-        <template v-if="session.centralEnabled">
-          Frappe Cloud can still manage this server, so protect that account too.
-        </template>
+        <i18n-t keypath="vpn.onlyDevices" tag="span">
+          <template #host><strong>{{ host }}</strong></template>
+        </i18n-t>
+        <span v-if="session.centralEnabled"> {{ t('vpn.centralWarning') }}</span>
       </p>
       <div class="space-y-1.5">
-        <p>If the VPN stops, run this on the server:</p>
+        <p>{{ t('vpn.rescue') }}</p>
         <p class="flex items-center gap-2 px-3 py-2 bg-surface-gray-2 rounded-5">
           <code class="flex-1 text-sm">{{ RESCUE_COMMAND }}</code>
           <CopyBtn :text="RESCUE_COMMAND" />

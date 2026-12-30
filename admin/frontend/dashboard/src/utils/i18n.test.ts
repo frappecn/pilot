@@ -175,3 +175,14 @@ test('restore workflow preserves file extensions, progress, identifiers and auth
   i18n.global.locale.value = 'en'
   assert.equal(i18n.global.t('restore.restoreParts', { count: 3 }), 'Restore 3 parts')
 })
+
+test('VPN management retains the public-access and rescue instructions', () => {
+  assert.deepEqual(Object.keys(messages.en.vpn), Object.keys(messages['zh-CN'].vpn))
+  i18n.global.locale.value = 'zh-CN'
+  assert.match(i18n.global.t('vpn.enforceHint', { command: 'pilot setup production' }), /pilot setup production/)
+  assert.match(i18n.global.t('vpn.portHint'), /80.*443.*127\.0\.0\.1/)
+  assert.match(i18n.global.t('vpn.onlyDevices', { host: 'pilot.example.com' }), /仅.*VPN.*pilot\.example\.com/)
+  assert.match(i18n.global.t('vpn.centralWarning'), /Frappe Cloud.*仍然.*管理/)
+  assert.match(i18n.global.t('vpn.removeWarning', { name: 'Office VPN' }), /Office VPN.*所有人开放/)
+  i18n.global.locale.value = 'en'
+})

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Button, TabButtons, Textarea, TextInput } from 'frappe-ui'
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { vpnApi } from '@/api/vpn'
 import ActionDialog from '@/components/common/ActionDialog.vue'
 import { useVpn } from '@/composables/vpn/useVpn'
@@ -14,12 +15,13 @@ interface Props {
 }
 
 const props = defineProps<Props>()
+const { t } = useI18n()
 const open = defineModel<boolean>('open', { required: true })
 
-const KINDS = [
+const KINDS = computed(() => [
   { label: 'WireGuard', value: 'wireguard' },
-  { label: 'Fixed address', value: 'address' },
-]
+  { label: t('vpn.fixed'), value: 'address' },
+])
 
 const { vpn } = useVpn()
 const kind = ref<Kind>('wireguard')
@@ -59,7 +61,7 @@ const save = async () => {
         : await vpnApi.addNetwork(name.value, address.value)
     open.value = false
   } catch (caught) {
-    error.value = errorMessage(caught, 'Could not add the VPN.')
+    error.value = errorMessage(caught, t('vpn.addFailed'))
   } finally {
     saving.value = false
   }
@@ -69,8 +71,8 @@ const save = async () => {
 <template>
   <ActionDialog
     v-model:open="open"
-    :title="isReplacing ? 'Replace the WireGuard file' : 'Connect a VPN'"
-    :confirm-label="kind === 'wireguard' ? 'Connect' : 'Add'"
+    :title="t(isReplacing ? 'vpn.replace' : 'vpn.connect')"
+    :confirm-label="t(kind === 'wireguard' ? 'vpn.connectAction' : 'vpn.add')"
     :error="error"
     :loading="saving"
     :disabled="!isReady"
@@ -78,12 +80,12 @@ const save = async () => {
   >
     <div class="space-y-4">
       <TabButtons v-if="!only" v-model="kind" :options="KINDS" />
-      <TextInput v-model="name" label="Name" required placeholder="Office VPN" />
+      <TextInput v-model="name" :label="t('vpn.name')" required :placeholder="t('vpn.office')" />
 
       <template v-if="kind === 'wireguard'">
         <Textarea
           v-model="file"
-          label="WireGuard file"
+          :label="t('vpn.file')"
           required
           :rows="8"
           class="font-mono"
@@ -97,16 +99,16 @@ const save = async () => {
           class="hidden"
           @change="readFile"
         />
-        <Button icon-left="lucide-upload" @click="fileInput?.click()">Choose file</Button>
+        <Button icon-left="lucide-upload" @click="fileInput?.click()">{{ t('vpn.chooseFile') }}</Button>
       </template>
 
       <TextInput
         v-else
         v-model="address"
-        label="Address"
+        :label="t('vpn.address')"
         required
         placeholder="203.0.113.7"
-        description="The public address that your VPN or office uses."
+        :description="t('vpn.publicAddress')"
       />
     </div>
   </ActionDialog>

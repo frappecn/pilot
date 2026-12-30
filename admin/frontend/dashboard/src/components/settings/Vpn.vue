@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Alert, Badge, Button, Dialog, ErrorMessage, Spinner } from 'frappe-ui'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { ApiError } from '@/api/client'
 import { vpnApi } from '@/api/vpn'
 import ActionDialog from '@/components/common/ActionDialog.vue'
@@ -13,6 +14,7 @@ import type { VpnNetwork } from '@/types/vpn'
 import { errorMessage } from '@/utils/error'
 
 const { vpn, isVpnEnabled, loadVpn } = useVpn()
+const { t } = useI18n()
 const loadError = ref('')
 const isAdding = ref(false)
 const isReplacing = ref(false)
@@ -66,7 +68,7 @@ const remove = async () => {
       users.value = inUseBy.map(String)
       removing.value = null
     } else {
-      removeError.value = errorMessage(caught, 'Could not remove the VPN.')
+      removeError.value = errorMessage(caught, t('vpn.removeFailed'))
     }
   } finally {
     removeBusy.value = false
@@ -78,7 +80,7 @@ const load = async () => {
     await loadVpn()
     loadError.value = ''
   } catch (caught) {
-    if (!vpn.value) loadError.value = errorMessage(caught, 'Could not load the VPN.')
+    if (!vpn.value) loadError.value = errorMessage(caught, t('vpn.loadFailed'))
   }
 }
 
@@ -106,30 +108,28 @@ onUnmounted(() => clearInterval(poll))
   />
 
   <div v-else class="space-y-6">
-    <Alert v-if="!vpn.is_production" title="Not enforced yet" theme="amber" :dismissible="false">
+    <Alert v-if="!vpn.is_production" :title="t('vpn.notEnforced')" theme="amber" :dismissible="false">
       <template #description>
-        <span class="text-ink-gray-6 text-p-sm">
-          nginx checks the VPN, and this bench does not use it yet. Run
-          <span class="font-mono text-xs">pilot setup production</span>
-          first.
-        </span>
+        <i18n-t keypath="vpn.enforceHint" tag="span" class="text-ink-gray-6 text-p-sm">
+          <template #command><span class="font-mono text-xs">pilot setup production</span></template>
+        </i18n-t>
       </template>
     </Alert>
 
     <EmptyState
       v-if="!isVpnEnabled"
       icon="lucide-network"
-      title="No VPN"
-      description="Connect this server to your VPN. Then you can close sites to the public."
+      :title="t('vpn.noVpn')"
+      :description="t('vpn.noVpnDesc')"
     >
-      <Button variant="solid" @click="openAdd()">Connect a VPN</Button>
+      <Button variant="solid" @click="openAdd()">{{ t('vpn.connect') }}</Button>
     </EmptyState>
 
     <template v-else>
       <section>
         <header class="flex justify-between items-center gap-3">
-          <h3 class="text-base-medium text-ink-gray-8">Your VPN networks</h3>
-          <Button icon-left="lucide-plus" @click="openAdd()">Add</Button>
+          <h3 class="text-base-medium text-ink-gray-8">{{ t('vpn.networks') }}</h3>
+          <Button icon-left="lucide-plus" @click="openAdd()">{{ t('vpn.add') }}</Button>
         </header>
 
         <ul class="mt-2 divide-y divide-outline-gray-1">
@@ -144,12 +144,12 @@ onUnmounted(() => clearInterval(poll))
               </span>
             </button>
             <Badge :theme="tunnel.is_connected ? 'green' : 'red'">
-              {{ tunnel.is_connected ? 'Connected' : 'No answer' }}
+              {{ t(tunnel.is_connected ? 'vpn.connected' : 'vpn.noAnswer') }}
             </Badge>
             <Button
               variant="ghost"
               icon="lucide-chevron-right"
-              label="Show details"
+              :label="t('vpn.showDetails')"
               @click="isShowingDetails = true"
             />
           </li>
@@ -168,12 +168,12 @@ onUnmounted(() => clearInterval(poll))
               >
               <span class="block text-ink-gray-6 text-p-sm truncate">{{ network.address }}</span>
             </span>
-            <Badge>Fixed address</Badge>
+            <Badge>{{ t('vpn.fixed') }}</Badge>
             <Button
               variant="ghost"
               icon="lucide-x"
-              :label="`Remove ${network.name}`"
-              tooltip="Remove"
+              :label="t('vpn.removeName', { name: network.name })"
+              :tooltip="t('vpn.remove')"
               @click="askRemove(network.name, network)"
             />
           </li>
@@ -188,27 +188,27 @@ onUnmounted(() => clearInterval(poll))
 
   <ActionDialog
     v-model:open="isRemoving"
-    title="Remove VPN"
-    confirm-label="Remove"
+    :title="t('vpn.removeVpn')"
+    :confirm-label="t('vpn.remove')"
     confirm-theme="red"
     :error="removeError"
     :loading="removeBusy"
     @confirm="remove"
   >
-    <p class="text-ink-gray-7 text-p-base">
-      Devices on <strong>{{ removing?.name }}</strong> can then open only what everyone can open.
-    </p>
+    <i18n-t keypath="vpn.removeWarning" tag="p" class="text-ink-gray-7 text-p-base">
+      <template #name><strong>{{ removing?.name }}</strong></template>
+    </i18n-t>
   </ActionDialog>
 
-  <Dialog v-model="isInUse" title="This VPN is in use" size="md">
+  <Dialog v-model="isInUse" :title="t('vpn.inUse')" size="md">
     <p class="text-ink-gray-7 text-p-base">
-      These need the VPN. Open them to everyone first, then remove the VPN.
+      {{ t('vpn.inUseWarning') }}
     </p>
     <ul class="mt-3 divide-y divide-outline-gray-1 text-ink-gray-8">
       <li v-for="user in users" :key="user" class="py-2.5">{{ user }}</li>
     </ul>
     <template #actions>
-      <div class="flex justify-end"><Button @click="isInUse = false">Close</Button></div>
+      <div class="flex justify-end"><Button @click="isInUse = false">{{ t('vpn.close') }}</Button></div>
     </template>
   </Dialog>
 </template>

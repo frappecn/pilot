@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { i18n } from '../i18n/index.ts'
+import { messages } from '../i18n/messages.ts'
 
 import {
   collapse,
@@ -13,6 +15,19 @@ import {
 const group = (id: number, queues: string[], count: number | string, timeout: number | string = '') => {
   return { id, queues, count, timeout } satisfies WorkerGroupForm
 }
+
+test('worker validation translates only messages and retains queue names and settings', () => {
+  assert.deepEqual(Object.keys(messages.en.workers), Object.keys(messages['zh-CN'].workers))
+  i18n.global.locale.value = 'zh-CN'
+  const valid = group(0, ['default', 'long'], 2, 300)
+  assert.deepEqual(toSettings(valid), { queues: ['default', 'long'], count: 2, timeout: 300 })
+  assert.match(validateGroup(group(0, ['非法'], 0), i18n.global.t).queues, /64.*英文字母/)
+  assert.match(validateGroup(group(0, [], 0), i18n.global.t).count, /至少 1/)
+  assert.match(i18n.global.t('workers.unapplied', { message: 'service_restart_failed' }), /service_restart_failed.*重启 Bench/)
+  assert.match(i18n.global.t('workers.newHint'), /保存.*创建/)
+  i18n.global.locale.value = 'en'
+  assert.deepEqual(validateGroup(group(0, [], 0), i18n.global.t), validateGroup(group(0, [], 0)))
+})
 
 test('lite mode folds the groups into one pool', () => {
   const folded = collapse([

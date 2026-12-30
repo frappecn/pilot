@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Popover, Tooltip } from 'frappe-ui'
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 const props = defineProps<{
   // Queues the bench already runs, offered as suggestions.
@@ -10,9 +11,10 @@ const props = defineProps<{
 }>()
 
 const queues = defineModel<string[]>({ required: true })
+const { t } = useI18n()
 
 const STANDARD = ['default', 'short', 'long']
-const NEW_HINT = "This queue doesn't exist yet. Saving creates it."
+
 
 const text = ref('')
 const focused = ref(false)
@@ -152,7 +154,7 @@ const focusInput = () => {
           <Tooltip
             v-for="(name, index) in queues"
             :key="name"
-            :text="NEW_HINT"
+            :text="t('workers.newHint')"
             :disabled="disabled || !isNew(name)"
           >
             <span
@@ -168,7 +170,7 @@ const focusInput = () => {
               <button
                 v-if="!disabled"
                 type="button"
-                :aria-label="`Remove ${name}`"
+                :aria-label="t('workers.removeQueue', { name })"
                 class="place-items-center grid w-0 group-hover/chip:w-3.5 focus-visible:w-3.5 overflow-hidden text-ink-gray-5 hover:text-ink-gray-8 shrink-0"
                 @click.stop="removeAt(index)"
               >
@@ -180,7 +182,7 @@ const focusInput = () => {
           <input
             ref="input"
             v-model="text"
-            aria-label="Queues"
+            :aria-label="t('workers.queues')"
             :aria-invalid="error ? 'true' : undefined"
             :disabled="disabled"
             :placeholder="queues.length ? '' : 'default, short, long'"
@@ -195,12 +197,12 @@ const focusInput = () => {
       </template>
 
       <template #default>
-        <div class="p-1 min-w-60" role="listbox" aria-label="Queues">
+        <div class="p-1 min-w-60" role="listbox" :aria-label="t('workers.queues')">
           <p v-if="allUsed" class="px-2 py-1.5 text-ink-gray-5 text-p-sm">
-            Type a name to create a queue
+            {{ t('workers.typeQueue') }}
           </p>
 
-          <p v-if="standard.length" class="px-2 pt-1.5 pb-1 text-ink-gray-5 text-xs">Standard</p>
+          <p v-if="standard.length" class="px-2 pt-1.5 pb-1 text-ink-gray-5 text-xs">{{ t('workers.standard') }}</p>
           <div
             v-for="name in standard"
             :key="name"
@@ -215,7 +217,7 @@ const focusInput = () => {
             <span class="text-ink-gray-8 text-base truncate">{{ name }}</span>
           </div>
 
-          <p v-if="onBench.length" class="px-2 pt-1.5 pb-1 text-ink-gray-5 text-xs">On this bench</p>
+          <p v-if="onBench.length" class="px-2 pt-1.5 pb-1 text-ink-gray-5 text-xs">{{ t('workers.onBench') }}</p>
           <div
             v-for="name in onBench"
             :key="name"
@@ -241,7 +243,7 @@ const focusInput = () => {
             @click="pick(create)"
           >
             <span class="size-4 text-ink-gray-6 lucide-plus shrink-0" aria-hidden="true" />
-            <span class="text-ink-gray-8 text-base truncate">Create queue "{{ create }}"</span>
+            <span class="text-ink-gray-8 text-base truncate">{{ t('workers.createQueue', { name: create }) }}</span>
           </div>
         </div>
       </template>

@@ -47,18 +47,18 @@ export const snapshot = (groups: WorkerGroupSettings[]) => {
   )
 }
 
-export const queuesError = (queues: string[]) => {
-  if (!queues.length) return 'Add at least one queue'
+export const queuesError = (queues: string[], t?: (key: string) => string) => {
+  if (!queues.length) return t?.('workers.addQueue') ?? 'Add at least one queue'
   if (!queues.every((queue) => QUEUE_NAME.test(queue))) {
-    return 'Use up to 64 letters, numbers, - or _ in a queue name'
+    return t?.('workers.queueName') ?? 'Use up to 64 letters, numbers, - or _ in a queue name'
   }
   return ''
 }
 
-export const validateGroup = (group: WorkerGroupForm) => ({
-  count: isPositiveInteger(group.count) ? '' : 'Enter at least 1',
-  queues: queuesError(group.queues),
-  timeout: isBlank(group.timeout) || isPositiveInteger(group.timeout) ? '' : 'Enter at least 1',
+export const validateGroup = (group: WorkerGroupForm, t?: (key: string) => string) => ({
+  count: isPositiveInteger(group.count) ? '' : (t?.('workers.atLeastOne') ?? 'Enter at least 1'),
+  queues: queuesError(group.queues, t),
+  timeout: isBlank(group.timeout) || isPositiveInteger(group.timeout) ? '' : (t?.('workers.atLeastOne') ?? 'Enter at least 1'),
 })
 
 // Frappe holds one timeout per queue; the server rejects the first group that gives a second one.

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Button, ErrorMessage, FormControl, toast } from 'frappe-ui'
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import { settingsApi } from '@/api/settings'
 import QueueTags from '@/components/settings/workers/QueueTags.vue'
@@ -25,6 +26,7 @@ interface RowError {
 }
 
 const props = defineProps<{ liteMode: boolean }>()
+const { t } = useI18n()
 
 // The saved groups; the form below holds the unsaved edits.
 const saved = defineModel<WorkerGroupSettings[]>({ required: true })
@@ -72,7 +74,7 @@ const activeRowError = computed(() => {
 
 const groupErrors = computed(() => {
   return groups.value.map((group) => {
-    const errors = validateGroup(group)
+    const errors = validateGroup(group, t)
     const rejected = activeRowError.value?.id === group.id ? activeRowError.value.message : ''
     return { ...errors, queues: errors.queues || rejected }
   })
@@ -109,39 +111,39 @@ const save = async () => {
   try {
     const result = await settingsApi.update({ workers })
     saved.value = workers
-    toast.success(result.restarted ? 'Saved & restarted' : 'Saved. Restart the bench to apply.')
+    toast.success(t(result.restarted ? 'workers.savedRestarted' : 'workers.savedRestart'))
   } catch (e) {
-    unapplied.value = unappliedSaveMessage(e)
+    unapplied.value = unappliedSaveMessage(e, t)
     if (unapplied.value) saved.value = workers
-    else showSaveError(errorMessage(e, 'Failed to save.'))
+    else showSaveError(errorMessage(e, t('workers.failed')))
   } finally {
     saving.value = false
   }
 }
 
 const note = computed(() => {
-  if (activeRowError.value) return 'Fix 1 error to save'
-  return error.value ? "Couldn't save" : ''
+  if (activeRowError.value) return t('workers.fixOne')
+  return error.value ? t('workers.couldNotSave') : ''
 })
 </script>
 
 <template>
   <WorkerSection
-    title="Background workers"
-    description="Configure background worker groups and queues."
+    :title="t('workers.background')"
+    :description="t('workers.backgroundDesc')"
     :dirty="dirty"
     :saving="saving"
     :invalid="invalid"
     :note="note"
-    :save-label="error ? 'Try again' : 'Save'"
+    :save-label="t(error ? 'workers.tryAgain' : 'sites.save')"
     @discard="discard"
     @save="save"
   >
     <!-- Column headings show once; rows stack under them without repeating labels. -->
     <div v-if="groups.length" class="flex gap-3 mb-1.5 text-ink-gray-5 text-xs">
-      <div class="w-16 sm:w-28 shrink-0">Workers <span class="text-ink-red-4">*</span></div>
-      <div class="flex-1 min-w-0">Queues <span class="text-ink-red-4">*</span></div>
-      <div class="w-20 sm:w-40 shrink-0">Timeout (s)</div>
+      <div class="w-16 sm:w-28 shrink-0">{{ t('workers.workers') }} <span class="text-ink-red-4">*</span></div>
+      <div class="flex-1 min-w-0">{{ t('workers.queues') }} <span class="text-ink-red-4">*</span></div>
+      <div class="w-20 sm:w-40 shrink-0">{{ t('workers.timeoutShort') }}</div>
       <div v-if="!liteMode" class="w-7 shrink-0" />
     </div>
 
@@ -152,7 +154,7 @@ const note = computed(() => {
           class="w-16 sm:w-28 shrink-0"
           type="number"
           min="1"
-          aria-label="Workers"
+          :aria-label="t('workers.workers')"
           :error="groupErrors[index].count"
           :disabled="saving"
         />
@@ -170,8 +172,8 @@ const note = computed(() => {
           class="w-20 sm:w-40 shrink-0"
           type="number"
           min="1"
-          aria-label="Timeout (s)"
-          placeholder="Default"
+          :aria-label="t('workers.timeoutShort')"
+          :placeholder="t('workers.default')"
           :error="groupErrors[index].timeout"
           :disabled="saving"
         />
@@ -180,8 +182,8 @@ const note = computed(() => {
           v-if="!liteMode"
           icon="lucide-x"
           variant="ghost"
-          label="Remove group"
-          tooltip="Remove group"
+          :label="t('workers.removeGroup')"
+          :tooltip="t('workers.removeGroup')"
           :disabled="saving || groups.length === 1"
           @click="removeGroup(group.id)"
         />
@@ -189,8 +191,7 @@ const note = computed(() => {
     </div>
 
     <p v-if="liteMode" class="mt-2 text-ink-gray-6 text-p-sm">
-      Lite mode runs one pool: the count is job threads in the bench process, shared by every queue,
-      and the longest timeout applies to every queue.
+      {{ t('workers.liteHint') }}
     </p>
 
     <Button
@@ -198,7 +199,7 @@ const note = computed(() => {
       class="mt-2"
       variant="ghost"
       icon-left="lucide-plus"
-      label="Add group"
+      :label="t('workers.addGroup')"
       :disabled="saving"
       @click="addGroup"
     />

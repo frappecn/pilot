@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Button } from 'frappe-ui'
+import { useI18n } from 'vue-i18n'
 
 defineProps<{
   title: string
@@ -13,6 +14,7 @@ defineProps<{
 }>()
 
 defineEmits<{ discard: []; save: [] }>()
+const { t } = useI18n()
 </script>
 
 <template>
@@ -27,12 +29,12 @@ defineEmits<{ discard: []; save: [] }>()
         <!-- Discard and Save appear once the section has unsaved edits. -->
         <div v-if="dirty" class="flex flex-wrap justify-end items-center gap-2 max-w-full">
           <span v-if="note" class="text-ink-red-5 text-p-sm" role="alert">{{ note }}</span>
-          <Button variant="ghost" label="Discard" :disabled="saving" @click="$emit('discard')" />
+          <Button variant="ghost" :label="t('settingsNav.discard')" :disabled="saving" @click="$emit('discard')" />
           <Button
             variant="subtle"
             theme="gray"
             type="submit"
-            :label="saveLabel || 'Save'"
+            :label="saveLabel || t('sites.save')"
             :disabled="invalid"
             :loading="saving"
           />

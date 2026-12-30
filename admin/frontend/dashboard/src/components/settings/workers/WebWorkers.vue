@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ErrorMessage, FormControl, toast } from 'frappe-ui'
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import { settingsApi } from '@/api/settings'
 import WorkerSection from '@/components/settings/workers/WorkerSection.vue'
@@ -11,6 +12,7 @@ import { isBlank, isPositiveInteger } from '@/utils/workerGroups'
 
 // The saved settings; the form below holds the unsaved edits.
 const settings = defineModel<GunicornSettings>({ required: true })
+const { t } = useI18n()
 
 const saving = ref(false)
 const error = ref('')
@@ -28,10 +30,10 @@ const discard = () => {
 discard()
 
 const workersError = computed(() => {
-  return isBlank(workers.value) || isPositiveInteger(workers.value) ? '' : 'Enter at least 1'
+  return isBlank(workers.value) || isPositiveInteger(workers.value) ? '' : t('workers.atLeastOne')
 })
-const threadsError = computed(() => (isPositiveInteger(threads.value) ? '' : 'Enter at least 1'))
-const timeoutError = computed(() => (isPositiveInteger(timeout.value) ? '' : 'Enter at least 1'))
+const threadsError = computed(() => (isPositiveInteger(threads.value) ? '' : t('workers.atLeastOne')))
+const timeoutError = computed(() => (isPositiveInteger(timeout.value) ? '' : t('workers.atLeastOne')))
 const invalid = computed(() => Boolean(workersError.value || threadsError.value || timeoutError.value))
 
 const edited = computed(() => ({
@@ -58,11 +60,11 @@ const save = async () => {
   try {
     const result = await settingsApi.update({ gunicorn })
     settings.value = { ...settings.value, ...gunicorn }
-    toast.success(result.restarted ? 'Saved & restarted' : 'Saved. Restart the bench to apply.')
+    toast.success(t(result.restarted ? 'workers.savedRestarted' : 'workers.savedRestart'))
   } catch (e) {
-    unapplied.value = unappliedSaveMessage(e)
+    unapplied.value = unappliedSaveMessage(e, t)
     if (unapplied.value) settings.value = { ...settings.value, ...gunicorn }
-    else error.value = errorMessage(e, 'Failed to save.')
+    else error.value = errorMessage(e, t('workers.failed'))
   } finally {
     saving.value = false
   }
@@ -71,13 +73,13 @@ const save = async () => {
 
 <template>
   <WorkerSection
-    title="Web workers"
-    description="Gunicorn processes that serve requests. Leave workers blank for one per CPU."
+    :title="t('workers.web')"
+    :description="t('workers.webDesc')"
     :dirty="dirty"
     :saving="saving"
     :invalid="invalid"
-    :note="error ? 'Couldn\'t save' : ''"
-    :save-label="error ? 'Try again' : 'Save'"
+    :note="error ? t('workers.couldNotSave') : ''"
+    :save-label="t(error ? 'workers.tryAgain' : 'sites.save')"
     @discard="discard"
     @save="save"
   >
@@ -86,8 +88,8 @@ const save = async () => {
         v-model="workers"
         type="number"
         min="1"
-        label="Workers"
-        :placeholder="`Auto (${settings.default_workers})`"
+        :label="t('workers.workers')"
+        :placeholder="t('workers.auto', { count: settings.default_workers })"
         :error="workersError"
         :disabled="saving"
       />
@@ -96,7 +98,7 @@ const save = async () => {
         v-model="threads"
         type="number"
         min="1"
-        label="Threads per worker"
+        :label="t('workers.threads')"
         required
         :error="threadsError"
         :disabled="saving"
@@ -106,7 +108,7 @@ const save = async () => {
         v-model="timeout"
         type="number"
         min="1"
-        label="Timeout (seconds)"
+        :label="t('workers.timeout')"
         required
         :error="timeoutError"
         :disabled="saving"

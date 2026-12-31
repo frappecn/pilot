@@ -14,6 +14,7 @@ from pilot.integrations.git.base import (
     repo_host,
     without_credentials,
 )
+from pilot.integrations.git.cnb import CnbProvider, parse_cnb_repository
 from pilot.integrations.git.credentials import CREDENTIALS_FILENAME, GITHUB_APP_AUTH_TYPE, GitCredentialStore
 from pilot.integrations.git.github import GitHubProvider, parse_github_owner_repo
 from pilot.integrations.git.github_app import GitHubAppGrant, GitHubAppTokens
@@ -34,6 +35,7 @@ __all__ = [
     "auth_config_for",
     "normalize_to_https",
     "parse_github_owner_repo",
+    "repository_name",
     "provider_for_name",
     "provider_for_repo",
     "repo_host",
@@ -44,6 +46,7 @@ __all__ = [
 
 PROVIDERS: dict[str, type[GitProvider]] = {
     GitHubProvider.name: GitHubProvider,
+    CnbProvider.name: CnbProvider,
 }
 
 
@@ -58,11 +61,23 @@ def provider_for_name(name: str, token: str = "") -> GitProvider:
 def provider_for_repo(repo_url: str, token: str = "") -> GitProvider | None:
     """The provider hosting this repo, matched on hostname - never on a substring, which
     would hand github.com.attacker.example a GitHub token."""
-    host = repo_host(repo_url)
+    try:
+        host = repo_host(repo_url)
+        if host == CnbProvider.host:
+            parse_cnb_repository(repo_url)
+    except (ValueError, GitProviderError):
+        return None
     for cls in PROVIDERS.values():
         if cls.host and cls.host == host:
             return cls(token)
     return None
+
+
+def repository_name(repo_url: str) -> str:
+    """The repository path appropriate for the supported hosting provider."""
+    if repo_host(repo_url) == CnbProvider.host:
+        return parse_cnb_repository(repo_url)
+    return "/".join(parse_github_owner_repo(repo_url))
 
 
 def resolve_app_name_from_repo(bench_root: Path, repo_url: str, branch: str = "") -> dict:
@@ -73,14 +88,14 @@ def resolve_app_name_from_repo(bench_root: Path, repo_url: str, branch: str = ""
     if provider is None:
         raise GitProviderError(
             f"No supported git provider found for {repo_url!r}. "
-            "Only GitHub is supported for automatic app-name resolution."
+            "GitHub and public CNB repositories are supported for automatic app-name resolution."
         )
 
     requested_branch = branch.strip()
     commit = None
     if requested_branch:
         commit = provider.get_branch_commit(
-            "/".join(parse_github_owner_repo(repo_url)), requested_branch
+            repository_name(repo_url), requested_branch
         )
         if commit is None:
             raise BranchNotFoundError(f"'{requested_branch}' is not a branch of this repository.")

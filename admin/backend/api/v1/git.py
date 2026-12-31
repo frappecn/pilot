@@ -15,9 +15,9 @@ from pilot.integrations.git import (
     GitCredentialStore,
     GitHubAppGrant,
     GitProviderError,
-    parse_github_owner_repo,
     provider_for_name,
     provider_for_repo,
+    repository_name,
     resolve_app_name_from_repo,
     token_for,
 )
@@ -198,17 +198,18 @@ def list_branches():
     token = token_for(store.path.parent, repo_url) if record and record.get("is_token_valid", True) else ""
 
     try:
-        owner, name = parse_github_owner_repo(repo_url)
-    except GitProviderError:
+        full_name = repository_name(repo_url)
+    except (GitProviderError, ValueError):
         return localized_error_response("invalid_repository", "Enter a valid repository URL.", 422)
 
-    full_name = f"{owner}/{name}"
-    provider = provider_for_repo(repo_url, token) or provider_for_name("github", token)
+    provider = provider_for_repo(repo_url, token)
+    if provider is None:
+        return localized_error_response("invalid_repository", "Enter a supported repository URL.", 422)
     try:
         branches = provider.list_branches(full_name)
     except GitAuthError:
         # A rejected repository token says nothing about the GitHub App grant itself.
-        if not GitHubAppGrant(store).is_active:
+        if token and not GitHubAppGrant(store).is_active:
             store.mark_invalid()
         return localized_error_response(
             "invalid_git_token",

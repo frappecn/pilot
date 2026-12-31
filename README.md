@@ -23,7 +23,7 @@ Pilot makes it simple to run Frappe on your own servers. Use the Admin UI to man
 ## Key Features
 
 - Bench and site lifecycle: create, update, rename, restore, back up, and drop
-- Integrated marketplace to install apps on sites from Git repositories or the app registry
+- Integrated marketplace to install apps on sites from GitHub, public CNB (cnb.cool) repositories, or the app registry (CNB public repository URLs do not require an API token; private repository account integration remains GitHub-only).
 - Local development runner for Redis, web, workers, socket.io, and Admin UI
 - Production setup for process managers, nginx, monitoring, domains, and TLS
 - Devtools for investigation: system console (Python and SQL), database analyzer, binlog browser, logs, and task history

@@ -299,3 +299,31 @@ def test_disconnect_removes_the_github_app_grant_on_central(tmp_path: Path) -> N
     assert response.status_code == 204
     disconnect.assert_called_once_with()
     assert GitCredentialStore(bench_root).load() is None
+
+
+def test_cnb_branches_and_repository_resolution(tmp_path: Path) -> None:
+    from pilot.integrations.git.cnb import CnbProvider
+
+    client = _client(tmp_path / "benches" / "current")
+    repo = "https://cnb.cool/group/nested/app"
+    with (
+        patch.object(CnbProvider, "list_branches", return_value=["develop", "main"]) as branches,
+        patch.object(CnbProvider, "get_default_branch", return_value="main"),
+    ):
+        response = client.get("/api/v1/git/branches", query_string={"repo": repo})
+    assert response.status_code == 200
+    assert response.get_json() == {"branches": ["main", "develop"], "default_branch": "main"}
+    branches.assert_called_once_with("group/nested/app")
+    with (
+        patch.object(CnbProvider, "get_branch_commit", return_value={"sha": "abc", "message": "subject"}),
+        patch.object(CnbProvider, "fetch_raw_file", side_effect=['[project]\nname = "myapp"\n', "hooks"]),
+    ):
+        response = client.post("/api/v1/git/repository-resolutions", json={"repo": repo, "branch": "main"})
+    assert response.status_code == 200
+    assert response.get_json()["name"] == "myapp"
+    invalid = client.post(
+        "/api/v1/git/repository-resolutions",
+        json={"repo": "https://cnb.cool.attacker.example/group/nested/app", "branch": "main"},
+    )
+    assert invalid.status_code == 422
+    assert invalid.get_json()["error"]["code"] == "invalid_repository"

@@ -97,8 +97,8 @@ const normalizedRepo = computed(() => {
 
 const commitUrl = computed(() => getCommitUrl(normalizedRepo.value, commit.value?.sha))
 
-// host/owner/repo, with or without a scheme.
-const REPO_PATTERN = /^(https?:\/\/)?[^/\s]+\.[^/\s]+\/[^/\s]+\/[^/\s]+$/
+// host/group/repo (including nested groups), with or without a scheme.
+const REPO_PATTERN = /^(https?:\/\/)?[^/\s]+\.[^/\s]+(?:\/[^/\s]+){2,}$/
 
 // Auto-fetch once the URL looks complete.
 let repoDebounce: ReturnType<typeof setTimeout> | undefined

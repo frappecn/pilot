@@ -321,3 +321,69 @@ def test_list_repos_passes_the_owner_avatar_through() -> None:
     repository = {"owner": {"avatar_url": "avatar.png"}}
     with patch.object(GitHubProvider, "_get_json", return_value=([repository], None)):
         assert GitHubProvider(token="").list_repos()[0]["owner_avatar_url"] == "avatar.png"
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://cnb.cool/group/subgroup/app",
+        "https://cnb.cool/group/subgroup/app.git/",
+        "git@cnb.cool:group/subgroup/app.git",
+        "ssh://git@cnb.cool/group/subgroup/app.git",
+    ],
+)
+def test_cnb_repository_names(url: str) -> None:
+    from pilot.integrations.git import provider_for_repo, repository_name
+
+    assert provider_for_repo(url).name == "cnb"
+    assert repository_name(url) == "group/subgroup/app"
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://cnb.cool.attacker.example/group/repo",
+        "https://cnb.cool/group/repo/../bad",
+        "https://cnb.cool/group/%2e%2e/repo",
+        "https://cnb.cool/group/repo?x=1",
+        "https://cnb.cool/group/repo#branch",
+        "https://user:token@cnb.cool/group/repo",
+        "https://cnb.cool/group",
+        "https://cnb.cool:1234/group/repo",
+    ],
+)
+def test_cnb_rejects_invalid_repositories(url: str) -> None:
+    from pilot.integrations.git import provider_for_repo
+
+    assert provider_for_repo(url) is None
+
+
+def test_cnb_app_resolution_and_git_auth_isolation(tmp_path: Path) -> None:
+    from pilot.integrations.git import auth_config_for
+    from pilot.integrations.git.cnb import CnbProvider
+
+    url = "https://cnb.cool/group/subgroup/app"
+    GitCredentialStore(tmp_path).save("github", "ghp_secret")
+    with (
+        patch.object(CnbProvider, "get_branch_commit", return_value={"sha": "abc", "message": "subject"}) as commit,
+        patch.object(CnbProvider, "fetch_raw_file", side_effect=['[project]\nname = "myapp"\n', "hooks"]) as raw,
+    ):
+        assert resolve_app_name_from_repo(tmp_path, url, "develop") == {
+            "name": "myapp", "description": "", "commit": {"sha": "abc", "message": "subject"},
+        }
+    commit.assert_called_once_with("group/subgroup/app", "develop")
+    assert [call.args[1] for call in raw.call_args_list] == ["pyproject.toml", "myapp/hooks.py"]
+    assert auth_config_for(tmp_path, url) == {}
+
+
+def test_cnb_fetch_uses_bare_clone_and_reads_only_the_requested_file() -> None:
+    from pilot.integrations.git.cnb import CnbProvider
+
+    provider = CnbProvider()
+    url = "https://cnb.cool/group/subgroup/app"
+    with patch.object(provider, "run_git", side_effect=["", "project metadata"]) as git:
+        assert provider.fetch_raw_file(url, "pyproject.toml", "feature/x") == "project metadata"
+    clone, show = [call.args for call in git.call_args_list]
+    assert clone[:3] == (url, "clone", "--quiet")
+    assert "--bare" in clone and "--branch=feature/x" in clone
+    assert show[-2:] == ("show", "HEAD:pyproject.toml")

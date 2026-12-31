@@ -306,6 +306,7 @@ require_linger() { :; }
 fetch_pilot() { :; }
 ensure_uv() { :; }
 add_pilot_to_path() { :; }
+configure_npm_registry() { :; }
 ensure_admin_venv() { :; }
 chmod() { :; }
 PILOT_DIR=/nonexistent
@@ -316,6 +317,45 @@ install_for_user
     )
     assert result.returncode == 0, result.stderr
     assert "pkg_install" not in result.stdout
+
+
+@pytest.mark.parametrize(
+    ("registry_setup", "expected"),
+    [
+        ("", "https://registry.npmmirror.com"),
+        ("PILOT_NPM_REGISTRY=https://registry.npmjs.org", "https://registry.npmjs.org"),
+        ('PILOT_NPM_REGISTRY=""', None),
+        ("export npm_config_registry=https://custom.example", None),
+        ("export NPM_CONFIG_REGISTRY=https://custom.example", None),
+        ('printf "registry=https://custom.example\\n" > "$npmrc"', None),
+    ],
+)
+def test_npm_registry_defaults_and_respects_overrides(
+    tmp_path: Path, registry_setup: str, expected: str | None
+) -> None:
+    result = run_installer_functions(
+        f"""
+unset PILOT_NPM_REGISTRY npm_config_registry NPM_CONFIG_REGISTRY
+npmrc='{tmp_path / ".npmrc"}'
+npm() {{
+    if [ "$*" = "config get userconfig" ]; then
+        printf '%s\\n' "$npmrc"
+    else
+        printf 'npm args: %s\\n' "$*"
+    fi
+}}
+{registry_setup}
+configure_npm_registry
+printf 'child registry: %s\\n' "${{npm_config_registry:-}}"
+""",
+        tmp_path,
+    )
+    assert result.returncode == 0, result.stderr
+    if expected is None:
+        assert "npm args:" not in result.stdout
+    else:
+        assert f"npm args: config set registry={expected} --location=user" in result.stdout
+        assert f"child registry: {expected}" in result.stdout
 
 
 def test_missing_waf_module_is_skipped_with_a_warning(tmp_path: Path) -> None:

@@ -32,6 +32,10 @@ CI_MODE="${PILOT_CI:-}"
 # A release tag such as v0.0.87 installs that release instead of the latest.
 PILOT_VERSION="${PILOT_VERSION:-}"
 
+# The npm mirror is configured on the bench-user pass, never as root.
+# PILOT_NPM_REGISTRY overrides it; an empty value skips the configuration.
+NPM_MIRROR_URL="https://registry.npmmirror.com"
+
 MARIADB_MIRROR_URL="https://deb.mariadb.org"
 MARIADB_KEYRING_URL="https://supplychain.mariadb.com/mariadb-keyring-2025.gpg"
 # Match the runtime's own defaults (MariaDBManager/PostgresManager).
@@ -1015,6 +1019,27 @@ add_pilot_to_path() {
     fi
 }
 
+# Keep the registry in the bench user's npmrc so future Pilot frontend builds
+# and JS package-manager invocations can use it too. Respect existing settings
+# unless PILOT_NPM_REGISTRY was explicitly supplied.
+configure_npm_registry() {
+    if [ "${PILOT_NPM_REGISTRY+x}" = x ]; then
+        npm_registry="$PILOT_NPM_REGISTRY"
+        [ -n "$npm_registry" ] || return 0
+    elif [ -n "${npm_config_registry:-${NPM_CONFIG_REGISTRY:-}}" ]; then
+        return 0
+    else
+        npm_userconfig=$(npm config get userconfig)
+        if [ -f "$npm_userconfig" ] && grep -Eq '^[[:space:]]*registry[[:space:]]*=' "$npm_userconfig"; then
+            return 0
+        fi
+        npm_registry="$NPM_MIRROR_URL"
+    fi
+    npm config set "registry=$npm_registry" --location=user
+    export npm_config_registry="$npm_registry" NPM_CONFIG_REGISTRY="$npm_registry"
+    echo "Configured the npm registry for the bench user."
+}
+
 ensure_admin_venv() {
     admin_venv="$PILOT_DIR/.admin-venv"
     [ -f "$admin_venv/bin/python" ] && return 0
@@ -1033,6 +1058,7 @@ install_for_user() {
     chmod +x "$PILOT_DIR/bin/pilot"
     ensure_uv
     add_pilot_to_path
+    configure_npm_registry
     ensure_admin_venv
     if [ -z "$DEV_MODE" ] && [ -f "$PILOT_DIR/pilot/patches/update_auto_update_schedule.py" ]; then
         PYTHONPATH="$PILOT_DIR" "$PILOT_DIR/.admin-venv/bin/python" -m pilot.patches.update_auto_update_schedule

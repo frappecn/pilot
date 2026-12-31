@@ -45,6 +45,12 @@ curl -fsSL https://cnb.cool/frappe/pilot/-/git/raw/devcn/install.sh | bash
 
 On a root-only VPS, run it as root; the installer creates a non-root bench user.
 
+The bench-user installation sets the npm registry to
+`https://registry.npmmirror.com` by default, keeping existing user registry
+settings. Set `PILOT_NPM_REGISTRY=https://registry.npmjs.org` (or another
+registry) in the bench-user installation command to override it explicitly.
+Set `PILOT_NPM_REGISTRY=""` to skip the npm registry configuration.
+
 This installs the latest release (prebuilt admin UI, no build step). Contributors
 who want a source checkout that compiles the admin UI locally can pass `--dev`:
 
